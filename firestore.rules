@@ -1,0 +1,121 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function userDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function isManager() { return signedIn() && userDoc().data.role == 'manager' && userDoc().data.status == 'approved'; }
+    function isAdmin() { return signedIn() && userDoc().data.role == 'admin' && userDoc().data.status == 'approved'; }
+    function isRegistrationProcessor() {
+      return isManager() || (isAdmin() && get(/databases/$(database)/documents/settings/system).data.registrationProcessorUid == request.auth.uid);
+    }
+    function isStaff() {
+      return signedIn() && userDoc().data.status == 'approved' &&
+        userDoc().data.role in ['admin','manager','nurse','resident','specialist','lab'];
+    }
+    function isPatient() {
+      return signedIn() && userDoc().data.status == 'approved' && userDoc().data.role == 'patient';
+    }
+    function isLab() { return isStaff() && userDoc().data.role == 'lab'; }
+
+    match /users/{uid} {
+      // Client-created profiles must be pending and can never create a manager.
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.role in ['patient','nurse','resident','specialist','admin','lab'];
+      allow read: if signedIn() && (request.auth.uid == uid || isManager() || isAdmin());
+      // Only manager can change roles/status or delete accounts. Admins can edit non-security profile fields.
+      allow update: if (isManager() && request.auth.uid != uid)
+        || (isAdmin() && request.resource.data.role == resource.data.role
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'fullName','phone','email','age','birthDate','gender','location','photoUrl','updatedAt','language'
+          ]))
+        || (signedIn() && request.auth.uid == uid
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'fullName','phone','email','age','birthDate','gender','location','photoUrl','updatedAt','language','fcmToken'
+          ]));
+      allow delete: if isManager() && request.auth.uid != uid;
+    }
+
+    match /registrationRequests/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.role != 'manager';
+      allow read: if isRegistrationProcessor();
+      // Approval/rejection is server-only through the reviewRegistration callable.
+      // Clients may never mutate review status, even if their UI is modified.
+      allow update: if false;
+      allow delete: if isManager();
+    }
+
+    match /serviceRequests/{id} {
+      allow create: if isPatient()
+        && request.resource.data.patientId == request.auth.uid
+        && request.resource.data.status == 'submitted'
+        && request.resource.data.assignedStaffId == null
+        && request.resource.data.patientName == userDoc().data.fullName;
+      allow read: if isManager() || isAdmin()
+        || (signedIn() && resource.data.patientId == request.auth.uid)
+        || (isStaff() && resource.data.assignedStaffId == request.auth.uid);
+      // Assigned staff can update workflow fields only; cannot reassign or change patient identity.
+      allow update: if isManager() || isAdmin()
+        || (isStaff() && resource.data.assignedStaffId == request.auth.uid
+          && request.resource.data.patientId == resource.data.patientId
+          && request.resource.data.assignedStaffId == resource.data.assignedStaffId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status','staffResponse','staffResponseAt','proposedTime','rejectReason','visitId','updatedAt','staffNotes'
+          ]));
+      allow delete: if isManager();
+    }
+
+    match /careCases/{id} {
+      allow read: if isManager() || isAdmin()
+        || (isStaff() && resource.data.staffIds is list && request.auth.uid in resource.data.staffIds);
+      allow create, delete: if isManager() || isAdmin();
+      allow update: if isManager() || isAdmin()
+        || (isStaff() && resource.data.staffIds is list && request.auth.uid in resource.data.staffIds
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notes','updatedAt','status','lastUpdatedBy']));
+    }
+
+    match /labResults/{id} {
+      allow read: if isManager() || isAdmin()
+        || (signedIn() && resource.data.patientId == request.auth.uid)
+        || (isStaff() && resource.data.specialistId == request.auth.uid);
+      allow create: if isManager() || isAdmin() || isLab();
+      allow update: if isManager() || isAdmin()
+        || (isLab() && request.resource.data.patientId == resource.data.patientId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['results','resultFileUrl','labNotes','updatedAt','completedAt']));
+      allow delete: if isManager();
+    }
+
+    match /notifications/{id} {
+      allow read: if signedIn() && resource.data.targetUid == request.auth.uid;
+      allow update: if signedIn() && resource.data.targetUid == request.auth.uid
+        && request.resource.data.targetUid == resource.data.targetUid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read','readAt']);
+      allow create: if isManager() || isAdmin();
+      allow delete: if isManager();
+    }
+
+    match /accounting/{id} {
+      allow read: if isManager() || (signedIn() && resource.data.staffId == request.auth.uid);
+      allow create, update: if isManager();
+      allow delete: if false;
+    }
+
+    match /auditLogs/{id} {
+      allow read: if isManager();
+      allow create: if isManager() || isRegistrationProcessor();
+      allow update, delete: if false;
+    }
+
+    match /settings/{id} {
+      allow read: if signedIn();
+      allow write: if isManager();
+    }
+
+    // All unlisted collections are denied by default.
+  }
+}

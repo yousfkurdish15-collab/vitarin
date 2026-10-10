@@ -1,0 +1,290 @@
+import 'dart:async';
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await vitarinConfig.loadLocalSettings();
+  runApp(const VitarinApp());
+}
+
+enum AppLanguage { kurdish, arabic, english }
+enum FontChoice { kufi, amiri, sans }
+
+
+enum RegistrationStatus { pending, approved, rejected, suspended }
+
+enum RequestStatus { submitted, underReview, assigned, onTheWay, inProgress, completed, cancelled }
+
+enum StaffWorkRole { nurse, residentDoctor, specialist, lab, admin, manager }
+
+enum ChronicChoice { yes, no }
+
+const defaultChronicDiseases = <String>[
+  'زەختی خوێن','شەکرە','نەخۆشی دڵ','جەڵدەی مێشک','نەخۆشی گورچیلە','نەخۆشی جەگر','نەخۆشی سییەکان',
+  'نەخۆشی تیروئید و غودەکان','شێرپەنجە','نەخۆشییەکانی خوێن','نەخۆشییەکانی مێشک و دەمار','نەخۆشییەکانی مەفاصل و ئێسک',
+  'نەخۆشییەکانی گەدە و ڕوودە','نەخۆشییەکانی پانکریاس','نەخۆشییەکانی پەستان','نەخۆشییەکانی بەرگری جەستە','نەخۆشییە درێژخایەنەکانی دەروون',
+  'هەستیارییە درێژخایەنەکان','نەخۆشییە درێژخایەنەکانی منداڵی','نەخۆشییەکانی پوست','نەخۆشییەکانی چاو','نەخۆشییەکانی گوێ و لووت و قوڕگ',
+  'هیچکام لەمە نییە'
+];
+
+class ChronicHealthInfo {
+  final bool hasChronic;
+  final List<String> conditions;
+  final String note;
+  const ChronicHealthInfo({required this.hasChronic, this.conditions=const [], this.note='' });
+}
+
+class ServiceRequestRecord {
+  final String id;
+  final String patientName;
+  final ServiceType serviceType;
+  final String serviceTitle;
+  final DateTime dateTime;
+  final String location;
+  final String locationNote;
+  final String notes;
+  final bool doctorNeeded;
+  final List<String> requestedServices;
+  final String? assignedStaff;
+  DateTime? staffResponseDeadline;
+  DateTime? staffAcceptedAt;
+  String staffResponse = '';
+  RequestStatus status;
+  double cashAmount;
+  String cashNote;
+  ServiceRequestRecord({
+    required this.id,
+    required this.patientName,
+    required this.serviceType,
+    required this.serviceTitle,
+    required this.dateTime,
+    required this.location,
+    required this.locationNote,
+    required this.notes,
+    required this.doctorNeeded,
+    this.requestedServices = const [],
+    this.assignedStaff,
+    this.staffResponseDeadline,
+    this.staffAcceptedAt,
+    this.status = RequestStatus.submitted,
+    this.cashAmount = 0,
+    this.cashNote = '',
+  });
+}
+
+class CareCase {
+  final String id;
+  final String patientName;
+  final String specialistName;
+  final String careType;
+  final DateTime startDate;
+  bool closed;
+  CareCase({required this.id, required this.patientName, required this.specialistName, required this.careType, required this.startDate, this.closed=false});
+}
+
+class RegistrationRequest {
+  final String id;
+  final bool isStaff;
+  final String role;
+  final String fullName;
+  final String phone;
+  final String age;
+  final String location;
+  final String email;
+  final String? photoPath;
+  final String? credentialPath;
+  final bool hasChronicDisease;
+  final List<String> chronicDiseases;
+  final String chronicNote;
+  RegistrationStatus status;
+  RegistrationRequest({required this.id, required this.isStaff, required this.role, required this.fullName, required this.phone, required this.age, required this.location, required this.email, this.photoPath, this.credentialPath, this.hasChronicDisease=false, this.chronicDiseases=const [], this.chronicNote='', this.status=RegistrationStatus.pending});
+}
+
+class ServiceConfig {
+  final ServiceType type;
+  IconData icon;
+  String titleKu;
+  String subtitleKu;
+  double price;
+  bool enabled;
+  ServiceConfig({required this.type, required this.icon, required this.titleKu, required this.subtitleKu, this.price=0, this.enabled=true});
+}
+
+
+class StaffResponseRecord {
+  final String requestId;
+  final String staffName;
+  final DateTime sentAt;
+  DateTime? acceptedAt;
+  String response;
+  StaffResponseRecord({required this.requestId, required this.staffName, required this.sentAt, this.acceptedAt, this.response='چاوەڕوانی وەڵام'});
+}
+
+class VisitRecord {
+  final String id, patientName, staffName, role;
+  final DateTime startedAt;
+  DateTime? endedAt;
+  bool autoClosed;
+  VisitRecord({required this.id, required this.patientName, required this.staffName, required this.role, required this.startedAt, this.endedAt, this.autoClosed=false});
+}
+
+class PatientWorkRecord {
+  final String patientName;
+  final String staffName;
+  final String category;
+  final String note;
+  final DateTime createdAt;
+  PatientWorkRecord({required this.patientName, required this.staffName, required this.category, required this.note, DateTime? createdAt}) : createdAt=createdAt??DateTime.now();
+}
+
+class NotificationRecord {
+  final String title, body, target;
+  final DateTime createdAt;
+  bool read;
+  NotificationRecord({required this.title, required this.body, required this.target, DateTime? createdAt, this.read=false}) : createdAt=createdAt??DateTime.now();
+}
+
+class VitarinConfig extends ChangeNotifier {
+  bool patientEnabled = true;
+  bool staffEnabled = true;
+  bool registrationApproval = true;
+  bool emergencyEnabled = true;
+  bool notificationsEnabled = true;
+  bool labResultsEnabled = true;
+  bool caseFilesEnabled = true;
+  bool cashPaymentEnabled = true;
+  bool autoStaffAssignment = true;
+  bool managerEmergencyApproval = true;
+  int minimumPatientAge = 14;
+  int minimumBookingHours = 2;
+  final List<String> chronicDiseaseOptions = List<String>.from(defaultChronicDiseases);
+  final List<String> modules = ['نەخۆش','ستاف','خزمەتگوزارییەکان','داواکارییەکان','فریاکەوتن','تاقیگە','فایلەکانی کەیس','پارەدان','نوتیفیکەیشن'];
+  final Map<String, bool> moduleEnabled = {
+    'نەخۆش':true,'ستاف':true,'خزمەتگوزارییەکان':true,'داواکارییەکان':true,'فریاکەوتن':true,'تاقیگە':true,'فایلەکانی کەیس':true,'پارەدان':true,'نوتیفیکەیشن':true,
+  };
+  final Map<String, bool> fields = {
+    'وێنەی پڕۆفایل': true,'لۆکەیشن': true,'تەمەن': true,'ژمارەی مۆبایل': true,'ئەنجامی تاقیگە': true,'فایلەکانی کەیس': true,'تێبینییە پزیشکییەکان': true,'نوتیفیکەیشن': true,
+  };
+  final Map<String, bool> adminVisibleFields = {
+    'ناوی سیانی': true,'لۆکەیشن': true,'تەمەن': true,'ژمارەی مۆبایل': true,
+  };
+  final Map<String, bool> permissions = {
+    'نەخۆش': true,'پەرستار': true,'دکتۆری نیشتەجێی خولاوە': true,'دکتۆری پسپۆڕ': true,'تاقیگە': true,'ئەدمین': true,'بەڕێوبەر': true,
+  };
+  final List<RegistrationRequest> registrationRequests = [];
+  final List<ServiceConfig> services = [
+    ServiceConfig(type: ServiceType.treatment, icon: Icons.medical_services_rounded, titleKu: 'چارەسەرکردن', subtitleKu: 'سەردانی پەرستار یان دکتۆر بەپێی پێویستی حاڵەت.'),
+    ServiceConfig(type: ServiceType.care, icon: Icons.healing_rounded, titleKu: 'تەداوی', subtitleKu: 'چاودێری و کارەکانی تەداوی لە ماڵەوە.'),
+    ServiceConfig(type: ServiceType.injection, icon: Icons.vaccines_rounded, titleKu: 'دەرزی لێدان', subtitleKu: 'داواکاری دەرزی بە پێی ڕێنمایی پزیشکی.'),
+    ServiceConfig(type: ServiceType.cannula, icon: Icons.cable_rounded, titleKu: 'کانیولا دانان', subtitleKu: 'دانانی کانیولا لەلایەن ستافی شارەزا.'),
+    ServiceConfig(type: ServiceType.vitals, icon: Icons.monitor_heart_rounded, titleKu: 'پشکنینی نیشانە زیندووەکان', subtitleKu: 'پەستانی خوێن، شەکر، لێدانی دڵ، ئۆکسجین، هەناسەدان و پلەی گەرمی.'),
+    ServiceConfig(type: ServiceType.urinary, icon: Icons.water_drop_outlined, titleKu: 'دانانی سۆندەی میز', subtitleKu: 'لەلایەن ستافی پێوەندیدار.'),
+    ServiceConfig(type: ServiceType.ng, icon: Icons.air_rounded, titleKu: 'سۆندەی گەدە لە ڕێگەی لوت', subtitleKu: 'بە پێی داواکاری و ڕێنمایی پزیشک.'),
+    ServiceConfig(type: ServiceType.blood, icon: Icons.bloodtype_rounded, titleKu: 'وەرگرتنی خوێن بۆ پشکنین', subtitleKu: 'هەڵبژاردنی چەند پشکنین و ناردنی نموونە بۆ تاقیگە.'),
+    ServiceConfig(type: ServiceType.vip, icon: Icons.person_search_rounded, titleKu: 'چاودێری VIP', subtitleKu: 'چاودێری ١٢ یان ٢٤ کاتژمێر بۆ چەند ڕۆژ.'),
+    ServiceConfig(type: ServiceType.results, icon: Icons.science_rounded, titleKu: 'ئەنجامی پشکنینەکان', subtitleKu: 'بینینی ئەنجامەکانی تاقیگە و مێژوویان.'),
+    ServiceConfig(type: ServiceType.emergency, icon: Icons.emergency_rounded, titleKu: 'فریاکەوتنی خێرا', subtitleKu: 'داواکاریی فریاکەوتن و ئاگادارکردنەوەی بەڕێوبەر و ئەدمین.'),
+    ServiceConfig(type: ServiceType.postOp, icon: Icons.local_hospital_rounded, titleKu: 'دوای نەشتەرگەری', subtitleKu: 'چاودێری دوای نەشتەرگەری بە پێی ڕێنمایی پزیشک.'),
+  ];
+
+  final List<ServiceRequestRecord> serviceRequests = [];
+  final List<CareCase> careCases = [];
+  final List<Map<String,String>> labResults = [];
+  final List<String> staffWorkNotes = [];
+  final List<StaffResponseRecord> staffResponses = [];
+  final List<VisitRecord> visits = [];
+  final List<PatientWorkRecord> workRecords = [];
+  final List<NotificationRecord> notifications = [];
+  final List<String> managerAuditLog = [];
+  SharedPreferences? _prefs;
+
+  Future<void> loadLocalSettings() async {
+    _prefs = await SharedPreferences.getInstance();
+    patientEnabled = _prefs!.getBool('patientEnabled') ?? patientEnabled;
+    staffEnabled = _prefs!.getBool('staffEnabled') ?? staffEnabled;
+    emergencyEnabled = _prefs!.getBool('emergencyEnabled') ?? emergencyEnabled;
+    labResultsEnabled = _prefs!.getBool('labResultsEnabled') ?? labResultsEnabled;
+    caseFilesEnabled = _prefs!.getBool('caseFilesEnabled') ?? caseFilesEnabled;
+    notificationsEnabled = _prefs!.getBool('notificationsEnabled') ?? notificationsEnabled;
+    cashPaymentEnabled = _prefs!.getBool('cashPaymentEnabled') ?? cashPaymentEnabled;
+    autoStaffAssignment = _prefs!.getBool('autoStaffAssignment') ?? autoStaffAssignment;
+    managerEmergencyApproval = _prefs!.getBool('managerEmergencyApproval') ?? managerEmergencyApproval;
+    minimumPatientAge = _prefs!.getInt('minimumPatientAge') ?? minimumPatientAge;
+    minimumBookingHours = _prefs!.getInt('minimumBookingHours') ?? minimumBookingHours;
+  }
+
+  Future<void> _saveBool(String key, bool value) async {
+    await _prefs?.setBool(key, value);
+  }
+
+  Future<void> saveManagerSetting(String key, Object value, {String? audit}) async {
+    if (_prefs == null) await loadLocalSettings();
+    if (value is bool) await _prefs!.setBool(key, value);
+    if (value is int) await _prefs!.setInt(key, value);
+    if (audit != null) {
+      managerAuditLog.add('${DateTime.now().toIso8601String()} — $audit');
+      if (managerAuditLog.length > 500) managerAuditLog.removeAt(0);
+    }
+    notify();
+  }
+
+  void addServiceRequest(ServiceRequestRecord r){serviceRequests.add(r);notify();}
+  void updateServiceRequest(ServiceRequestRecord r, RequestStatus status){r.status=status;notify();}
+  void assignServiceRequest(ServiceRequestRecord r, String staff){
+    serviceRequests[serviceRequests.indexOf(r)] = ServiceRequestRecord(
+      id:r.id, patientName:r.patientName, serviceType:r.serviceType, serviceTitle:r.serviceTitle,
+      dateTime:r.dateTime, location:r.location, locationNote:r.locationNote, notes:r.notes,
+      doctorNeeded:r.doctorNeeded, requestedServices:r.requestedServices, assignedStaff:staff, status:RequestStatus.assigned,
+      staffResponseDeadline:DateTime.now().add(const Duration(minutes:20)), cashAmount:r.cashAmount, cashNote:r.cashNote);
+    final record = serviceRequests.firstWhere((x)=>x.id==r.id);
+    record.staffResponseDeadline=DateTime.now().add(const Duration(minutes:20));
+    staffResponses.add(StaffResponseRecord(requestId:r.id, staffName:staff, sentAt:DateTime.now()));
+    notifications.add(NotificationRecord(title:'داواکارییەکی نوێ',body:'داواکارییەک بۆ $staff نێردراوە.',target:staff));
+    notify();
+  }
+  void recordCash(ServiceRequestRecord r,double amount,String note){r.cashAmount=amount;r.cashNote=note;notify();}
+  void notify(){notifyListeners();}
+  void toggleService(ServiceConfig s, bool value){s.enabled=value; notify();}
+  void addRequest(RegistrationRequest r){registrationRequests.add(r);notify();}
+  void setRequestStatus(RegistrationRequest r, RegistrationStatus status){r.status=status;notify();}
+}
+final vitarinConfig = VitarinConfig();
+
+class VitarinApp extends StatefulWidget {
+  const VitarinApp({super.key});
+
+  static const teal = Color(0xFF087A7D);
+  static const green = Color(0xFF49A83A);
+
+  @override
+  State<VitarinApp> createState() => _VitarinAppState();
+}
+
+class _VitarinAppState extends State<VitarinApp> {
+  AppLanguage language = AppLanguage.kurdish;
+  FontChoice font = FontChoice.kufi;
+
+  void setLanguage(AppLanguage value) => setState(() => language = value);
+  void setFont(FontChoice value) => setState(() => font = value);
+
+  String get fontFamily {
+    switch (font) {
+      case FontChoice.amiri:
+        return 'Amiri';
+      case FontChoice.sans:
+        return 'DejaVuSans';
+      case FontChoice.kufi:
+        return 'NotoKufiArabic';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = language != AppLanguage.english;
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'ڤیتارین',
+      theme: ThemeData(
