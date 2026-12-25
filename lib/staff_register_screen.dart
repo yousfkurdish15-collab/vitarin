@@ -126,7 +126,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
 
     final Map<String, Map<String, String>> localizedTexts = {
       'ku': {
-        'appBarTitle': 'خۆتۆمارکردنی ستاف و بەڕێوەبەر',
+        'appBarTitle': 'خۆتۆمارکردنی ستاف',
         'roleLabel': 'ڕۆڵی ستاف',
         'nameLabel': 'ناوی سیانی',
         'passLabel': 'پاسۆرد (پیت و ژمارە)',
@@ -145,7 +145,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
         'ok': 'باشە',
       },
       'ar': {
-        'appBarTitle': 'تسجيل الموظفين والمدير',
+        'appBarTitle': 'تسجيل الموظفين',
         'roleLabel': 'دور الموظف / المدير',
         'nameLabel': 'الاسم الثلاثي (مثال: علي أحمد محمد)',
         'passLabel': 'كلمة المرور (حروف وأرقام)',
@@ -164,7 +164,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
         'ok': 'حسناً',
       },
       'en': {
-        'appBarTitle': 'Staff & Manager Registration',
+        'appBarTitle': 'Staff Registration',
         'roleLabel': 'Role',
         'nameLabel': 'Full Name (e.g. John Smith Doe)',
         'passLabel': 'Password (Letters & Numbers)',
