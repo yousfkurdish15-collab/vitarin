@@ -6,6 +6,7 @@ import 'catalog.dart';
 import 'patient_register_screen.dart';
 import 'staff_register_screen.dart'; 
 import 'login_screen.dart'; // فایلی چوونەژوورەوە
+import 'medical_background.dart';
 
 // سیستمی زمانەکان بۆ هەرسێ زمان (کوردی، عەرەبی، ئینگلیزی)
 class AppLocalization {
@@ -16,8 +17,9 @@ class AppLocalization {
 
   static final Map<String, Map<String, String>> translations = {
     'ku': {
+      'splash_tagline': 'کۆمەڵگەی چاودێری و تەندروستی',
       'welcome': 'بەخێربێن بۆ ڤیتارین',
-      'subtitle': 'Nursing Community',
+      'subtitle': 'Medical Community',
       'patient_reg': 'خۆتۆمارکردنی نەخۆش',
       'staff_reg': 'خۆتۆمارکردنی ستافی تەندروستی',
       'login_text': 'چوونەژوورەوە پێشتر هەژمارت دروستکردووە؟',
@@ -239,8 +241,9 @@ class AppLocalization {
       'vitals_label': 'نیشانە ژیانییەکان',
     },
     'ar': {
+      'splash_tagline': 'مجتمع الرعاية والصحة',
       'welcome': 'أهلاً بك في فيتارين',
-      'subtitle': 'Nursing Community',
+      'subtitle': 'Medical Community',
       'patient_reg': 'تسجيل مريض',
       'staff_reg': 'تسجيل الطاقم الطبي',
       'login_text': 'هل لديك حساب مسبقاً؟ تسجيل الدخول',
@@ -462,8 +465,9 @@ class AppLocalization {
       'vitals_label': 'العلامات الحيوية',
     },
     'en': {
+      'splash_tagline': 'Care & Health Community',
       'welcome': 'Welcome to Vitarin',
-      'subtitle': 'Nursing Community',
+      'subtitle': 'Medical Community',
       'patient_reg': 'Patient Registration',
       'staff_reg': 'Medical Staff Registration',
       'login_text': 'Already have an account? Log in',
@@ -741,7 +745,11 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
       ),
-      body: Center(
+      extendBodyBehindAppBar: true,
+      body: Stack(
+        children: [
+          const Positioned.fill(child: MedicalBackground()),
+          Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
           child: Column(
@@ -911,6 +919,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
+      ),
+        ],
       ),
     );
   }
