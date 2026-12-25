@@ -26,3 +26,6 @@ flutter:
   assets:
     - assets/images/logo.png
     - assets/images/logo_clear.png
+    - assets/images/logo_leaves.png
+    - assets/images/logo_word.png
+    - assets/images/stethoscope.png

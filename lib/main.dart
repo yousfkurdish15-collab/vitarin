@@ -748,7 +748,7 @@ class _HomeScreenState extends State<HomeScreen> {
       extendBodyBehindAppBar: true,
       body: Stack(
         children: [
-          const Positioned.fill(child: MedicalBackground()),
+          const Positioned.fill(child: RegistrationBackground()),
           Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24.0),

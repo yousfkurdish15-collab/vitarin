@@ -135,3 +135,157 @@ class _MedicalBackgroundState extends State<MedicalBackground>
     );
   }
 }
+
+// باکگراوندی پەڕەی خۆتۆمارکردن: سپیی شینباو، شەشپاڵوی کاڵ لە سەرەوە،
+// ستێتۆسکۆپ لە خوارەوەی چەپ و شەپۆلی سەوز لە خوارەوەی ڕاست. هەمووی بە نەرمی دەجوڵێن.
+class RegistrationBackground extends StatefulWidget {
+  const RegistrationBackground({super.key});
+
+  @override
+  State<RegistrationBackground> createState() => _RegistrationBackgroundState();
+}
+
+class _RegistrationBackgroundState extends State<RegistrationBackground>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 8),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final w = box.maxWidth;
+          return AnimatedBuilder(
+            animation: _c,
+            builder: (context, child) {
+              final a = _c.value * 2 * math.pi;
+              return Stack(
+                children: [
+                  Positioned.fill(
+                    child: CustomPaint(painter: _RegistrationPainter(_c.value)),
+                  ),
+                  // ستێتۆسکۆپ بە لەرینەوەیەکی کەم
+                  Positioned(
+                    left: -w * 0.04,
+                    bottom: 26 + math.sin(a) * 4,
+                    width: math.min(w * 0.66, 340),
+                    child: child!,
+                  ),
+                ],
+              );
+            },
+            child: Opacity(
+              opacity: 0.95,
+              child: Image.asset(
+                'assets/images/stethoscope.png',
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stack) => const SizedBox(),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _RegistrationPainter extends CustomPainter {
+  final double t;
+  _RegistrationPainter(this.t);
+
+  static const _teal = Color(0xFF0F6B70);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final a = t * 2 * math.pi;
+
+    // ١. باکگراوندی سپیی شینباو
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFF7FAFC), Color(0xFFEFF5F8), Color(0xFFE4EEF3)],
+        ).createShader(Offset.zero & size),
+    );
+
+    // ٢. تۆڕی شەشپاڵوی کاڵ لە سەرەوە (بە هێواشی دەخزێت و ڕووناک دەبێتەوە)
+    const r = 34.0;
+    final hw = math.sqrt(3) * r;
+    final drift = t * hw; // لە هەر خولێکدا یەک خانە دەخزێت، بۆیە بێ پچڕانە
+    final hexH = h * 0.34;
+    for (var row = 0; row * r * 1.5 < hexH + r; row++) {
+      final cy = row * r * 1.5;
+      final fade = (1 - cy / hexH).clamp(0.0, 1.0);
+      if (fade <= 0) continue;
+      final offset = (row.isOdd ? hw / 2 : 0) + drift;
+      for (var col = -2; col * hw < w + hw * 2; col++) {
+        final cx = col * hw + offset;
+        final shimmer = 0.5 + 0.5 * math.sin(a + col * 0.7 + row * 1.1);
+        final path = Path();
+        for (var k = 0; k < 6; k++) {
+          final ang = math.pi / 6 + k * math.pi / 3;
+          final p = Offset(cx + r * math.cos(ang), cy + r * math.sin(ang));
+          k == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+        }
+        path.close();
+        canvas.drawPath(
+          path,
+          Paint()
+            ..color = const Color(0xFFB8CBD6)
+                .withValues(alpha: (0.25 + 0.25 * shimmer) * fade)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.2,
+        );
+      }
+    }
+
+    // ٣. شەپۆلی سەوز لە خوارەوەی ڕاست
+    for (var i = 0; i < 3; i++) {
+      final shift = math.sin(a + i * 0.8) * 10;
+      final wave = Path()
+        ..moveTo(w * (0.18 + i * 0.16) + shift, h)
+        ..quadraticBezierTo(
+          w * 0.62,
+          h * (0.93 - i * 0.025) - shift,
+          w,
+          h * (0.79 + i * 0.05) + shift,
+        )
+        ..lineTo(w, h)
+        ..close();
+      canvas.drawPath(
+        wave,
+        Paint()
+          ..shader = LinearGradient(
+            colors: [
+              _teal.withValues(alpha: 0.35 + i * 0.25),
+              const Color(0xFF2A9FA1).withValues(alpha: 0.35 + i * 0.2),
+            ],
+          ).createShader(Rect.fromLTWH(0, h * 0.75, w, h * 0.25)),
+      );
+    }
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * 0.05 + math.sin(a) * 8, h)
+        ..quadraticBezierTo(w * 0.6, h * 0.90, w, h * 0.74 + math.sin(a) * 8),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.8)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RegistrationPainter old) => old.t != t;
+}
