@@ -758,25 +758,11 @@ class _HomeScreenState extends State<HomeScreen> {
               // لۆگۆ پر بە بازنەکە بە بێ بینینی لێوارە سپییەکان و بە گەورەکردنەوەی بە Transform.scale
               Image.asset(
                 'assets/images/logo_clear.png',
-                width: 150,
-                height: 150,
+                width: 180,
+                height: 180,
                 fit: BoxFit.contain,
                 errorBuilder: (context, error, stack) =>
                     const Icon(Icons.local_hospital, size: 70, color: Color(0xFF2C7A7B)),
-              ),
-              const SizedBox(height: 25),
-              Text(
-                AppLocalization.get('welcome'),
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                AppLocalization.get('subtitle'),
-                style: const TextStyle(fontSize: 13, color: Colors.black),
               ),
               const SizedBox(height: 40),
               
