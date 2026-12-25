@@ -96,7 +96,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
       return;
     }
     // پشتڕاستکردنەوەی ژمارە بە کۆدی SMS
-    if (!await verifyPhoneWithSms(context, draft.phone)) {
+    if (FirebaseService.smsVerificationEnabled && !await verifyPhoneWithSms(context, draft.phone)) {
       await FirebaseService.cancelSmsSession();
       if (mounted) setState(() => _isSubmitting = false);
       return;

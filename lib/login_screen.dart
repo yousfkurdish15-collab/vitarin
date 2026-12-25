@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'patient_dashboard_screen.dart';
 import 'manager_dashboard_screen.dart';
 import 'staff_dashboard_screen.dart';
@@ -67,9 +68,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _showMessage(String text, {Color color = Colors.red}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text), backgroundColor: color),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), backgroundColor: color));
   }
 
   Future<void> _login() async {
@@ -91,9 +90,8 @@ class _LoginScreenState extends State<LoginScreen> {
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(
-          builder: (context) => outcome.result == AuthResult.staff
-              ? StaffDashboardScreen(account: account)
-              : PatientDashboardScreen(account: account),
+          builder: (context) =>
+              outcome.result == AuthResult.staff ? StaffDashboardScreen(account: account) : PatientDashboardScreen(account: account),
         ),
         (route) => false,
       );
@@ -107,11 +105,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF2C7A7B),
-        title: Text(AppLocalization.get('login_title')),
-        centerTitle: true,
-      ),
+      appBar: AppBar(backgroundColor: const Color(0xFF2C7A7B), title: Text(AppLocalization.get('login_title')), centerTitle: true),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20.0),
         child: Column(
@@ -157,10 +151,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
               ),
             ),
-            TextButton(
-              onPressed: _loading ? null : () => showForgotPasswordDialog(context),
-              child: Text(AppLocalization.get('forgot_password'), style: const TextStyle(color: Color(0xFF2C7A7B))),
-            ),
+            if (FirebaseService.smsVerificationEnabled)
+              TextButton(
+                onPressed: _loading ? null : () => showForgotPasswordDialog(context),
+                child: Text(AppLocalization.get('forgot_password'), style: const TextStyle(color: Color(0xFF2C7A7B))),
+              ),
             const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -188,16 +183,9 @@ class _LoginScreenState extends State<LoginScreen> {
 // دیالۆگی چوونەژوورەوەی بەڕێوەبەر بە ئیمەیڵ و پاسۆرد
 // (ئەکاونتی بەڕێوەبەر تەنها لە Firebase Console دروست دەکرێت، نەک لە ناو ئەپ)
 void showManagerLoginDialog(BuildContext context) {
-  showDialog(
-    context: context,
-    builder: (dialogContext) => const _ManagerLoginDialog(),
-  ).then((result) {
+  showDialog(context: context, builder: (dialogContext) => const _ManagerLoginDialog()).then((result) {
     if (result == true && context.mounted) {
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => const ManagerDashboardScreen()),
-        (route) => false,
-      );
+      Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const ManagerDashboardScreen()), (route) => false);
     }
   });
 }
@@ -239,9 +227,7 @@ class _ManagerLoginDialogState extends State<_ManagerLoginDialog> {
     }
     setState(() {
       _loading = false;
-      _error = outcome.result == AuthResult.wrongCredentials
-          ? AppLocalization.get('manager_code_error')
-          : authMessage(outcome);
+      _error = outcome.result == AuthResult.wrongCredentials ? AppLocalization.get('manager_code_error') : authMessage(outcome);
     });
   }
 
@@ -259,33 +245,21 @@ class _ManagerLoginDialogState extends State<_ManagerLoginDialog> {
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
               textDirection: TextDirection.ltr,
-              decoration: InputDecoration(
-                labelText: AppLocalization.get('email_label'),
-                border: const OutlineInputBorder(),
-              ),
+              decoration: InputDecoration(labelText: AppLocalization.get('email_label'), border: const OutlineInputBorder()),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: _passwordController,
               obscureText: true,
-              decoration: InputDecoration(
-                labelText: AppLocalization.get('password'),
-                border: const OutlineInputBorder(),
-              ),
+              decoration: InputDecoration(labelText: AppLocalization.get('password'), border: const OutlineInputBorder()),
               onSubmitted: (_) => _loading ? null : _submit(),
             ),
-            if (_error != null) ...[
-              const SizedBox(height: 10),
-              Text(_error!, style: const TextStyle(color: Colors.red)),
-            ],
+            if (_error != null) ...[const SizedBox(height: 10), Text(_error!, style: const TextStyle(color: Colors.red))],
           ],
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: _loading ? null : () => Navigator.pop(context, false),
-          child: Text(AppLocalization.get('cancel')),
-        ),
+        TextButton(onPressed: _loading ? null : () => Navigator.pop(context, false), child: Text(AppLocalization.get('cancel'))),
         ElevatedButton(
           style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),
           onPressed: _loading ? null : _submit,
@@ -300,10 +274,7 @@ class _ManagerLoginDialogState extends State<_ManagerLoginDialog> {
 
 // دیالۆگی چوونەژوورەوەی ئادمین: مۆبایل + پاسۆرد + کۆدی ئادمین (جیاواز لە بەڕێوەبەر)
 void showAdminLoginDialog(BuildContext context) {
-  showDialog<AuthOutcome>(
-    context: context,
-    builder: (dialogContext) => const _AdminLoginDialog(),
-  ).then((outcome) {
+  showDialog<AuthOutcome>(context: context, builder: (dialogContext) => const _AdminLoginDialog()).then((outcome) {
     if (outcome != null && outcome.account != null && context.mounted) {
       Navigator.pushAndRemoveUntil(
         context,
@@ -386,18 +357,12 @@ class _AdminLoginDialogState extends State<_AdminLoginDialog> {
               decoration: InputDecoration(labelText: AppLocalization.get('admin_code_label'), border: const OutlineInputBorder()),
               onSubmitted: (_) => _loading ? null : _submit(),
             ),
-            if (_error != null) ...[
-              const SizedBox(height: 10),
-              Text(_error!, style: const TextStyle(color: Colors.red)),
-            ],
+            if (_error != null) ...[const SizedBox(height: 10), Text(_error!, style: const TextStyle(color: Colors.red))],
           ],
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: _loading ? null : () => Navigator.pop(context),
-          child: Text(AppLocalization.get('cancel')),
-        ),
+        TextButton(onPressed: _loading ? null : () => Navigator.pop(context), child: Text(AppLocalization.get('cancel'))),
         ElevatedButton(
           style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),
           onPressed: _loading ? null : _submit,
@@ -428,7 +393,11 @@ Future<void> showForgotPasswordDialog(BuildContext context) async {
             controller: phone,
             keyboardType: TextInputType.phone,
             textDirection: TextDirection.ltr,
-            decoration: InputDecoration(labelText: AppLocalization.get('phone_label'), hintText: '0770xxxxxxx', border: const OutlineInputBorder()),
+            decoration: InputDecoration(
+              labelText: AppLocalization.get('phone_label'),
+              hintText: '0770xxxxxxx',
+              border: const OutlineInputBorder(),
+            ),
           ),
           const SizedBox(height: 12),
           TextField(

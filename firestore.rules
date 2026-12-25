@@ -79,18 +79,23 @@ service cloud.firestore {
 
     // ================================================================ بەڕێوەبەرەکان
     // هیچ کەسێک ناتوانێت لە ئەپەوە خۆی بکات بە بەڕێوەبەر
-    // ================================================================ مۆبایل ← ئیمەیڵی چوونەژوورەوە
-    // تەنها بۆ ئەوانەی ئیمەیڵی ڕاستەقینەیان هەیە. پێش چوونەژوورەوە دەخوێندرێتەوە (get)، لیستکردن نییە.
-    // دروستکردن تەنها بۆ خاوەنی ژمارەکە کە بە کۆدی SMS پشتڕاستی کردووەتەوە.
-    match /phoneLogins/{phone} {
+    // ================================================================ چوونەژوورەوە بە ئیمەیڵ
+    // ئیمەیڵ ← ئەکاونت. پێش چوونەژوورەوە دەخوێندرێتەوە (get)، لیستکردن نییە.
+    // verified تەنها لەلایەن خاوەنی ئیمەیڵەکەوە دەکرێتە true (دوای کردنەوەی لینکی ئیمەیڵ).
+    match /emailLogins/{email} {
       allow get: if true;
       allow list: if false;
       allow create: if signedIn()
-        && request.auth.token.phone_number == '+' + phone
-        && request.resource.data.keys().hasOnly(['uid', 'authEmail'])
+        && email == email.lower()
+        && request.resource.data.keys().hasOnly(['uid', 'authEmail', 'verified'])
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.authEmail == request.auth.token.email;
-      allow update: if false;
+        && request.resource.data.authEmail == request.auth.token.email
+        && request.resource.data.verified == false;
+      allow update: if signedIn()
+        && request.auth.token.email == email
+        && request.auth.token.email_verified == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verified'])
+        && request.resource.data.verified == true;
       allow delete: if isManager() || (signedIn() && resource.data.uid == request.auth.uid);
     }
 

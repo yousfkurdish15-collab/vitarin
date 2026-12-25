@@ -230,7 +230,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
       return;
     }
     // پشتڕاستکردنەوەی ژمارە بە کۆدی SMS
-    if (!await verifyPhoneWithSms(context, draft.phone)) {
+    if (FirebaseService.smsVerificationEnabled && !await verifyPhoneWithSms(context, draft.phone)) {
       await FirebaseService.cancelSmsSession();
       if (mounted) setState(() => _isSubmitting = false);
       return;

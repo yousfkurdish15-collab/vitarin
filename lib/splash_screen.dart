@@ -37,6 +37,15 @@ class _SplashScreenState extends State<SplashScreen>
 
   // لە کاتی پیشاندانی سپلاشدا دەپشکنێت ئایا بەکارهێنەر پێشتر چووبووە ژوورەوە
   Future<void> _start() async {
+    // ئەگەر ئەپ بە لینکی پشتڕاستکردنەوەی ئیمەیڵ کرایەوە
+    final verified = await FirebaseService.handleEmailVerificationLink();
+    if (verified != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(AppLocalization.get(verified ? 'email_verified_ok' : 'email_verify_failed')),
+        backgroundColor: verified ? Colors.green : Colors.red,
+        duration: const Duration(seconds: 6),
+      ));
+    }
     final results = await Future.wait([
       FirebaseService.restoreSession(),
       Future.delayed(const Duration(seconds: 4)), // پەڕەی سەرەتا چەند چرکەیەک
