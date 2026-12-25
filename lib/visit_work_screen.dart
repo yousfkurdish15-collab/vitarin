@@ -5,10 +5,14 @@
 //   دەرمان (ناو، ژەم، کات)
 //   پشکنینەکانی تاقیگە (بۆ داواکاری تاقیگە)
 //   تێبینی و وێنەی کار
-//   قۆناغی پارەدان: کۆی گشتی، بڕی وەرگیراو، تێبینی
+//   حسابات: نرخی هەر خاڵێک (خزمەتگوزاری، کردار، تاقیگە، زیادە) ← کۆی گشتی ← وەرگرتن و واسڵ.
+//   حسابات لە cases/{id}/billing/{visitId} هەڵدەگیرێت و نەخۆش نایبینێت.
+//   هەر بەشێک تێبینی خۆی هەیە (sectionNotes).
+//   ئەگەر ١٥ خولەک دوای قۆناغی پارەدان دانەخرا، بە خۆکار دادەخرێت.
 //   داخستن + بەدواداچوون. یاسای ١٥ خولەک: ئەگەر دوای قۆناغی پارەدان زیاتر لە ١٥ خولەک
 //   داخستن دواکەوت، ستاف دەبێت هۆکارەکەی بنووسێت.
 
+import 'dart:async';
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -61,19 +65,77 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
   final List<Uint8List> _photos = [];
   final Set<String> _labTests = {};
 
-  // پارەدان
-  final _totalController = TextEditingController();
+  // حسابات: هەر خاڵێک ناو + بڕی پارە
+  final List<_BillLine> _bill = [];
   final _receivedController = TextEditingController();
   final _paymentNoteController = TextEditingController();
+  String _receiptNo = '';
+  Timestamp? _receiptAt;
+  Map<String, num> _servicePrices = {};
+  Map<String, num> _labPrices = {};
+  Timer? _deadlineTimer;
+  bool _autoClosing = false;
+
+  // تێبینی کۆتایی هەر بەشێک
+  static const Map<String, String> _sectionNoteLabels = {
+    'vitals': 'تێبینی پێوانەکان',
+    'procedures': 'تێبینی کردارەکان',
+    'meds': 'تێبینی دەرمان',
+    'lab': 'تێبینی تاقیگە',
+    'photos': 'تێبینی وێنەکان',
+  };
+  final Map<String, TextEditingController> _sectionNotes = {
+    for (final k in _sectionNoteLabels.keys) k: TextEditingController(),
+  };
 
   bool get _isLabCase => widget.caseData['type'] == 'lab';
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _labTestsStream = FirebaseService.streamLabTests();
 
-  Map<String, dynamic> _paymentMap() => {
-        'total': _num(_totalController.text),
+  num get _billTotal => _bill.fold<num>(0, (s, l) => s + _num(l.amount.text));
+
+  Map<String, dynamic> _billingMap() => {
+        'items': [
+          for (final l in _bill)
+            if (l.name.text.trim().isNotEmpty || _num(l.amount.text) > 0)
+              {'name': l.name.text.trim(), 'amount': _num(l.amount.text), 'source': l.source, 'refId': l.refId},
+        ],
         'received': _num(_receivedController.text),
         'note': _paymentNoteController.text.trim(),
+        'receiptNo': _receiptNo,
+        if (_receiptAt != null) 'receiptAt': _receiptAt,
+        'patientName': widget.caseData['patientName'] ?? '',
       };
+
+  void _addLine(String name, num price, {String source = 'custom', String refId = ''}) {
+    if (refId.isNotEmpty && _bill.any((l) => l.source == source && l.refId == refId)) return;
+    _bill.add(_BillLine(name: name, amount: price > 0 ? price.toStringAsFixed(0) : '', source: source, refId: refId));
+  }
+
+  void _removeLine(String source, String refId) {
+    final i = _bill.indexWhere((l) => l.source == source && l.refId == refId);
+    if (i >= 0) _bill.removeAt(i).dispose();
+  }
+
+  // ئەگەر حسابات هێشتا دروست نەکرابوو: خزمەتگوزارییەکان و فەحسەکان بە نرخی بنەڕەتی
+  void _seedBill() {
+    final ids = (widget.caseData['serviceIds'] as List?) ?? const [];
+    final names = (widget.caseData['services'] as List?) ?? const [];
+    if (_isLabCase) {
+      final testIds = (widget.caseData['labTestIds'] as List?) ?? const [];
+      for (var i = 0; i < names.length; i++) {
+        final id = i < testIds.length ? testIds[i].toString() : '';
+        _addLine(names[i].toString(), _labPrices[id] ?? 0, source: 'lab', refId: id.isEmpty ? names[i].toString() : id);
+      }
+    } else {
+      for (var i = 0; i < names.length; i++) {
+        final id = i < ids.length ? ids[i].toString() : '';
+        _addLine(names[i].toString(), _servicePrices[id] ?? 0, source: 'service', refId: id.isEmpty ? names[i].toString() : id);
+      }
+    }
+    for (final pid in _procedures.keys) {
+      _addLine(Catalog.nameOf(Catalog.procedures, pid, 'ku'), _servicePrices[pid] ?? 0, source: 'procedure', refId: pid);
+    }
+  }
   String get _stage => (_visit['stage'] ?? VisitStage.working).toString();
 
   @override
@@ -110,12 +172,36 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
       }
       final tests = (_visit['labTests'] as List?) ?? (widget.caseData['labTests'] as List?) ?? const [];
       _labTests.addAll(tests.map((e) => e.toString()));
-      final pay = _visit['payment'];
-      if (pay is Map) {
-        _totalController.text = (pay['total'] ?? '').toString();
-        _receivedController.text = (pay['received'] ?? '').toString();
-        _paymentNoteController.text = (pay['note'] ?? '').toString();
+      final sn = _visit['sectionNotes'];
+      if (sn is Map) {
+        for (final e in _sectionNotes.entries) {
+          e.value.text = (sn[e.key] ?? '').toString();
+        }
       }
+      final prices = await Future.wait([FirebaseService.loadServicePrices(), FirebaseService.loadLabPrices()]);
+      _servicePrices = prices[0];
+      _labPrices = prices[1];
+      final bill = await FirebaseService.loadBilling(widget.caseId, widget.visitId);
+      if (bill != null) {
+        for (final i in (bill['items'] as List?) ?? const []) {
+          if (i is Map) {
+            _bill.add(_BillLine(
+              name: (i['name'] ?? '').toString(),
+              amount: ((i['amount'] as num?) ?? 0) > 0 ? (i['amount'] as num).toStringAsFixed(0) : '',
+              source: (i['source'] ?? 'custom').toString(),
+              refId: (i['refId'] ?? '').toString(),
+            ));
+          }
+        }
+        final r = (bill['received'] as num?) ?? 0;
+        _receivedController.text = r > 0 ? r.toStringAsFixed(0) : '';
+        _paymentNoteController.text = (bill['note'] ?? '').toString();
+        _receiptNo = (bill['receiptNo'] ?? '').toString();
+        if (bill['receiptAt'] is Timestamp) _receiptAt = bill['receiptAt'] as Timestamp;
+      } else {
+        _seedBill();
+      }
+      _deadlineTimer = Timer.periodic(const Duration(seconds: 20), (_) => _checkDeadline());
     } catch (e) {
       if (mounted) _snack('هەڵە: $e', Colors.red);
     }
@@ -136,9 +222,15 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
       }
     }
     _noteController.dispose();
-    _totalController.dispose();
-    _receivedController.dispose();
     _paymentNoteController.dispose();
+    _receivedController.dispose();
+    for (final l in _bill) {
+      l.dispose();
+    }
+    for (final c in _sectionNotes.values) {
+      c.dispose();
+    }
+    _deadlineTimer?.cancel();
     super.dispose();
   }
 
@@ -166,6 +258,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
             },
       ],
       'note': _noteController.text.trim(),
+      'sectionNotes': {for (final e in _sectionNotes.entries) e.key: e.value.text.trim()},
       'photos': _photos.map((p) => Blob(p)).toList(),
       if (_isLabCase) 'labTests': _labTests.toList(),
     };
@@ -175,6 +268,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
     setState(() => _saving = true);
     try {
       await FirebaseService.saveVisitWork(widget.caseId, widget.visitId, _collectWork());
+      await FirebaseService.saveBilling(widget.caseId, widget.visitId, _billingMap(), _visit);
       if (mounted) _snack('پاشەکەوت کرا ✓', Colors.green);
     } catch (e) {
       if (mounted) _snack('هەڵە: $e', Colors.red);
@@ -207,7 +301,8 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
     }
     setState(() => _saving = true);
     try {
-      final work = _collectWork()..['payment'] = _paymentMap();
+      final work = _collectWork();
+      await FirebaseService.saveBilling(widget.caseId, widget.visitId, _billingMap(), _visit);
       await FirebaseService.enterPaymentStage(widget.caseId, widget.visitId, work);
       final d = await FirebaseService.visitsOf(widget.caseId).doc(widget.visitId).get();
       _visit = d.data() ?? _visit;
@@ -217,6 +312,114 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
     }
     if (mounted) setState(() => _saving = false);
   }
+
+  // یاسای ١٥ خولەک: داخستنی خۆکار ئەگەر کات تەواو بوو
+  Future<void> _checkDeadline() async {
+    final deadline = _visit['closeDeadline'];
+    if (!mounted) return;
+    setState(() {}); // نوێکردنەوەی کاتی ماوە
+    if (_autoClosing || _stage != VisitStage.payment || deadline is! Timestamp) return;
+    if (DateTime.now().isBefore(deadline.toDate())) return;
+    _autoClosing = true;
+    _deadlineTimer?.cancel();
+    try {
+      final work = _collectWork();
+      await FirebaseService.saveVisitWork(widget.caseId, widget.visitId, work);
+      await FirebaseService.saveBilling(widget.caseId, widget.visitId, _billingMap(), _visit);
+      await FirebaseService.autoCloseIfExpired(
+        caseId: widget.caseId,
+        caseData: widget.caseData,
+        visitId: widget.visitId,
+        visitData: {..._visit, ...work},
+      );
+      if (!mounted) return;
+      _snack('⏱ ${FirebaseService.closeMinutes} خولەک تەواو بوو؛ فایلەکە بە خۆکار داخرا', Colors.orange);
+      Navigator.pop(context, true);
+    } catch (e) {
+      _autoClosing = false;
+      if (mounted) _snack('هەڵە: $e', Colors.red);
+    }
+  }
+
+  // وەرگرتنی پارە ← واسڵ
+  Future<void> _issueReceipt() async {
+    final received = _num(_receivedController.text);
+    if (_billTotal <= 0) {
+      _snack('تکایە نرخی خاڵەکان بنووسە', Colors.orange);
+      return;
+    }
+    if (received <= 0) {
+      _snack('تکایە بڕی پارەی وەرگیراو بنووسە', Colors.orange);
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      if (_receiptNo.isEmpty) _receiptNo = FirebaseService.newReceiptNo();
+      _receiptAt = Timestamp.now();
+      await FirebaseService.saveBilling(widget.caseId, widget.visitId, _billingMap(), _visit);
+      if (mounted) _showReceipt();
+    } catch (e) {
+      if (mounted) _snack('هەڵە: $e', Colors.red);
+    }
+    if (mounted) setState(() => _saving = false);
+  }
+
+  void _showReceipt() {
+    final total = _billTotal;
+    final received = _num(_receivedController.text);
+    final remaining = total - received;
+    String money(num v) => '${v.toStringAsFixed(0)} د.ع';
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Row(children: const [Icon(Icons.receipt_long, color: _teal), SizedBox(width: 6), Text('واسڵی پارەدان')]),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('ڤیتارین — کۆمەڵگەی چاودێری و تەندروستی', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold, color: _teal)),
+                const Divider(),
+                Text('ژمارەی واسڵ: $_receiptNo'),
+                Text('بەروار: ${AppStore.formatTimestamp(_receiptAt)}'),
+                Text('نەخۆش: ${widget.caseData['patientName'] ?? ''}'),
+                Text('ستاف: ${_visit['staffName'] ?? widget.staff?.name ?? ''}'),
+                const Divider(),
+                for (final l in _bill)
+                  if (l.name.text.trim().isNotEmpty || _num(l.amount.text) > 0)
+                    Row(children: [Expanded(child: Text(l.name.text.trim())), Text(money(_num(l.amount.text)))]),
+                const Divider(),
+                Row(children: [const Expanded(child: Text('کۆی گشتی', style: TextStyle(fontWeight: FontWeight.bold))), Text(money(total), style: const TextStyle(fontWeight: FontWeight.bold))]),
+                Row(children: [const Expanded(child: Text('وەرگیراو')), Text(money(received), style: const TextStyle(color: Colors.green))]),
+                if (remaining != 0)
+                  Row(children: [Expanded(child: Text(remaining > 0 ? 'ماوە (قەرز)' : 'زیادە')), Text(money(remaining.abs()), style: const TextStyle(color: Colors.red))]),
+                if (_paymentNoteController.text.trim().isNotEmpty) ...[const Divider(), Text('تێبینی: ${_paymentNoteController.text.trim()}')],
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('داخستن')),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionNote(String key) => Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: TextField(
+          controller: _sectionNotes[key],
+          maxLines: 2,
+          decoration: InputDecoration(
+            labelText: _sectionNoteLabels[key],
+            prefixIcon: const Icon(Icons.edit_note, color: _teal),
+            border: const OutlineInputBorder(),
+            isDense: true,
+          ),
+        ),
+      );
 
   // داخستن + بەدواداچوون
   void _closeDialog() {
@@ -279,14 +482,18 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
             });
             try {
               // دوایین گۆڕانکارییەکان (لەوانە پارەدان) پاشەکەوت دەکرێن پێش داخستن
-              final work = _collectWork()..['payment'] = _paymentMap();
+              final work = _collectWork();
+              final bill = _billingMap();
               await FirebaseService.saveVisitWork(widget.caseId, widget.visitId, work);
+              await FirebaseService.saveBilling(widget.caseId, widget.visitId, bill, _visit);
+              _deadlineTimer?.cancel();
               final visitData = {..._visit, ...work};
               await FirebaseService.closeVisit(
                 caseId: widget.caseId,
                 visitId: widget.visitId,
                 caseData: widget.caseData,
                 visitData: visitData,
+                billing: bill,
                 note: _noteController.text.trim(),
                 followUp: fu,
                 lateReason: isLate ? lateController.text.trim() : '',
@@ -427,6 +634,8 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                     ),
                   ),
 
+                _sectionNote('vitals'),
+
                 _title('کردارەکان', Icons.healing),
                 ValueListenableBuilder<int>(
                   valueListenable: Catalog.version,
@@ -443,8 +652,10 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                               onChanged: (v) => setState(() {
                                 if (v == true) {
                                   _procedures[p.id] = TextEditingController();
+                                  _addLine(p.nameKu, _servicePrices[p.id] ?? 0, source: 'procedure', refId: p.id);
                                 } else {
                                   _procedures.remove(p.id)?.dispose();
+                                  _removeLine('procedure', p.id);
                                 }
                               }),
                             ),
@@ -461,6 +672,8 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                     ],
                   ),
                 ),
+
+                _sectionNote('procedures'),
 
                 _title('دەرمان', Icons.medication),
                 for (var i = 0; i < _meds.length; i++)
@@ -507,6 +720,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                   icon: const Icon(Icons.add, color: _teal),
                   label: const Text('زیادکردنی دەرمان', style: TextStyle(color: _teal)),
                 ),
+                _sectionNote('meds'),
 
                 if (_isLabCase) ...[
                   _title('پشکنینەکانی تاقیگە (خوێن وەرگیرا بۆ)', Icons.science),
@@ -533,6 +747,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                       );
                     },
                   ),
+                  _sectionNote('lab'),
                 ],
 
                 _title('تێبینی سەردان', Icons.notes),
@@ -568,32 +783,97 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                     IconButton(icon: const Icon(Icons.photo_library, color: _teal), onPressed: () => _addPhoto(ImageSource.gallery)),
                   ],
                 ),
+                _sectionNote('photos'),
 
-                _title('پارەدان', Icons.payments),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _totalController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'کۆی گشتی (دینار)', border: OutlineInputBorder(), isDense: true),
-                      ),
+                _title('حسابات (تەنها ستاف و بەڕێوەبەر دەیبینن)', Icons.payments),
+                const Text('نرخی هەر کارێک بنووسە. کۆی گشتی خۆکار کۆ دەکرێتەوە.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                const SizedBox(height: 6),
+                for (var i = 0; i < _bill.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: TextField(
+                            controller: _bill[i].name,
+                            readOnly: _bill[i].source != 'custom',
+                            decoration: const InputDecoration(labelText: 'خاڵ', border: OutlineInputBorder(), isDense: true),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          flex: 2,
+                          child: TextField(
+                            controller: _bill[i].amount,
+                            keyboardType: TextInputType.number,
+                            onChanged: (_) => setState(() {}),
+                            decoration: const InputDecoration(labelText: 'دینار', border: OutlineInputBorder(), isDense: true),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline, color: Colors.red),
+                          onPressed: () => setState(() => _bill.removeAt(i).dispose()),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _receivedController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'وەرگیراو (دینار)', border: OutlineInputBorder(), isDense: true),
-                      ),
-                    ),
-                  ],
+                  ),
+                TextButton.icon(
+                  onPressed: () => setState(() => _addLine('', 0)),
+                  icon: const Icon(Icons.add, color: _teal),
+                  label: const Text('زیادکردنی خاڵی تر (کەرەستە، گواستنەوە...)', style: TextStyle(color: _teal)),
+                ),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: _teal.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
+                  child: Row(
+                    children: [
+                      const Expanded(child: Text('کۆی گشتی', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+                      Text('${_billTotal.toStringAsFixed(0)} دینار', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _teal)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _receivedController,
+                  keyboardType: TextInputType.number,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: 'پارەی وەرگیراو (دینار)',
+                    helperText: _billTotal - _num(_receivedController.text) > 0 && _num(_receivedController.text) > 0
+                        ? 'ماوە: ${(_billTotal - _num(_receivedController.text)).toStringAsFixed(0)} دینار'
+                        : null,
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _paymentNoteController,
-                  decoration: const InputDecoration(labelText: 'تێبینی پارەدان', border: OutlineInputBorder(), isDense: true),
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'تێبینی حسابات',
+                    prefixIcon: Icon(Icons.edit_note, color: _teal),
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
                 ),
+                if (inPayment) ...[
+                  const SizedBox(height: 8),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.green, minimumSize: const Size(double.infinity, 48)),
+                    onPressed: _saving ? null : _issueReceipt,
+                    icon: const Icon(Icons.receipt_long, color: Colors.white),
+                    label: Text(_receiptNo.isEmpty ? 'پارە وەرگیرا ← دەرکردنی واسڵ' : 'نوێکردنەوەی واسڵ ($_receiptNo)',
+                        style: const TextStyle(color: Colors.white, fontSize: 15)),
+                  ),
+                  if (_receiptNo.isNotEmpty)
+                    TextButton.icon(
+                      onPressed: _showReceipt,
+                      icon: const Icon(Icons.visibility, color: _teal),
+                      label: const Text('پیشاندانی واسڵ', style: TextStyle(color: _teal)),
+                    ),
+                ],
                 const SizedBox(height: 18),
 
                 if (!inPayment)
@@ -625,5 +905,20 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
               ],
             ),
     );
+  }
+}
+
+// خاڵێکی حسابات
+class _BillLine {
+  final TextEditingController name;
+  final TextEditingController amount;
+  final String source; // service | procedure | lab | custom
+  final String refId;
+  _BillLine({required String name, required String amount, required this.source, this.refId = ''})
+      : name = TextEditingController(text: name),
+        amount = TextEditingController(text: amount);
+  void dispose() {
+    name.dispose();
+    amount.dispose();
   }
 }

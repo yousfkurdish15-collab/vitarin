@@ -29,6 +29,13 @@ class StaffDashboardScreen extends StatefulWidget {
 class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _permStream = FirebaseService.streamPermissions(widget.account.uid);
 
+  @override
+  void initState() {
+    super.initState();
+    // یاسای ١٥ خولەک: سەردانی بەسەرچوو بە خۆکار دادەخرێت
+    FirebaseService.sweepExpiredVisits(staffUid: widget.account.uid);
+  }
+
   bool get _isAdminRole => widget.account.staffRole == Catalog.roleAdmin;
   bool get _isLabRole => widget.account.staffRole == Catalog.roleLab;
 

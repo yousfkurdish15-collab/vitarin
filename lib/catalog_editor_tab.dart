@@ -2,8 +2,11 @@
 // تابی «لیستەکان» لای بەڕێوەبەر: زیادکردن، دەستکاری، شاردنەوە و ڕیزکردنی خاڵەکانی
 // چارەسەر، نەخۆشی درێژخایەن، بەدواداچوون و ڕۆڵی ستاف.
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'catalog.dart';
+import 'app_store.dart';
+import 'firebase_service.dart';
 
 const Color _teal = Color(0xFF2C7A7B);
 
@@ -16,6 +19,25 @@ class CatalogEditorTab extends StatefulWidget {
 
 class _CatalogEditorTabState extends State<CatalogEditorTab> {
   String _list = Catalog.treatments;
+  // نرخی بنەڕەتی (تەنها بەڕێوەبەر و ستاف دەیبینن)
+  StreamSubscription<dynamic>? _pricesSub;
+  Map<String, num> _prices = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _pricesSub = FirebaseService.streamServicePrices().listen((q) {
+      if (!mounted) return;
+      setState(() => _prices = {for (final d in q.docs) d.id: (d.data()['price'] as num?) ?? 0});
+    }, onError: (_) {});
+  }
+
+  @override
+  void dispose() {
+    _pricesSub?.cancel();
+    super.dispose();
+  }
+  bool _hasPrice(String list) => list == Catalog.treatments || list == Catalog.procedures;
 
   Future<void> _run(Future<void> Function() action, {String? success}) async {
     try {
@@ -42,6 +64,9 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
     final list = existing?.list ?? _list;
     final withDesc = list == Catalog.treatments;
     final withFlags = list == Catalog.followUps;
+    final withPrice = _hasPrice(list);
+    final priceC = TextEditingController(
+        text: existing != null && (_prices[existing.id] ?? 0) > 0 ? _prices[existing.id]!.toStringAsFixed(0) : '');
 
     Widget field(TextEditingController c, String label, {TextDirection? dir}) => Padding(
           padding: const EdgeInsets.only(bottom: 10),
@@ -71,6 +96,18 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                     field(dAr, 'وەسف بە عەرەبی'),
                     field(dEn, 'وەسف بە ئینگلیزی', dir: TextDirection.ltr),
                   ],
+                  if (withPrice)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: TextField(
+                        controller: priceC,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'نرخی بنەڕەتی (دینار) — نەخۆش نایبینێت',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
                   if (withFlags) ...[
                     CheckboxListTile(
                       value: needsDays,
@@ -117,8 +154,17 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                   order: existing?.order ?? 0,
                 );
                 Navigator.pop(dialogContext);
+                final price = num.tryParse(AppStore.normalizeDigits(priceC.text.trim()));
                 _run(
-                  () => existing == null ? Catalog.add(item) : Catalog.update(item),
+                  () async {
+                    String id = item.id;
+                    if (existing == null) {
+                      id = await Catalog.add(item);
+                    } else {
+                      await Catalog.update(item);
+                    }
+                    if (withPrice && price != null && id.isNotEmpty) await FirebaseService.setServicePrice(id, price);
+                  },
                   success: existing == null ? 'خاڵەکە زیاد کرا ✓' : 'خاڵەکە گۆڕدرا ✓',
                 );
               },
@@ -186,6 +232,7 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                           if (item.nameEn.isNotEmpty) item.nameEn,
                           if (item.needsDays) 'ژمارەی ڕۆژ',
                           if (item.needsDoctor) 'ناوی دکتۆر',
+                          if (_hasPrice(item.list) && (_prices[item.id] ?? 0) > 0) '💰 ${_prices[item.id]!.toStringAsFixed(0)} دینار',
                         ];
                         return Card(
                           color: item.active ? null : Colors.grey.shade200,

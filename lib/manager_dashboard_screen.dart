@@ -98,8 +98,15 @@ Future<String?> pickRoleDialog(BuildContext context, String name, String current
 class ManagerDashboardScreen extends StatelessWidget {
   const ManagerDashboardScreen({super.key});
 
+  static bool _swept = false;
+
   @override
   Widget build(BuildContext context) {
+    // یاسای ١٥ خولەک: سەردانە بەسەرچووەکان بە خۆکار دادەخرێن (یەک جار لە هەر کردنەوەیەکدا)
+    if (!_swept) {
+      _swept = true;
+      FirebaseService.sweepExpiredVisits();
+    }
     return DefaultTabController(
       length: 6,
       child: Scaffold(

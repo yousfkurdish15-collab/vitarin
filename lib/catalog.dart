@@ -170,11 +170,12 @@ class Catalog {
     await batch.commit();
   }
 
-  static Future<void> add(CatalogItem item) async {
+  static Future<String> add(CatalogItem item) async {
     await _ensureSeeded(item.list);
     final maxOrder = all(item.list).fold<int>(0, (m, i) => i.order > m ? i.order : m);
     final data = item.toMap()..['order'] = maxOrder + 1;
-    await _col.add(data);
+    final ref = await _col.add(data);
+    return ref.id;
   }
 
   static Future<void> update(CatalogItem item) async {

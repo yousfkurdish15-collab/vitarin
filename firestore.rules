@@ -223,9 +223,25 @@ service cloud.firestore {
               && changedOnly(['response', 'stage', 'readyNow', 'readyAt', 'respondedAt', 'openedAt',
                               'vitals', 'procedures', 'medications', 'note', 'photos', 'labTests', 'payment',
                               'closeRequestedAt', 'closeDeadline', 'status', 'followUp', 'closedAt',
-                              'lateClose', 'lateReason']));
+                              'lateClose', 'lateReason', 'sectionNotes', 'autoClosed']));
 
         allow delete: if isManager() && parentCase().retainUntil < request.time;
+      }
+
+      // حساباتی سەردان (پارە): تەنها بەڕێوەبەر و ستافی ئەو سەردانە. نەخۆش نایبینێت.
+      match /billing/{visitId} {
+        function visitDoc() {
+          return get(/databases/$(database)/documents/cases/$(caseId)/visits/$(visitId)).data;
+        }
+        allow read: if isManager()
+          || (isActiveStaff() && visitDoc().staffUid == request.auth.uid)
+          || adminHas('canViewArchive');
+        allow write: if isManager()
+          || (isActiveStaff()
+              && visitDoc().staffUid == request.auth.uid
+              && visitDoc().status == 'open'
+              && parentCase().assignedStaffUid == request.auth.uid
+              && request.resource.data.staffUid == request.auth.uid);
       }
 
       // ئەنجامی تاقیگە: نەخۆش تەنها دوای «released» دەیبینێت
@@ -245,8 +261,7 @@ service cloud.firestore {
     // ================================================================ پارەدان
     match /payments/{id} {
       allow read: if isManager();
-      allow create: if isActiveStaff()
-        && request.resource.data.staffUid == request.auth.uid
+      allow create: if ((isActiveStaff() && request.resource.data.staffUid == request.auth.uid) || isManager())
         && keepsThreeYears();
       allow update: if isManager();
       allow delete: if isManager() && resource.data.retainUntil < request.time;
@@ -287,6 +302,12 @@ service cloud.firestore {
     match /labPrices/{id} {
       allow read: if isManager() || staffRoleIn(['role_nurse', 'role_lab'])
         || (staffRoleIn(['role_admin']) && adminSessionValid());
+      allow write: if isManager();
+    }
+
+    // نرخی خزمەتگوزاری و کردارەکان: نەخۆش نایبینێت
+    match /servicePrices/{id} {
+      allow read: if isManager() || isActiveStaff();
       allow write: if isManager();
     }
 

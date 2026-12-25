@@ -113,6 +113,10 @@ class FirebaseService {
   static CollectionReference<Map<String, dynamic>> get notifications => _db.collection('notifications');
   static CollectionReference<Map<String, dynamic>> get labTests => _db.collection('labTests');
   static CollectionReference<Map<String, dynamic>> get labPrices => _db.collection('labPrices');
+  // نرخی بنەڕەتی خزمەتگوزاری و کردارەکان (تەنها بەڕێوەبەر و ستاف دەیبینن، نەخۆش نا)
+  static CollectionReference<Map<String, dynamic>> get servicePrices => _db.collection('servicePrices');
+  // حساباتی هەر سەردانێک: cases/{id}/billing/{visitId} (نەخۆش ناتوانێت بیخوێنێتەوە)
+  static CollectionReference<Map<String, dynamic>> billingOf(String caseId) => cases.doc(caseId).collection('billing');
   static CollectionReference<Map<String, dynamic>> get blocked => _db.collection('blocked');
   static CollectionReference<Map<String, dynamic>> get blockedNames => _db.collection('blockedNames');
   static CollectionReference<Map<String, dynamic>> get adminPermissions => _db.collection('adminPermissions');
@@ -891,6 +895,101 @@ class FirebaseService {
         'closeDeadline': _inMinutes(closeMinutes),
       });
 
+  // ---------------------------------------------------------------- حسابات
+  static Future<Map<String, num>> loadServicePrices() async {
+    try {
+      final q = await servicePrices.get();
+      return {for (final d in q.docs) d.id: (d.data()['price'] as num?) ?? 0};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static Future<Map<String, num>> loadLabPrices() async {
+    try {
+      final q = await labPrices.get();
+      return {for (final d in q.docs) d.id: (d.data()['price'] as num?) ?? 0};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static Stream<QuerySnapshot<Map<String, dynamic>>> streamServicePrices() => servicePrices.snapshots();
+
+  static Future<void> setServicePrice(String catalogId, num price) => servicePrices.doc(catalogId).set({'price': price});
+
+  static Future<Map<String, dynamic>?> loadBilling(String caseId, String visitId) async {
+    try {
+      return (await billingOf(caseId).doc(visitId).get()).data();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static num billingTotal(Map<String, dynamic> bill) =>
+      ((bill['items'] as List?) ?? const []).fold<num>(0, (sum, i) => sum + ((i is Map ? i['amount'] as num? : null) ?? 0));
+
+  static Future<void> saveBilling(String caseId, String visitId, Map<String, dynamic> bill, Map<String, dynamic> visitData) =>
+      billingOf(caseId).doc(visitId).set({
+        ...bill,
+        'total': billingTotal(bill),
+        'staffUid': visitData['staffUid'] ?? currentUid,
+        'staffName': visitData['staffName'] ?? '',
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+  // ژمارەی واسڵ: VT-ساڵمانگڕۆژ-کاتژمێرخولەک-ژمارەی هەڕەمەکی
+  static String newReceiptNo() {
+    final n = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    final rnd = (n.microsecondsSinceEpoch % 1000).toString().padLeft(3, '0');
+    return 'VT-${n.year % 100}${two(n.month)}${two(n.day)}-${two(n.hour)}${two(n.minute)}$rnd';
+  }
+
+  // یاسای ١٥ خولەک: ئەگەر لە قۆناغی پارەداندا لە کاتی خۆیدا دانەخرا، بە خۆکار دادەخرێت
+  static Future<bool> autoCloseIfExpired({
+    required String caseId,
+    required Map<String, dynamic> caseData,
+    required String visitId,
+    required Map<String, dynamic> visitData,
+  }) async {
+    final deadline = visitData['closeDeadline'];
+    if (visitData['status'] != 'open' || visitData['stage'] != VisitStage.payment || deadline is! Timestamp) return false;
+    if (DateTime.now().isBefore(deadline.toDate())) return false;
+    final bill = await loadBilling(caseId, visitId);
+    final fu = caseData['followUp'];
+    await closeVisit(
+      caseId: caseId,
+      visitId: visitId,
+      caseData: caseData,
+      visitData: visitData,
+      billing: bill,
+      note: (visitData['note'] ?? '').toString(),
+      followUp: fu is Map ? Map<String, dynamic>.from(fu) : null,
+      lateReason: 'داخستنی خۆکار: لە ماوەی $closeMinutes خولەکدا دانەخرا',
+      autoClosed: true,
+    );
+    return true;
+  }
+
+  // پشکنینی هەموو سەردانە کراوەکان (بەڕێوەبەر: هەموو؛ ستاف: هی خۆی)
+  static Future<void> sweepExpiredVisits({String? staffUid}) async {
+    try {
+      final q = staffUid == null
+          ? await cases.where('currentVisitId', isNotEqualTo: '').get()
+          : await cases.where('assignedStaffUid', isEqualTo: staffUid).get();
+      for (final c in q.docs) {
+        final vid = (c.data()['currentVisitId'] ?? '').toString();
+        if (vid.isEmpty) continue;
+        final v = await visitsOf(c.id).doc(vid).get();
+        if (!v.exists) continue;
+        try {
+          await autoCloseIfExpired(caseId: c.id, caseData: c.data(), visitId: vid, visitData: v.data()!);
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
   // ستاف: داخستنی سەردان. دوای ئەمە فایلەکە لای ستاف دادەخرێت.
   static Future<void> closeVisit({
     required String caseId,
@@ -898,12 +997,15 @@ class FirebaseService {
     required Map<String, dynamic> caseData,
     required Map<String, dynamic> visitData,
     required String note,
+    Map<String, dynamic>? billing,
     Map<String, dynamic>? followUp,
     String lateReason = '',
+    bool autoClosed = false,
   }) async {
-    final payment = (visitData['payment'] as Map?) ?? const {};
-    final total = (payment['total'] as num?) ?? 0;
+    final payment = billing ?? (visitData['payment'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+    final total = billing != null ? billingTotal(billing) : ((payment['total'] as num?) ?? 0);
     final received = (payment['received'] as num?) ?? 0;
+    final staffUid = (visitData['staffUid'] ?? currentUid).toString();
     final meds = (visitData['medications'] as List?) ?? const [];
     final isLab = caseData['type'] == 'lab' && caseData['labStatus'] == LabStatus.requested;
 
@@ -916,7 +1018,11 @@ class FirebaseService {
       'closedAt': FieldValue.serverTimestamp(),
       'lateClose': lateReason.isNotEmpty,
       if (lateReason.isNotEmpty) 'lateReason': lateReason,
+      if (autoClosed) 'autoClosed': true,
     });
+    if (billing != null) {
+      batch.set(billingOf(caseId).doc(visitId), {'closed': true, 'total': total, 'closedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+    }
     batch.update(cases.doc(caseId), {
       'status': followUp == null ? CaseStatus.closed : CaseStatus.followUp,
       'followUp': followUp,
@@ -928,8 +1034,6 @@ class FirebaseService {
       'updatedAt': FieldValue.serverTimestamp(),
       if (visitData['vitals'] != null) 'lastVitals': visitData['vitals'],
       if (meds.isNotEmpty) 'medications': FieldValue.arrayUnion(meds),
-      if (total > 0) 'paymentsTotal': FieldValue.increment(total),
-      if (received > 0) 'paymentsReceived': FieldValue.increment(received),
       // تاقیگە: دوای وەرگرتنی خوێن، چاوەڕێی پەسەندی بەڕێوەبەر دەبێت
       if (isLab) 'labStatus': LabStatus.managerReview,
       if (isLab && visitData['labTests'] != null) 'labTests': visitData['labTests'],
@@ -940,12 +1044,15 @@ class FirebaseService {
         'visitId': visitId,
         'patientUid': caseData['patientUid'],
         'patientName': caseData['patientName'],
-        'staffUid': currentUid,
+        'staffUid': staffUid,
         'staffName': visitData['staffName'],
         'service': caseData['service'],
+        'items': payment['items'] ?? const [],
         'total': total,
         'received': received,
+        'receiptNo': payment['receiptNo'] ?? '',
         'note': payment['note'] ?? '',
+        'autoClosed': autoClosed,
         'createdAt': FieldValue.serverTimestamp(),
         'retainUntil': AppStore.retainUntilFromNow(),
       });

@@ -463,7 +463,44 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
     );
   }
 
-  Widget _visitCard(Map<String, dynamic> v) {
+  static const Map<String, String> _sectionNoteNames = {
+    'vitals': 'تێبینی پێوانەکان',
+    'procedures': 'تێبینی کردارەکان',
+    'meds': 'تێبینی دەرمان',
+    'lab': 'تێبینی تاقیگە',
+    'photos': 'تێبینی وێنەکان',
+  };
+
+  Widget _sectionNotesView(dynamic notes) {
+    if (notes is! Map) return const SizedBox.shrink();
+    final lines = [
+      for (final e in _sectionNoteNames.entries)
+        if ((notes[e.key] ?? '').toString().trim().isNotEmpty) '${e.value}: ${notes[e.key]}',
+    ];
+    if (lines.isEmpty) return const SizedBox.shrink();
+    return _row('تێبینییەکان', lines.join('\n'));
+  }
+
+  Widget _billingView(String visitId) => FutureBuilder<Map<String, dynamic>?>(
+        future: FirebaseService.loadBilling(widget.caseId, visitId),
+        builder: (context, snap) {
+          final b = snap.data;
+          if (b == null) return const SizedBox.shrink();
+          final items = asMapList(b['items']);
+          final total = FirebaseService.billingTotal(b);
+          final received = (b['received'] as num?) ?? 0;
+          final text = [
+            for (final i in items) '${i['name']}: ${((i['amount'] as num?) ?? 0).toStringAsFixed(0)}',
+            'کۆی گشتی: ${total.toStringAsFixed(0)} · وەرگیراو: ${received.toStringAsFixed(0)}'
+                '${total - received > 0 ? ' · ماوە: ${(total - received).toStringAsFixed(0)}' : ''}',
+            if ((b['receiptNo'] ?? '').toString().isNotEmpty) 'واسڵ: ${b['receiptNo']}',
+            if ((b['note'] ?? '').toString().isNotEmpty) 'تێبینی: ${b['note']}',
+          ].join('\n');
+          return _row('حسابات (دینار)', text);
+        },
+      );
+
+  Widget _visitCard(Map<String, dynamic> v, {String visitId = ''}) {
     final status = (v['status'] ?? '').toString();
     final response = (v['response'] ?? '').toString();
     final fu = asStringMap(v['followUp']);
@@ -518,6 +555,10 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
             if (status == 'closed') _row(AppLocalization.get('follow_up_label'), followUpText(fu, (v['dayNumber'] as num?)?.toInt() ?? 0)),
             if (showMoney && payment != null)
               _row('پارەدان', 'کۆی گشتی: ${payment['total'] ?? 0} · وەرگیراو: ${payment['received'] ?? 0}${(payment['note'] ?? '').toString().isNotEmpty ? '\n${payment['note']}' : ''}'),
+            // حسابات: تەنها بەڕێوەبەر و ئادمین (نەخۆش هەرگیز)
+            if (showMoney && visitId.isNotEmpty) _billingView(visitId),
+            if (!_isPatient) _sectionNotesView(v['sectionNotes']),
+            if (v['autoClosed'] == true && !_isPatient) _row('داخستن', '⏱ بە خۆکار داخرا (${FirebaseService.closeMinutes} خولەک)'),
             if (v['lateClose'] == true && !_isPatient)
               _row('دواکەوتن', 'دوای ${FirebaseService.closeMinutes} خولەک داخرا: ${v['lateReason'] ?? ''}'),
             if (!_isPatient) _photos(v['photos']),
@@ -585,6 +626,8 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
               if (_isManager && currentVisit != null && cv != null && !_expiryChecked.contains(currentVisit.id)) {
                 _expiryChecked.add(currentVisit.id);
                 FirebaseService.autoRejectIfExpired(caseId: widget.caseId, visitId: currentVisit.id, visit: cv, visitCount: visitCount);
+                // یاسای ١٥ خولەک: داخستنی خۆکار
+                FirebaseService.autoCloseIfExpired(caseId: widget.caseId, caseData: c, visitId: currentVisit.id, visitData: cv);
               }
 
               // ستاف: تەنها سەردانەکانی ٢ ڕۆژی کۆتایی (بەپێی بڕیاری خاوەن پڕۆژە)
@@ -838,7 +881,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                     else if (shownVisits.isEmpty)
                       Text(AppLocalization.get('no_visits_yet'), style: const TextStyle(color: Colors.grey))
                     else
-                      Column(children: [for (final v in shownVisits.reversed) _visitCard(v.data())]),
+                      Column(children: [for (final v in shownVisits.reversed) _visitCard(v.data(), visitId: v.id)]),
                   ],
                 ],
               );
