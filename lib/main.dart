@@ -756,21 +756,13 @@ class _HomeScreenState extends State<HomeScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               // لۆگۆ پر بە بازنەکە بە بێ بینینی لێوارە سپییەکان و بە گەورەکردنەوەی بە Transform.scale
-              ClipOval(
-                child: SizedBox(
-                  width: 130,
-                  height: 130,
-                  child: Transform.scale(
-                    scale: 1.0,
-                    child: Image.asset(
-                      'assets/images/logo.png',
-                      fit: BoxFit.contain,
-                      // ئەگەر وێنەکە نەبوو، ئایکۆنێک پیشان دەدات لە جیاتی هەڵە
-                      errorBuilder: (context, error, stack) =>
-                          const Icon(Icons.local_hospital, size: 70, color: Color(0xFF2C7A7B)),
-                    ),
-                  ),
-                ),
+              Image.asset(
+                'assets/images/logo_clear.png',
+                width: 150,
+                height: 150,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stack) =>
+                    const Icon(Icons.local_hospital, size: 70, color: Color(0xFF2C7A7B)),
               ),
               const SizedBox(height: 25),
               Text(
@@ -892,7 +884,14 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 20),
 
               // بەشی گۆڕینی زمانەکان بۆ هەرسێ زمان
-              Row(
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Row(
+                mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const Icon(Icons.language, color: Color(0xFF2C7A7B), size: 22),
@@ -915,6 +914,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     },
                   ),
                 ],
+              ),
               ),
             ],
           ),

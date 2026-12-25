@@ -175,9 +175,9 @@ class _RegistrationBackgroundState extends State<RegistrationBackground>
                   ),
                   // ستێتۆسکۆپ بە لەرینەوەیەکی کەم
                   Positioned(
-                    left: -w * 0.04,
-                    bottom: 26 + math.sin(a) * 4,
-                    width: math.min(w * 0.66, 340),
+                    left: -w * 0.05,
+                    bottom: 4 + math.sin(a) * 4,
+                    width: math.min(w * 0.52, 270),
                     child: child!,
                   ),
                 ],
