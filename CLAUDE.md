@@ -4,7 +4,7 @@ Reply to the owner (Ahmed, the manager) in **Sorani Kurdish**. He works mostly f
 
 ## Project
 - Flutter health app for home nursing. Roles: patient, staff (nurse, rotating resident, specialist doctor, lab, admin), and one manager.
-- Backend: Firebase, free **Spark** plan for now (Auth with email/password, phone mapped to `9647XXXXXXXXX@vitarin.app`, Firestore). Images are stored as small Firestore Blobs. No Storage, Functions or push until publish, when it moves to Blaze.
+- Backend: Firebase, free **Spark** plan for now (Auth: phone verified by SMS code at registration and for forgotten passwords, then email/password linked; auth email is the real email if given, verified by a free link, otherwise `9647XXXXXXXXX@vitarin.app`; `phoneLogins/{9647…}` maps phone to a real auth email; Firestore). Images are stored as small Firestore Blobs. No Storage, Functions or push until publish, when it moves to Blaze.
 - Source: `lib/`, `tools/make_options.py`, `firestore.rules` at the repo root. `firebase_options.dart` is generated from `firebase-config.txt` during the GitHub build.
 - Goal now: a **web link** via GitHub Pages (`.github/workflows/deploy.yml`: `flutter create --platforms=web`, then copy the repo's `lib`, `assets` and `pubspec.yaml`, then `flutter pub get`, then `flutter build web`, then deploy to Pages). Later it may move to Firebase Hosting with a custom domain.
 - Built for the first time on 2026-12-20 with Flutter 3.50.3: `flutter analyze` shows 0 errors and 0 warnings, and `flutter build web` succeeds.

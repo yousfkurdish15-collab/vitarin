@@ -35,6 +35,8 @@ enum AuthResult {
   wrongCredentials,
   phoneExists,
   emailExists, // ئەم ئیمەیڵە پێشتر بۆ ئەکاونتێکی تر تۆمار کراوە
+  emailNotVerified, // ئیمەیڵەکە هێشتا بە لینک پشتڕاست نەکراوەتەوە
+  phoneNotVerified, // ژمارەکە بە کۆدی SMS پشتڕاست نەکراوەتەوە
   blocked,
   notFound,
   staffPending,
@@ -97,8 +99,8 @@ class FirebaseService {
   static CollectionReference<Map<String, dynamic>> get users => _db.collection('users');
   static CollectionReference<Map<String, dynamic>> get reviews => _db.collection('registrationReviews');
   static CollectionReference<Map<String, dynamic>> get admins => _db.collection('admins');
-  // ئیمەیڵ ← ئەکاونت: بۆ ئەوەی نەخۆش و ستاف بتوانن بە ئیمەیڵیش بچنە ژوورەوە
-  static CollectionReference<Map<String, dynamic>> get emailLogins => _db.collection('emailLogins');
+  // مۆبایل ← ئیمەیڵی چوونەژوورەوە: تەنها بۆ ئەوانەی ئیمەیڵی ڕاستەقینەیان داناوە
+  static CollectionReference<Map<String, dynamic>> get phoneLogins => _db.collection('phoneLogins');
   static CollectionReference<Map<String, dynamic>> get cases => _db.collection('cases');
   static CollectionReference<Map<String, dynamic>> get files => _db.collection('files');
   static CollectionReference<Map<String, dynamic>> get payments => _db.collection('payments');
@@ -126,6 +128,66 @@ class FirebaseService {
   // ئەم ئیمەیڵە بوونی نییە و هیچ نامەیەک بۆی نانێردرێت. (ئیمەیڵی ڕاستەقینەی نەخۆش جیا هەڵدەگیرێت.)
   static String emailForPhone(String phone) => '${AppStore.toInternationalPhone(phone)}@vitarin.app';
 
+  // ئیمەیڵی Firebase بۆ ژمارەیەک: ئەگەر ئیمەیڵی ڕاستەقینەی داناوە ئەوە، ئەگەرنا ئیمەیڵە دروستکراوەکە
+  static Future<String> _authEmailForPhone(String phone) async {
+    try {
+      final doc = await phoneLogins.doc(AppStore.toInternationalPhone(phone)).get();
+      final mapped = doc.data()?['authEmail'];
+      if (mapped is String && mapped.isNotEmpty) return mapped;
+    } catch (_) {}
+    return emailForPhone(phone);
+  }
+
+  static bool _hasPassword(User user) => user.providerData.any((p) => p.providerId == 'password');
+
+  // ---------------------------------------------------------------- کۆدی SMS
+  // کۆدێکی ٦ ژمارەیی دەنێرێت بۆ مۆبایلەکە (reCAPTCHA ی نادیار لە وێبدا)
+  static Future<ConfirmationResult> sendSmsCode(String phone) =>
+      _auth.signInWithPhoneNumber('+${AppStore.toInternationalPhone(phone)}');
+
+  // پێش ناردنی SMS: بۆ ئەوەی کۆد بە فیڕۆ نەڕوات
+  static Future<AuthOutcome?> precheckRegistration(UserAccount draft) async {
+    try {
+      if (await isBlocked(AppStore.canonicalPhone(draft.phone), AppStore.normalizeName(draft.name))) {
+        return const AuthOutcome(AuthResult.blocked);
+      }
+      return null;
+    } catch (_) {
+      return const AuthOutcome(AuthResult.network);
+    }
+  }
+
+  // ئەکاونتێکی تەنها-مۆبایل کە لە کاتی تۆمارکردن یان لەبیرچوونی پاسۆرد دروست بووە و بەکار نایەت
+  static Future<void> _discardPhoneOnly(User user) async {
+    try {
+      if (!_hasPassword(user)) await user.delete();
+    } catch (_) {}
+    await _auth.signOut();
+  }
+
+  // لەبیرچوونی پاسۆرد: دوای پشتڕاستکردنەوەی کۆدی SMS پاسۆردی نوێ دادەنرێت
+  static Future<AuthOutcome> resetPasswordAfterSms(String newPassword) async {
+    final user = _auth.currentUser;
+    if (user == null || user.phoneNumber == null) return const AuthOutcome(AuthResult.phoneNotVerified);
+    if (!_hasPassword(user)) {
+      await _discardPhoneOnly(user);
+      return const AuthOutcome(AuthResult.notFound);
+    }
+    try {
+      await user.updatePassword(newPassword);
+      await _auth.signOut();
+      return const AuthOutcome(AuthResult.ok);
+    } on FirebaseAuthException catch (e) {
+      await _auth.signOut();
+      return AuthOutcome(_authError(e), message: e.message);
+    }
+  }
+
+  static Future<void> cancelSmsSession() async {
+    final user = _auth.currentUser;
+    if (user != null) await _discardPhoneOnly(user);
+  }
+
   static String phoneFromEmail(String? email) {
     if (email == null || !email.contains('@')) return '';
     return AppStore.canonicalPhone(email.split('@').first);
@@ -146,6 +208,7 @@ class FirebaseService {
       case 'network-request-failed':
         return AuthResult.network;
       case 'too-many-requests':
+      case 'quota-exceeded':
         return AuthResult.tooManyAttempts;
       default:
         return AuthResult.error;
@@ -250,16 +313,35 @@ class FirebaseService {
     draft.phone = AppStore.canonicalPhone(draft.phone);
     draft.name = AppStore.normalizeName(draft.name);
     draft.email = draft.email.trim().toLowerCase();
+    final intl = AppStore.toInternationalPhone(draft.phone);
+    // ژمارەکە دەبێت پێشتر بە کۆدی SMS پشتڕاست کرابێتەوە (verifyPhoneWithSms)
+    final user = _auth.currentUser;
+    if (user == null || user.phoneNumber != '+$intl') return const AuthOutcome(AuthResult.phoneNotVerified);
+    if (_hasPassword(user)) {
+      // ئەم ژمارەیە پێشتر ئەکاونتی هەیە
+      await _auth.signOut();
+      return const AuthOutcome(AuthResult.phoneExists);
+    }
     try {
-      if (await isBlocked(draft.phone, draft.name)) return const AuthOutcome(AuthResult.blocked);
-      if (draft.email.isNotEmpty && (await emailLogins.doc(draft.email).get()).exists) {
-        return const AuthOutcome(AuthResult.emailExists);
+      if (await isBlocked(draft.phone, draft.name)) {
+        await _discardPhoneOnly(user);
+        return const AuthOutcome(AuthResult.blocked);
       }
 
-      final cred = await _auth.createUserWithEmailAndPassword(email: emailForPhone(draft.phone), password: password);
-      final user = cred.user!;
+      // ئیمەیڵی ڕاستەقینە (ئەگەر هەبێت) دەبێتە ئیمەیڵی چوونەژوورەوە، ئەگەرنا ئیمەیڵی دروستکراو لە ژمارەکە
+      final authEmail = draft.email.isNotEmpty ? draft.email : emailForPhone(draft.phone);
+      try {
+        await user.linkWithCredential(EmailAuthProvider.credential(email: authEmail, password: password));
+      } on FirebaseAuthException catch (e) {
+        await _discardPhoneOnly(user);
+        if (e.code == 'email-already-in-use' || e.code == 'credential-already-in-use') {
+          return AuthOutcome(draft.email.isNotEmpty ? AuthResult.emailExists : AuthResult.phoneExists);
+        }
+        return AuthOutcome(_authError(e), message: e.message);
+      }
+      await user.getIdToken(true); // بۆ ئەوەی یاساکان ئیمەیڵەکە ببینن
       draft.uid = user.uid;
-      var emailSaved = false;
+      var mappingSaved = false;
       try {
         await users.doc(user.uid).set({
           ...draft.toMap(),
@@ -267,18 +349,24 @@ class FirebaseService {
           'createdAt': FieldValue.serverTimestamp(),
         });
         if (draft.email.isNotEmpty) {
-          await emailLogins.doc(draft.email).set({'uid': user.uid, 'authEmail': user.email});
-          emailSaved = true;
+          await phoneLogins.doc(intl).set({'uid': user.uid, 'authEmail': authEmail});
+          mappingSaved = true;
         }
         if (afterCreate != null) await afterCreate(user.uid);
       } catch (e) {
-        if (emailSaved) {
+        if (mappingSaved) {
           try {
-            await emailLogins.doc(draft.email).delete();
+            await phoneLogins.doc(intl).delete();
           } catch (_) {}
         }
         await user.delete();
+        await _auth.signOut();
         rethrow;
+      }
+      if (draft.email.isNotEmpty) {
+        try {
+          await user.sendEmailVerification(); // لینکی بەخۆڕایی بۆ پشتڕاستکردنەوەی ئیمەیڵ
+        } catch (_) {}
       }
       return AuthOutcome(AuthResult.ok, account: draft);
     } on FirebaseAuthException catch (e) {
@@ -300,16 +388,17 @@ class FirebaseService {
   static Future<AuthOutcome> signIn(String phoneOrEmail, String password) async {
     try {
       final input = phoneOrEmail.trim();
-      String authEmail;
-      if (input.contains('@')) {
-        final doc = await emailLogins.doc(input.toLowerCase()).get();
-        final mapped = doc.data()?['authEmail'] as String?;
-        if (mapped == null) return const AuthOutcome(AuthResult.wrongCredentials);
-        authEmail = mapped;
-      } else {
-        authEmail = emailForPhone(input);
-      }
+      final byEmail = input.contains('@');
+      final authEmail = byEmail ? input.toLowerCase() : await _authEmailForPhone(input);
       final cred = await _auth.signInWithEmailAndPassword(email: authEmail, password: password);
+      // بە ئیمەیڵ تەنها دوای پشتڕاستکردنەوەی لینکەکە؛ لینکێکی نوێ دەنێردرێت
+      if (byEmail && !cred.user!.emailVerified) {
+        try {
+          await cred.user!.sendEmailVerification();
+        } catch (_) {}
+        await _auth.signOut();
+        return const AuthOutcome(AuthResult.emailNotVerified);
+      }
       final outcome = await _loadSignedInUser(cred.user!);
       // ئادمین لێرەوە ناچێتە ژوورەوە؛ کۆدی جیای خۆی هەیە
       if (_isAdminAccount(outcome)) {
@@ -328,7 +417,7 @@ class FirebaseService {
   // چوونەژوورەوەی ئادمین: مۆبایل + پاسۆرد + کۆدی ئادمین کە بەڕێوەبەر دایناوە
   static Future<AuthOutcome> signInAdmin(String phone, String password, String code) async {
     try {
-      final cred = await _auth.signInWithEmailAndPassword(email: emailForPhone(phone), password: password);
+      final cred = await _auth.signInWithEmailAndPassword(email: await _authEmailForPhone(phone), password: password);
       final outcome = await _loadSignedInUser(cred.user!);
       if (outcome.result != AuthResult.staff) return outcome;
       if (!_isAdminAccount(outcome)) {

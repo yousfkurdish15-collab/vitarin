@@ -8,6 +8,7 @@ import 'catalog.dart';
 import 'firebase_service.dart';
 import 'login_screen.dart'; // بۆ پەیامەکانی Firebase
 import 'main.dart';
+import 'sms_verify.dart';
 
 class PatientRegisterScreen extends StatefulWidget {
   final String currentLanguage; // وەرگرتنی زمان (ku, ar, en)
@@ -221,6 +222,19 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
 
     // Firebase: پشکنینی بلۆک، دروستکردنی ئەکاونت (ژمارەی دووبارە ڕەتدەکرێتەوە) و هەڵگرتنی زانیاری
     setState(() => _isSubmitting = true);
+    final pre = await FirebaseService.precheckRegistration(draft);
+    if (!mounted) return;
+    if (pre != null) {
+      setState(() => _isSubmitting = false);
+      _showError(authMessage(pre));
+      return;
+    }
+    // پشتڕاستکردنەوەی ژمارە بە کۆدی SMS
+    if (!await verifyPhoneWithSms(context, draft.phone)) {
+      await FirebaseService.cancelSmsSession();
+      if (mounted) setState(() => _isSubmitting = false);
+      return;
+    }
     final outcome = await FirebaseService.registerPatient(draft, _passwordController.text, photo: _photo);
     if (!mounted) return;
     setState(() => _isSubmitting = false);
@@ -228,6 +242,11 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
     if (outcome.result != AuthResult.ok || outcome.account == null) {
       _showError(authMessage(outcome));
       return;
+    }
+    if (draft.email.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalization.get('email_verify_sent')), backgroundColor: Colors.green, duration: const Duration(seconds: 6)),
+      );
     }
 
     Navigator.pushAndRemoveUntil(

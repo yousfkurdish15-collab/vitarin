@@ -4,6 +4,8 @@ import 'manager_dashboard_screen.dart';
 import 'staff_dashboard_screen.dart';
 import 'firebase_service.dart';
 import 'main.dart'; // بۆ سیستمی زمانەکان
+import 'sms_verify.dart';
+import 'app_store.dart';
 
 // وەرگێڕانی ئەنجامی Firebase بۆ پەیامی بەکارهێنەر (لە چەند شاشەیەکدا بەکاردێت)
 String authMessage(AuthOutcome outcome) {
@@ -14,6 +16,10 @@ String authMessage(AuthOutcome outcome) {
       return AppLocalization.get('phone_exists');
     case AuthResult.emailExists:
       return AppLocalization.get('email_exists');
+    case AuthResult.emailNotVerified:
+      return AppLocalization.get('email_not_verified');
+    case AuthResult.phoneNotVerified:
+      return AppLocalization.get('phone_not_verified');
     case AuthResult.blocked:
       return AppLocalization.get('blocked_error');
     case AuthResult.notFound:
@@ -151,7 +157,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
               ),
             ),
-            const SizedBox(height: 20),
+            TextButton(
+              onPressed: _loading ? null : () => showForgotPasswordDialog(context),
+              child: Text(AppLocalization.get('forgot_password'), style: const TextStyle(color: Color(0xFF2C7A7B))),
+            ),
+            const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -397,5 +407,66 @@ class _AdminLoginDialogState extends State<_AdminLoginDialog> {
         ),
       ],
     );
+  }
+}
+
+// لەبیرچوونی پاسۆرد: ژمارە + پاسۆردی نوێ ← کۆدی SMS ← پاسۆرد دەگۆڕدرێت
+Future<void> showForgotPasswordDialog(BuildContext context) async {
+  final phone = TextEditingController();
+  final pass = TextEditingController();
+  final messenger = ScaffoldMessenger.of(context);
+  void snack(String t, Color c) => messenger.showSnackBar(SnackBar(content: Text(t), backgroundColor: c));
+
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(AppLocalization.get('forgot_title')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: phone,
+            keyboardType: TextInputType.phone,
+            textDirection: TextDirection.ltr,
+            decoration: InputDecoration(labelText: AppLocalization.get('phone_label'), hintText: '0770xxxxxxx', border: const OutlineInputBorder()),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: pass,
+            obscureText: true,
+            decoration: InputDecoration(labelText: AppLocalization.get('new_password'), border: const OutlineInputBorder()),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(AppLocalization.get('cancel'))),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),
+          child: Text(AppLocalization.get('send_code'), style: const TextStyle(color: Colors.white)),
+        ),
+      ],
+    ),
+  );
+  final phoneText = phone.text.trim();
+  final newPass = pass.text;
+  phone.dispose();
+  pass.dispose();
+  if (go != true || !context.mounted) return;
+
+  if (!AppStore.isValidPhone(phoneText)) {
+    snack(AppLocalization.get('phoneError'), Colors.red);
+    return;
+  }
+  if (!AppStore.isValidPassword(newPass)) {
+    snack(AppLocalization.get('password_rules'), Colors.red);
+    return;
+  }
+  if (!await verifyPhoneWithSms(context, phoneText)) return;
+  final outcome = await FirebaseService.resetPasswordAfterSms(newPass);
+  if (outcome.result == AuthResult.ok) {
+    snack(AppLocalization.get('password_changed'), Colors.green);
+  } else {
+    snack(authMessage(outcome), Colors.red);
   }
 }

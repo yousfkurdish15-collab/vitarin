@@ -4,6 +4,7 @@ import 'app_store.dart';
 import 'firebase_service.dart';
 import 'catalog.dart';
 import 'main.dart';
+import 'sms_verify.dart';
 
 class StaffRegisterScreen extends StatefulWidget {
   final String selectedLanguage; 
@@ -87,9 +88,23 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
       age: age.toString(),
       address: _addressController.text.trim(),
     );
+    final pre = await FirebaseService.precheckRegistration(draft);
+    if (!mounted) return;
+    if (pre != null) {
+      setState(() => _isSubmitting = false);
+      _snack(authMessage(pre), Colors.red);
+      return;
+    }
+    // پشتڕاستکردنەوەی ژمارە بە کۆدی SMS
+    if (!await verifyPhoneWithSms(context, draft.phone)) {
+      await FirebaseService.cancelSmsSession();
+      if (mounted) setState(() => _isSubmitting = false);
+      return;
+    }
     final outcome = await FirebaseService.registerStaff(draft, _passwordController.text);
     if (!mounted) return;
     setState(() => _isSubmitting = false);
+    if (outcome.result == AuthResult.ok && draft.email.isNotEmpty) _snack(AppLocalization.get('email_verify_sent'), Colors.green);
 
     if (outcome.result != AuthResult.ok) {
       // ژمارەی تۆمارکراو: یان داواکاری پێشتر نێردراوە یان ئەکاونتی نەخۆشی پێوەیە

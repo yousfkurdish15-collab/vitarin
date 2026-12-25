@@ -79,13 +79,14 @@ service cloud.firestore {
 
     // ================================================================ بەڕێوەبەرەکان
     // هیچ کەسێک ناتوانێت لە ئەپەوە خۆی بکات بە بەڕێوەبەر
-    // ================================================================ چوونەژوورەوە بە ئیمەیڵ
-    // ئیمەیڵ ← ئەکاونت. پێش چوونەژوورەوە دەخوێندرێتەوە، بۆیە get بۆ هەمووانە، بەڵام لیستکردن نییە.
-    match /emailLogins/{email} {
+    // ================================================================ مۆبایل ← ئیمەیڵی چوونەژوورەوە
+    // تەنها بۆ ئەوانەی ئیمەیڵی ڕاستەقینەیان هەیە. پێش چوونەژوورەوە دەخوێندرێتەوە (get)، لیستکردن نییە.
+    // دروستکردن تەنها بۆ خاوەنی ژمارەکە کە بە کۆدی SMS پشتڕاستی کردووەتەوە.
+    match /phoneLogins/{phone} {
       allow get: if true;
       allow list: if false;
       allow create: if signedIn()
-        && email == email.lower()
+        && request.auth.token.phone_number == '+' + phone
         && request.resource.data.keys().hasOnly(['uid', 'authEmail'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.authEmail == request.auth.token.email;
