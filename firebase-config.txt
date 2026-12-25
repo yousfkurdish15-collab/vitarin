@@ -1,0 +1,9 @@
+const firebaseConfig = {
+  apiKey: "AIzaSyD3Cn2q0IbeemP0nGvWV9CeM-Zmac1tcr0",
+  authDomain: "vitarin.firebaseapp.com",
+  projectId: "vitarin",
+  storageBucket: "vitarin.firebasestorage.app",
+  messagingSenderId: "354170677354",
+  appId: "1:354170677354:web:8cc5605a8803b113774213",
+  measurementId: "G-JDBGLV5C0F"
+};
