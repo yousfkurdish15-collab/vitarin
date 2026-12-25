@@ -12,6 +12,8 @@ String authMessage(AuthOutcome outcome) {
       return AppLocalization.get('login_failed');
     case AuthResult.phoneExists:
       return AppLocalization.get('phone_exists');
+    case AuthResult.emailExists:
+      return AppLocalization.get('email_exists');
     case AuthResult.blocked:
       return AppLocalization.get('blocked_error');
     case AuthResult.notFound:
@@ -112,12 +114,12 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 30),
             TextField(
               controller: _phoneController,
-              keyboardType: TextInputType.phone,
+              keyboardType: TextInputType.emailAddress,
               textDirection: TextDirection.ltr,
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.phone_outlined, color: Color(0xFF2C7A7B)),
-                labelText: AppLocalization.get('phone_label'),
-                hintText: '0770xxxxxxx',
+                prefixIcon: const Icon(Icons.person_outline, color: Color(0xFF2C7A7B)),
+                labelText: AppLocalization.get('phone_or_email'),
+                hintText: '0770xxxxxxx / name@gmail.com',
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),

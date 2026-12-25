@@ -34,6 +34,7 @@ enum AuthResult {
   notAdmin, // ئەم ئەکاونتە ئادمین نییە
   wrongCredentials,
   phoneExists,
+  emailExists, // ئەم ئیمەیڵە پێشتر بۆ ئەکاونتێکی تر تۆمار کراوە
   blocked,
   notFound,
   staffPending,
@@ -96,6 +97,8 @@ class FirebaseService {
   static CollectionReference<Map<String, dynamic>> get users => _db.collection('users');
   static CollectionReference<Map<String, dynamic>> get reviews => _db.collection('registrationReviews');
   static CollectionReference<Map<String, dynamic>> get admins => _db.collection('admins');
+  // ئیمەیڵ ← ئەکاونت: بۆ ئەوەی نەخۆش و ستاف بتوانن بە ئیمەیڵیش بچنە ژوورەوە
+  static CollectionReference<Map<String, dynamic>> get emailLogins => _db.collection('emailLogins');
   static CollectionReference<Map<String, dynamic>> get cases => _db.collection('cases');
   static CollectionReference<Map<String, dynamic>> get files => _db.collection('files');
   static CollectionReference<Map<String, dynamic>> get payments => _db.collection('payments');
@@ -246,20 +249,34 @@ class FirebaseService {
   }) async {
     draft.phone = AppStore.canonicalPhone(draft.phone);
     draft.name = AppStore.normalizeName(draft.name);
+    draft.email = draft.email.trim().toLowerCase();
     try {
       if (await isBlocked(draft.phone, draft.name)) return const AuthOutcome(AuthResult.blocked);
+      if (draft.email.isNotEmpty && (await emailLogins.doc(draft.email).get()).exists) {
+        return const AuthOutcome(AuthResult.emailExists);
+      }
 
       final cred = await _auth.createUserWithEmailAndPassword(email: emailForPhone(draft.phone), password: password);
       final user = cred.user!;
       draft.uid = user.uid;
+      var emailSaved = false;
       try {
         await users.doc(user.uid).set({
           ...draft.toMap(),
           ...extra,
           'createdAt': FieldValue.serverTimestamp(),
         });
+        if (draft.email.isNotEmpty) {
+          await emailLogins.doc(draft.email).set({'uid': user.uid, 'authEmail': user.email});
+          emailSaved = true;
+        }
         if (afterCreate != null) await afterCreate(user.uid);
       } catch (e) {
+        if (emailSaved) {
+          try {
+            await emailLogins.doc(draft.email).delete();
+          } catch (_) {}
+        }
         await user.delete();
         rethrow;
       }
@@ -279,9 +296,20 @@ class FirebaseService {
   static bool _isAdminAccount(AuthOutcome o) =>
       o.result == AuthResult.staff && o.account?.staffRole == Catalog.roleAdmin;
 
-  static Future<AuthOutcome> signIn(String phone, String password) async {
+  // چوونەژوورەوە بە ژمارەی مۆبایل یان بە ئیمەیڵ (ئەگەر @ ی تێدابێت)
+  static Future<AuthOutcome> signIn(String phoneOrEmail, String password) async {
     try {
-      final cred = await _auth.signInWithEmailAndPassword(email: emailForPhone(phone), password: password);
+      final input = phoneOrEmail.trim();
+      String authEmail;
+      if (input.contains('@')) {
+        final doc = await emailLogins.doc(input.toLowerCase()).get();
+        final mapped = doc.data()?['authEmail'] as String?;
+        if (mapped == null) return const AuthOutcome(AuthResult.wrongCredentials);
+        authEmail = mapped;
+      } else {
+        authEmail = emailForPhone(input);
+      }
+      final cred = await _auth.signInWithEmailAndPassword(email: authEmail, password: password);
       final outcome = await _loadSignedInUser(cred.user!);
       // ئادمین لێرەوە ناچێتە ژوورەوە؛ کۆدی جیای خۆی هەیە
       if (_isAdminAccount(outcome)) {

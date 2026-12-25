@@ -17,6 +17,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController(); // ئارەزوومەندانە، بۆ چوونەژوورەوە بە ئیمەیڵ
 
   String? selectedRole; // ID ـی ڕۆڵ لە لیستی گۆڕاو
   final TextEditingController _ageController = TextEditingController();
@@ -57,6 +58,13 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
       return;
     }
 
+    // ٤.٠ ئیمەیڵ (ئارەزوومەندانە)
+    final email = _emailController.text.trim();
+    if (email.isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      _snack(AppLocalization.get('email_invalid'), Colors.red);
+      return;
+    }
+
     // ٤.١ تەمەن و شوێن (بۆ پێداچوونەوەی ئادمین: ناو، شوێن، تەمەن، مۆبایل)
     final age = AppStore.parseAge(_ageController.text);
     if (age == null || age < 18) {
@@ -74,6 +82,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
     final draft = UserAccount(
       name: _nameController.text,
       phone: _phoneController.text,
+      email: email,
       staffRole: chosenRole,
       age: age.toString(),
       address: _addressController.text.trim(),
@@ -113,6 +122,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
     _nameController.dispose();
     _passwordController.dispose();
     _phoneController.dispose();
+    _emailController.dispose();
     _ageController.dispose();
     _addressController.dispose();
     super.dispose();
@@ -247,6 +257,17 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.phone_outlined, color: Color(0xFF2C7A7B)),
                 labelText: t['phoneLabel'],
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
+              textDirection: TextDirection.ltr,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.email_outlined, color: Color(0xFF2C7A7B)),
+                labelText: AppLocalization.get('email_optional'),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
