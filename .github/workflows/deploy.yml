@@ -1,0 +1,62 @@
+name: Vitarin web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Prepare project
+        run: |
+          if [ ! -f firebase-config.txt ]; then
+            echo "::error::firebase-config.txt نییە. کۆدی firebaseConfig لە Firebase Console دابنێ لە repo دا."
+            exit 1
+          fi
+          flutter create --platforms=web --project-name vitarin --org app.vitarin app
+          rm -rf app/lib app/test
+          cp -r lib assets pubspec.yaml app/
+          python3 tools/make_options.py firebase-config.txt app/lib/firebase_options.dart
+          sed -i 's#<title>.*</title>#<title>Vitarin</title>#' app/web/index.html
+          sed -i 's#"name": "vitarin"#"name": "Vitarin"#; s#"short_name": "vitarin"#"short_name": "Vitarin"#' app/web/manifest.json
+          cd app
+          flutter pub get
+
+      - name: Build web
+        working-directory: app
+        run: |
+          REPO="${{ github.event.repository.name }}"
+          if [[ "$REPO" == *.github.io ]]; then BASE="/"; else BASE="/$REPO/"; fi
+          flutter build web --release --base-href "$BASE"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

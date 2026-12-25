@@ -1,0 +1,940 @@
+// firebase_service.dart
+// هەموو پەیوەندییەکان لەگەڵ Firebase لێرەن، بۆ ئەوەی شاشەکان ڕاستەوخۆ دەست لە داتابەیس نەدەن.
+//
+// پێکهاتەی داتابەیس (Firestore):
+//   users/{uid}                   نەخۆش و ستاف (role: patient | staff)
+//   registrationReviews/{uid}     پوختەی تۆمارکردنی ستاف بۆ ئادمین (تەنها ناو، شوێن، تەمەن، مۆبایل)
+//   admins/{uid}                  بەڕێوەبەرەکان (تەنها لە Firebase Console دروست دەکرێن)
+//   cases/{id}                    فایلی سەردان: بە ناردنی هەر داواکارییەک خۆکارانە دروست دەبێت
+//   cases/{id}/visits/{id}        هەر سەردانێکی ستاف (وەڵام، پێوانەکان، کردارەکان، دەرمان، پارەدان)
+//   cases/{id}/lab/results        ئەنجامی تاقیگە (نەخۆش تەنها دوای بڵاوکردنەوە دەیبینێت)
+//   payments/{id}                 تۆماری پارەدان بۆ ڕاپۆرت
+//   files/{id}                    فایلە کەسییەکانی نەخۆش
+//   notifications/{id}            ئاگادارکردنەوەکانی ناو ئەپ
+//   labTests/{id}, labPrices/{id} فەحسەکان و نرخیان
+//   catalogItems/{id}             لیستە گۆڕاوەکان (catalog.dart)
+//   blocked, blockedNames         بلۆک
+//   adminPermissions, auditLogs   دەسەڵات و تۆماری کردارەکانی بەڕێوەبەر
+//
+// ⚠️ یاسای ٢٠ خولەک و ١٥ خولەک لەم وەشانەدا وەک نموونە لە ناو ئەپ جێبەجێ دەکرێن
+// (کاتێک کەسێک ئەپەکە دەکاتەوە). لە کاتی بڵاوکردنەوە بە Cloud Functions دەگوازرێنەوە بۆ سێرڤەر.
+
+import 'dart:typed_data';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'app_store.dart';
+import 'catalog.dart';
+
+enum AuthResult {
+  ok, // نەخۆش چووە ژوورەوە
+  staff, // ستافی پەسەندکراو چووە ژوورەوە
+  manager, // بەڕێوەبەر چووە ژوورەوە
+  wrongAdminCode, // کۆدی چوونەژوورەوەی ئادمین هەڵەیە
+  useAdminLogin, // ئادمین دەبێت لە دوگمەی «ئادمین»ەوە بچێتە ژوورەوە
+  notAdmin, // ئەم ئەکاونتە ئادمین نییە
+  wrongCredentials,
+  phoneExists,
+  blocked,
+  notFound,
+  staffPending,
+  notManager,
+  network,
+  tooManyAttempts,
+  error,
+}
+
+class AuthOutcome {
+  final AuthResult result;
+  final UserAccount? account;
+  final String? message;
+  const AuthOutcome(this.result, {this.account, this.message});
+}
+
+// دۆخەکانی فایلی سەردان
+class CaseStatus {
+  static const String newCase = 'new'; // چاوەڕێی ناردنی ستاف
+  static const String assigned = 'assigned'; // نێردراوە بۆ ستافێک
+  static const String followUp = 'followUp'; // سەردان داخرا، بەڵام بەدواداچوونی پێویستە
+  static const String closed = 'closed'; // تەواو بوو
+}
+
+// وەڵامی ستاف بۆ ناردن (یاسای ٢٠ خولەک)
+class VisitResponse {
+  static const String pending = 'pending';
+  static const String accepted = 'accepted';
+  static const String rejected = 'rejected';
+  static const String autoRejected = 'auto_rejected';
+}
+
+// قۆناغەکانی سەردان: sent ← accepted ← working ← payment ← closed
+class VisitStage {
+  static const String sent = 'sent';
+  static const String accepted = 'accepted';
+  static const String working = 'working';
+  static const String payment = 'payment';
+  static const String closed = 'closed';
+}
+
+// قۆناغەکانی تاقیگە
+class LabStatus {
+  static const String requested = 'requested'; // نەخۆش داوای کرد، هێشتا خوێن وەرنەگیراوە
+  static const String managerReview = 'manager_review'; // خوێن وەرگیرا، چاوەڕێی پەسەندی بەڕێوەبەر
+  static const String approvedForLab = 'approved_for_lab';
+  static const String resultsReceived = 'results_received';
+  static const String resultApproved = 'result_approved';
+  static const String released = 'released'; // نەخۆش دەیبینێت
+}
+
+class FirebaseService {
+  static const int responseMinutes = 20; // یاسای ٢٠ خولەک
+  static const int closeMinutes = 15; // یاسای ١٥ خولەک
+  static const int staffHistoryHours = 48; // پەرستار مێژووی ٢ ڕۆژ دەبینێت
+
+  static FirebaseAuth get _auth => FirebaseAuth.instance;
+  static FirebaseFirestore get _db => FirebaseFirestore.instance;
+
+  static CollectionReference<Map<String, dynamic>> get users => _db.collection('users');
+  static CollectionReference<Map<String, dynamic>> get reviews => _db.collection('registrationReviews');
+  static CollectionReference<Map<String, dynamic>> get admins => _db.collection('admins');
+  static CollectionReference<Map<String, dynamic>> get cases => _db.collection('cases');
+  static CollectionReference<Map<String, dynamic>> get files => _db.collection('files');
+  static CollectionReference<Map<String, dynamic>> get payments => _db.collection('payments');
+  static CollectionReference<Map<String, dynamic>> get notifications => _db.collection('notifications');
+  static CollectionReference<Map<String, dynamic>> get labTests => _db.collection('labTests');
+  static CollectionReference<Map<String, dynamic>> get labPrices => _db.collection('labPrices');
+  static CollectionReference<Map<String, dynamic>> get blocked => _db.collection('blocked');
+  static CollectionReference<Map<String, dynamic>> get blockedNames => _db.collection('blockedNames');
+  static CollectionReference<Map<String, dynamic>> get adminPermissions => _db.collection('adminPermissions');
+  static CollectionReference<Map<String, dynamic>> get auditLogs => _db.collection('auditLogs');
+  // کۆدی چوونەژوورەوەی هەر ئادمینێک (تەنها بەڕێوەبەر دەیبینێت و دەیگۆڕێت)
+  static CollectionReference<Map<String, dynamic>> get adminCodes => _db.collection('adminCodes');
+  // دانیشتنی ئادمین: تەنها کاتێک دروست دەبێت کە کۆدەکە ڕاست بێت (لە یاساکانی Firestore پشکنراوە)
+  static CollectionReference<Map<String, dynamic>> get adminSessions => _db.collection('adminSessions');
+
+  static CollectionReference<Map<String, dynamic>> visitsOf(String caseId) => cases.doc(caseId).collection('visits');
+  static DocumentReference<Map<String, dynamic>> labResultsOf(String caseId) =>
+      cases.doc(caseId).collection('lab').doc('results');
+
+  static String? get currentUid => _auth.currentUser?.uid;
+
+  static Timestamp _inMinutes(int minutes) => Timestamp.fromDate(DateTime.now().add(Duration(minutes: minutes)));
+
+  // نەخۆش و ستاف بە ژمارەی مۆبایل دەچنە ژوورەوە؛ Firebase ئیمەیڵ دەوێت، بۆیە ژمارەکە دەکرێتە ئیمەیڵ.
+  // ئەم ئیمەیڵە بوونی نییە و هیچ نامەیەک بۆی نانێردرێت. (ئیمەیڵی ڕاستەقینەی نەخۆش جیا هەڵدەگیرێت.)
+  static String emailForPhone(String phone) => '${AppStore.toInternationalPhone(phone)}@vitarin.app';
+
+  static String phoneFromEmail(String? email) {
+    if (email == null || !email.contains('@')) return '';
+    return AppStore.canonicalPhone(email.split('@').first);
+  }
+
+  static String nameKey(String name) => AppStore.normalizeName(name).replaceAll('/', '_');
+
+  static AuthResult _authError(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'invalid-credential':
+      case 'wrong-password':
+      case 'user-not-found':
+      case 'invalid-email':
+      case 'INVALID_LOGIN_CREDENTIALS':
+        return AuthResult.wrongCredentials;
+      case 'email-already-in-use':
+        return AuthResult.phoneExists;
+      case 'network-request-failed':
+        return AuthResult.network;
+      case 'too-many-requests':
+        return AuthResult.tooManyAttempts;
+      default:
+        return AuthResult.error;
+    }
+  }
+
+  // ---------------------------------------------------------------- تۆماری کردارەکان و ئاگادارکردنەوە
+  // تۆماری کردارە گرنگەکانی بەڕێوەبەر (بەپێی بەڵگەنامە: audit log)
+  static Future<void> audit(String action, String details, {String targetId = ''}) async {
+    try {
+      await auditLogs.add({
+        'action': action,
+        'details': details,
+        'targetId': targetId,
+        'managerUid': currentUid,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {
+      // تۆمارنەکردنی لۆگ نابێت کارە سەرەکییەکە ڕابگرێت
+    }
+  }
+
+  // ئاگادارکردنەوەی ناو ئەپ. recipientUid بۆ کەسێکی دیاریکراو، یان audience = 'managers'
+  static Future<void> notify({
+    String recipientUid = '',
+    String audience = '',
+    required String title,
+    required String body,
+    String caseId = '',
+  }) async {
+    try {
+      await notifications.add({
+        'recipientUid': recipientUid,
+        'audience': audience,
+        'senderUid': currentUid ?? '',
+        'title': title,
+        'body': body,
+        'caseId': caseId,
+        'read': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {}
+  }
+
+  static Stream<QuerySnapshot<Map<String, dynamic>>> streamMyNotifications(String uid) =>
+      notifications.where('recipientUid', isEqualTo: uid).snapshots();
+
+  static Stream<QuerySnapshot<Map<String, dynamic>>> streamManagerNotifications() =>
+      notifications.where('audience', isEqualTo: 'managers').snapshots();
+
+  static Future<void> markNotificationRead(String id) => notifications.doc(id).update({'read': true});
+
+  // ---------------------------------------------------------------- بلۆک
+  static Future<bool> isBlocked(String phone, String name) async {
+    final p = AppStore.canonicalPhone(phone);
+    if (p.isNotEmpty && (await blocked.doc(p).get()).exists) return true;
+    final n = nameKey(name);
+    if (n.isNotEmpty && (await blockedNames.doc(n).get()).exists) return true;
+    return false;
+  }
+
+  // ---------------------------------------------------------------- تۆمارکردن
+  static Future<AuthOutcome> registerPatient(UserAccount draft, String password, {Uint8List? photo}) =>
+      _register(
+        draft..role = 'patient'..status = '',
+        password,
+        extra: {if (photo != null) 'photo': Blob(photo)},
+      );
+
+  // ستاف: وێنەی ناسنامە یان کارتی تەندروستی پێویستە. داواکارییەکە دەچێتە pending
+  // ستاف: وێنەی ناسنامە نانێردرێت (بۆ کەمکردنەوەی تێچوو)؛ بەڕێوەبەر پێش پەسەندکردن خۆی دەپشکنێت
+  static Future<AuthOutcome> registerStaff(UserAccount draft, String password) async {
+    final outcome = await _register(
+      draft..role = 'staff'..status = 'pending',
+      password,
+      extra: {'requestedRole': draft.staffRole},
+      afterCreate: (uid) async {
+        // پوختەیەک بۆ ئادمین: تەنها ناو، شوێن، تەمەن و مۆبایل (بەپێی بەڵگەنامە)
+        await reviews.doc(uid).set({
+          'name': draft.name,
+          'phone': draft.phone,
+          'age': draft.age,
+          'address': draft.address,
+          'requestedRole': draft.staffRole,
+          'status': 'pending',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        await notify(audience: 'managers', title: 'داواکاری ستافی نوێ', body: '${draft.name} داوای تۆمارکردنی کردووە');
+      },
+    );
+    // ستاف تا پەسەند نەکرێت ناتوانێت ئەپ بەکاربهێنێت، بۆیە دەردەکرێت
+    if (outcome.result == AuthResult.ok) await _auth.signOut();
+    return outcome;
+  }
+
+  static Future<AuthOutcome> _register(
+    UserAccount draft,
+    String password, {
+    required Map<String, dynamic> extra,
+    Future<void> Function(String uid)? afterCreate,
+  }) async {
+    draft.phone = AppStore.canonicalPhone(draft.phone);
+    draft.name = AppStore.normalizeName(draft.name);
+    try {
+      if (await isBlocked(draft.phone, draft.name)) return const AuthOutcome(AuthResult.blocked);
+
+      final cred = await _auth.createUserWithEmailAndPassword(email: emailForPhone(draft.phone), password: password);
+      final user = cred.user!;
+      draft.uid = user.uid;
+      try {
+        await users.doc(user.uid).set({
+          ...draft.toMap(),
+          ...extra,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        if (afterCreate != null) await afterCreate(user.uid);
+      } catch (e) {
+        await user.delete();
+        rethrow;
+      }
+      return AuthOutcome(AuthResult.ok, account: draft);
+    } on FirebaseAuthException catch (e) {
+      return AuthOutcome(_authError(e), message: e.message);
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') return const AuthOutcome(AuthResult.blocked);
+      if (e.code == 'unavailable') return const AuthOutcome(AuthResult.network);
+      return AuthOutcome(AuthResult.error, message: e.message);
+    } catch (e) {
+      return AuthOutcome(AuthResult.error, message: e.toString());
+    }
+  }
+
+  // ---------------------------------------------------------------- چوونەژوورەوە
+  static bool _isAdminAccount(AuthOutcome o) =>
+      o.result == AuthResult.staff && o.account?.staffRole == Catalog.roleAdmin;
+
+  static Future<AuthOutcome> signIn(String phone, String password) async {
+    try {
+      final cred = await _auth.signInWithEmailAndPassword(email: emailForPhone(phone), password: password);
+      final outcome = await _loadSignedInUser(cred.user!);
+      // ئادمین لێرەوە ناچێتە ژوورەوە؛ کۆدی جیای خۆی هەیە
+      if (_isAdminAccount(outcome)) {
+        await _auth.signOut();
+        return const AuthOutcome(AuthResult.useAdminLogin);
+      }
+      return outcome;
+    } on FirebaseAuthException catch (e) {
+      return AuthOutcome(_authError(e), message: e.message);
+    } on FirebaseException catch (e) {
+      await _auth.signOut();
+      return AuthOutcome(e.code == 'unavailable' ? AuthResult.network : AuthResult.error, message: e.message);
+    }
+  }
+
+  // چوونەژوورەوەی ئادمین: مۆبایل + پاسۆرد + کۆدی ئادمین کە بەڕێوەبەر دایناوە
+  static Future<AuthOutcome> signInAdmin(String phone, String password, String code) async {
+    try {
+      final cred = await _auth.signInWithEmailAndPassword(email: emailForPhone(phone), password: password);
+      final outcome = await _loadSignedInUser(cred.user!);
+      if (outcome.result != AuthResult.staff) return outcome;
+      if (!_isAdminAccount(outcome)) {
+        await _auth.signOut();
+        return const AuthOutcome(AuthResult.notAdmin);
+      }
+      try {
+        // یاساکان تەنها ڕێگە دەدەن ئەگەر کۆدەکە وەک ئەوەی بەڕێوەبەر بێت
+        await adminSessions.doc(cred.user!.uid).set({
+          'code': AppStore.normalizeDigits(code.trim()),
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      } on FirebaseException catch (e) {
+        await _auth.signOut();
+        if (e.code == 'permission-denied') return const AuthOutcome(AuthResult.wrongAdminCode);
+        return AuthOutcome(e.code == 'unavailable' ? AuthResult.network : AuthResult.error, message: e.message);
+      }
+      await audit('چوونەژوورەوەی ئادمین', outcome.account!.name, targetId: cred.user!.uid);
+      return outcome;
+    } on FirebaseAuthException catch (e) {
+      return AuthOutcome(_authError(e), message: e.message);
+    } on FirebaseException catch (e) {
+      await _auth.signOut();
+      return AuthOutcome(e.code == 'unavailable' ? AuthResult.network : AuthResult.error, message: e.message);
+    }
+  }
+
+  // بەڕێوەبەر کۆدی ئادمین دادەنێت یان دەیگۆڕێت (دانیشتنە کۆنەکان بە خۆکار بەتاڵ دەبن)
+  static Future<void> setAdminCode(String uid, String name, String code) async {
+    await adminCodes.doc(uid).set({'code': AppStore.normalizeDigits(code.trim()), 'updatedAt': FieldValue.serverTimestamp()});
+    await audit('گۆڕینی کۆدی ئادمین', name, targetId: uid);
+  }
+
+  static Stream<DocumentSnapshot<Map<String, dynamic>>> streamAdminCode(String uid) => adminCodes.doc(uid).snapshots();
+
+  static Future<AuthOutcome> signInManager(String email, String password) async {
+    try {
+      final cred = await _auth.signInWithEmailAndPassword(email: email.trim(), password: password);
+      final isAdmin = (await admins.doc(cred.user!.uid).get()).exists;
+      if (!isAdmin) {
+        await _auth.signOut();
+        return const AuthOutcome(AuthResult.notManager);
+      }
+      return const AuthOutcome(AuthResult.manager);
+    } on FirebaseAuthException catch (e) {
+      return AuthOutcome(_authError(e), message: e.message);
+    } on FirebaseException catch (e) {
+      await _auth.signOut();
+      return AuthOutcome(e.code == 'unavailable' ? AuthResult.network : AuthResult.error, message: e.message);
+    }
+  }
+
+  static Future<AuthOutcome?> restoreSession() async {
+    final user = _auth.currentUser;
+    if (user == null) return null;
+    try {
+      if ((await admins.doc(user.uid).get()).exists) return const AuthOutcome(AuthResult.manager);
+      final outcome = await _loadSignedInUser(user);
+      // ئادمین تەنها ئەگەر دانیشتنێکی ڕاستی هەبێت (بە کۆد چووبێتە ژوورەوە)
+      if (_isAdminAccount(outcome) && !(await adminSessions.doc(user.uid).get()).exists) {
+        await _auth.signOut();
+        return null;
+      }
+      return (outcome.result == AuthResult.ok || outcome.result == AuthResult.staff) ? outcome : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<AuthOutcome> _loadSignedInUser(User user) async {
+    final doc = await users.doc(user.uid).get();
+    if (!doc.exists) {
+      await _auth.signOut();
+      return const AuthOutcome(AuthResult.notFound);
+    }
+    final account = UserAccount.fromMap(doc.id, doc.data()!);
+    if (account.blocked) {
+      await _auth.signOut();
+      return const AuthOutcome(AuthResult.blocked);
+    }
+    if (account.deleted) {
+      await _auth.signOut();
+      return const AuthOutcome(AuthResult.notFound);
+    }
+    if (account.role == 'staff') {
+      if (account.status == 'approved') return AuthOutcome(AuthResult.staff, account: account);
+      await _auth.signOut();
+      return const AuthOutcome(AuthResult.staffPending);
+    }
+    return AuthOutcome(AuthResult.ok, account: account);
+  }
+
+  static Future<void> signOut() async {
+    final uid = _auth.currentUser?.uid;
+    if (uid != null) {
+      try {
+        await adminSessions.doc(uid).delete(); // ئەگەر ئادمین بێت، دانیشتنەکەی دەسڕێتەوە
+      } catch (_) {}
+    }
+    await _auth.signOut();
+  }
+
+  static Future<String?> reauthenticate(String password) async {
+    final user = _auth.currentUser;
+    if (user == null || user.email == null) return 'password_error';
+    try {
+      await user.reauthenticateWithCredential(EmailAuthProvider.credential(email: user.email!, password: password));
+      return null;
+    } on FirebaseAuthException catch (e) {
+      final r = _authError(e);
+      if (r == AuthResult.network) return 'network_error';
+      if (r == AuthResult.tooManyAttempts) return 'too_many_attempts';
+      return 'password_error';
+    }
+  }
+
+  static Future<String?> changePassword(String currentPassword, String newPassword) async {
+    final error = await reauthenticate(currentPassword);
+    if (error != null) return error;
+    try {
+      await _auth.currentUser!.updatePassword(newPassword);
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return _authError(e) == AuthResult.network ? 'network_error' : 'error_label';
+    }
+  }
+
+  // ---------------------------------------------------------------- پڕۆفایل
+  static Future<void> updateProfile(UserAccount account) => users.doc(account.uid).update(account.editableFields());
+
+  static Future<String?> deleteOwnAccount(String password) async {
+    final error = await reauthenticate(password);
+    if (error != null) return error;
+    final user = _auth.currentUser!;
+    try {
+      await users.doc(user.uid).update({'deleted': true, 'deletedAt': FieldValue.serverTimestamp()});
+      await user.delete();
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return _authError(e) == AuthResult.network ? 'network_error' : 'error_label';
+    } on FirebaseException catch (e) {
+      return e.code == 'unavailable' ? 'network_error' : 'error_label';
+    }
+  }
+
+  static Future<void> blockUser(UserAccount u) async {
+    final batch = _db.batch();
+    batch.set(blocked.doc(AppStore.canonicalPhone(u.phone)), {'name': u.name, 'uid': u.uid, 'createdAt': FieldValue.serverTimestamp()});
+    if (nameKey(u.name).isNotEmpty) {
+      batch.set(blockedNames.doc(nameKey(u.name)), {'phone': u.phone, 'createdAt': FieldValue.serverTimestamp()});
+    }
+    batch.update(users.doc(u.uid), {'blocked': true, 'blockedAt': FieldValue.serverTimestamp()});
+    await batch.commit();
+    await audit('بلۆککردن', '${u.name} (${u.phone})', targetId: u.uid);
+  }
+
+  static Future<void> unblockUser(UserAccount u) async {
+    final batch = _db.batch();
+    batch.delete(blocked.doc(AppStore.canonicalPhone(u.phone)));
+    if (nameKey(u.name).isNotEmpty) batch.delete(blockedNames.doc(nameKey(u.name)));
+    batch.update(users.doc(u.uid), {'blocked': false});
+    await batch.commit();
+    await audit('لابردنی بلۆک', '${u.name} (${u.phone})', targetId: u.uid);
+  }
+
+  static Stream<QuerySnapshot<Map<String, dynamic>>> streamUsers() => users.snapshots();
+
+  // بەڕێوەبەر ڕۆڵی پێشنیارکراو پشتڕاست دەکاتەوە یان دەیگۆڕێت
+  static Future<void> approveStaff(String uid, String roleId, String name) async {
+    final batch = _db.batch();
+    batch.update(users.doc(uid), {'status': 'approved', 'staffRole': roleId, 'approvedAt': FieldValue.serverTimestamp()});
+    batch.set(reviews.doc(uid), {'status': 'approved', 'staffRole': roleId}, SetOptions(merge: true));
+    await batch.commit();
+    await audit('پەسەندکردنی ستاف', '$name ← $roleId', targetId: uid);
+    await notify(recipientUid: uid, title: 'ئەکاونتەکەت پەسەند کرا', body: 'ئێستا دەتوانیت بچیتە ژوورەوە');
+  }
+
+  static Future<void> changeStaffRole(String uid, String roleId, String name) async {
+    await users.doc(uid).update({'staffRole': roleId});
+    await audit('گۆڕینی ڕۆڵ', '$name ← $roleId', targetId: uid);
+  }
+
+  static Future<void> rejectStaff(String uid, String name) async {
+    final batch = _db.batch();
+    batch.delete(users.doc(uid));
+    batch.set(reviews.doc(uid), {'status': 'rejected'}, SetOptions(merge: true));
+    await batch.commit();
+    await audit('ڕەتکردنەوەی ستاف', name, targetId: uid);
+  }
+
+  static Stream<QuerySnapshot<Map<String, dynamic>>> streamPendingReviews() =>
+      reviews.where('status', isEqualTo: 'pending').snapshots();
+
+  // ---------------------------------------------------------------- فایلە کەسییەکانی نەخۆش
+  static Stream<QuerySnapshot<Map<String, dynamic>>> streamFilesOf(String uid) =>
+      files.where('patientUid', isEqualTo: uid).snapshots();
+
+  static Stream<QuerySnapshot<Map<String, dynamic>>> streamAllFiles() =>
+      files.orderBy('createdAt', descending: true).snapshots();
+
+  static Future<void> addFile(UserAccount patient, String note, Uint8List? image) => files.add({
+        'patientUid': patient.uid,
+        'patientName': patient.name,
+        'phone': patient.phone,
+        'note': note,
+        if (image != null) 'image': Blob(image),
+        'hiddenByPatient': false,
+        'createdAt': FieldValue.serverTimestamp(),
+        'retainUntil': AppStore.retainUntilFromNow(),
+      });
+
+  static Future<void> hideFile(String id) => files.doc(id).update({'hiddenByPatient': true});
+
+  // ---------------------------------------------------------------- فایلی سەردان (cases)
+  // نەخۆش داواکاری دەنێرێت (یەک یان چەند خزمەتگوزارییەک) ← فایلی سەردان خۆکارانە دروست دەبێت
+  static Future<void> createCase({
+    required UserAccount patient,
+    required String type, // 'treatment' یان 'lab'
+    required List<String> services, // ناوی کوردی بۆ بەڕێوەبەر و ستاف
+    List<String> serviceIds = const [],
+    List<String> labTestIds = const [],
+    required String location,
+    DateTime? requestedDate,
+    int? requestedHour,
+  }) async {
+    final ref = await cases.add({
+      'patientUid': patient.uid,
+      'patientName': patient.name,
+      'phone': patient.phone,
+      'age': patient.age,
+      'gender': patient.gender,
+      'bloodGroup': patient.bloodGroup,
+      'chronicDiseases': patient.chronicDiseases,
+      'address': patient.address,
+      'type': type,
+      'service': '${type == 'lab' ? '🧪' : '💉'} ${services.join('، ')}',
+      'services': services,
+      'serviceIds': serviceIds,
+      if (type == 'lab') 'labTests': services,
+      if (type == 'lab') 'labTestIds': labTestIds,
+      if (type == 'lab') 'labStatus': LabStatus.requested,
+      'location': location,
+      if (requestedDate != null) 'requestedDate': Timestamp.fromDate(requestedDate),
+      if (requestedHour != null) 'requestedHour': requestedHour,
+      'status': CaseStatus.newCase,
+      'assignedStaffUid': '',
+      'assignedStaffName': '',
+      'currentVisitId': '',
+      'labStaffUid': '',
+      'visitCount': 0,
+      'createdAt': FieldValue.serverTimestamp(),
+      'retainUntil': AppStore.retainUntilFromNow(),
+    });
+    await notify(audience: 'managers', title: 'داواکاری نوێی نەخۆش', body: '${patient.name}: ${services.join('، ')}', caseId: ref.id);
+  }
+
+  static Stream<QuerySnapshot<Map<String, dynamic>>> streamAllCases() =>
+      cases.orderBy('createdAt', descending: true).snapshots();
+
+  static Stream<QuerySnapshot<Map<String, dynamic>>> streamCasesOfPatient(String uid) =>
+      cases.where('patientUid', isEqualTo: uid).snapshots();
+
+  static Stream<QuerySnapshot<Map<String, dynamic>>> streamCasesAssignedTo(String staffUid) =>
+      cases.where('assignedStaffUid', isEqualTo: staffUid).snapshots();
+
+  static Stream<QuerySnapshot<Map<String, dynamic>>> streamLabCasesOf(String staffUid) =>
+      cases.where('labStaffUid', isEqualTo: staffUid).snapshots();
+
+  static Stream<DocumentSnapshot<Map<String, dynamic>>> streamCase(String id) => cases.doc(id).snapshots();
+
+  static Stream<QuerySnapshot<Map<String, dynamic>>> streamVisits(String caseId) =>
+      visitsOf(caseId).orderBy('dayNumber').snapshots();
+
+  // مێژووی ٢ ڕۆژی کۆتایی نەخۆش (لە فایلەکانی تری)، بۆ ئەوەی لە کاتی ناردندا بۆ پەرستار کۆپی بکرێت
+  static Future<List<Map<String, dynamic>>> recentHistoryOf(String patientUid, String exceptCaseId) async {
+    final since = DateTime.now().subtract(const Duration(hours: staffHistoryHours));
+    final snap = await cases.where('patientUid', isEqualTo: patientUid).get();
+    final result = <Map<String, dynamic>>[];
+    for (final d in snap.docs) {
+      if (d.id == exceptCaseId) continue;
+      final c = d.data();
+      final last = c['lastVisitAt'];
+      if (last is! Timestamp || last.toDate().isBefore(since)) continue;
+      result.add({
+        'date': last,
+        'service': c['service'] ?? '',
+        if (c['lastVitals'] != null) 'vitals': c['lastVitals'],
+        if (c['medications'] != null) 'medications': c['medications'],
+        if (c['followUp'] != null) 'followUp': c['followUp'],
+      });
+    }
+    return result;
+  }
+
+  // بەڕێوەبەر: ناردنی سەردان بۆ ستافێکی دیاریکراو. ستاف ٢٠ خولەکی هەیە بۆ وەڵامدانەوە.
+  static Future<void> dispatchVisit({
+    required String caseId,
+    required int visitCount,
+    required UserAccount staff,
+    required String staffRoleName,
+    required List<Map<String, dynamic>> history,
+    required String patientName,
+  }) async {
+    final visitRef = visitsOf(caseId).doc();
+    final batch = _db.batch();
+    batch.set(visitRef, {
+      'staffUid': staff.uid,
+      'staffName': staff.name,
+      'staffRole': staffRoleName,
+      'staffRoleId': staff.staffRole,
+      'dayNumber': visitCount + 1,
+      'status': 'open',
+      'stage': VisitStage.sent,
+      'response': VisitResponse.pending,
+      'respondBy': _inMinutes(responseMinutes),
+      'note': '',
+      'dispatchedAt': FieldValue.serverTimestamp(),
+    });
+    batch.update(cases.doc(caseId), {
+      'status': CaseStatus.assigned,
+      'assignedStaffUid': staff.uid,
+      'assignedStaffName': staff.name,
+      'currentVisitId': visitRef.id,
+      'history': history, // ئەو مێژووەی بەڕێوەبەر ڕێگەی داوە ستاف ببینێت
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    await batch.commit();
+    await audit('ناردنی سەردان', '$patientName ← ${staff.name}', targetId: caseId);
+    await notify(
+      recipientUid: staff.uid,
+      title: 'داواکاری نوێ بۆ تۆ',
+      body: '$patientName — تکایە لە ماوەی $responseMinutes خولەکدا وەڵام بدەرەوە',
+      caseId: caseId,
+    );
+  }
+
+  static Map<String, dynamic> _resetAssignment(int visitCount) => {
+        'status': visitCount == 0 ? CaseStatus.newCase : CaseStatus.followUp,
+        'assignedStaffUid': '',
+        'assignedStaffName': '',
+        'currentVisitId': '',
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+
+  // ستاف: قبوڵکردن (ئێستا ئامادەم یان کاتێکی داهاتوو) یان ڕەتکردنەوە
+  static Future<void> respondToVisit({
+    required String caseId,
+    required String visitId,
+    required int visitCount,
+    required bool accept,
+    bool readyNow = true,
+    DateTime? readyAt,
+    required String staffName,
+    required String patientName,
+  }) async {
+    final batch = _db.batch();
+    if (accept) {
+      batch.update(visitsOf(caseId).doc(visitId), {
+        'response': VisitResponse.accepted,
+        'stage': VisitStage.accepted,
+        'readyNow': readyNow,
+        if (!readyNow && readyAt != null) 'readyAt': Timestamp.fromDate(readyAt),
+        'respondedAt': FieldValue.serverTimestamp(),
+      });
+    } else {
+      batch.update(visitsOf(caseId).doc(visitId), {
+        'response': VisitResponse.rejected,
+        'stage': VisitStage.closed,
+        'status': 'cancelled',
+        'respondedAt': FieldValue.serverTimestamp(),
+      });
+      batch.update(cases.doc(caseId), _resetAssignment(visitCount));
+    }
+    await batch.commit();
+    await notify(
+      audience: 'managers',
+      title: accept ? 'ستاف داواکارییەکەی قبوڵ کرد' : 'ستاف داواکارییەکەی ڕەتکردەوە',
+      body: '$staffName — $patientName${accept ? (readyNow ? ' (ئێستا ئامادەیە)' : ' (کاتێکی داهاتوو)') : ''}',
+      caseId: caseId,
+    );
+  }
+
+  // یاسای ٢٠ خولەک: ئەگەر ستاف لە کاتی خۆیدا وەڵامی نەدایەوە، بە خۆکار ڕەت دەکرێتەوە.
+  // ⚠️ نموونە: لە ئێستادا کاتێک بەڕێوەبەر فایلەکە دەکاتەوە جێبەجێ دەکرێت.
+  static Future<void> autoRejectIfExpired({
+    required String caseId,
+    required String visitId,
+    required Map<String, dynamic> visit,
+    required int visitCount,
+  }) async {
+    final respondBy = visit['respondBy'];
+    if (visit['response'] != VisitResponse.pending || respondBy is! Timestamp) return;
+    if (DateTime.now().isBefore(respondBy.toDate())) return;
+    final batch = _db.batch();
+    batch.update(visitsOf(caseId).doc(visitId), {
+      'response': VisitResponse.autoRejected,
+      'stage': VisitStage.closed,
+      'status': 'cancelled',
+      'respondedAt': FieldValue.serverTimestamp(),
+    });
+    batch.update(cases.doc(caseId), _resetAssignment(visitCount));
+    await batch.commit();
+    await notify(
+      audience: 'managers',
+      title: 'ڕەتکردنەوەی خۆکار (٢٠ خولەک)',
+      body: '${visit['staffName']} لە ماوەی $responseMinutes خولەکدا وەڵامی نەدایەوە',
+      caseId: caseId,
+    );
+  }
+
+  // ستاف: کردنەوەی فایل = دەستپێکردنی سەردان
+  static Future<void> startVisit(String caseId, String visitId) => visitsOf(caseId).doc(visitId).update({
+        'stage': VisitStage.working,
+        'openedAt': FieldValue.serverTimestamp(),
+      });
+
+  // ستاف: پاشەکەوتکردنی کارەکان (پێوانەکان، کردارەکان، دەرمان، تێبینی، وێنە، پشکنینەکان)
+  static Future<void> saveVisitWork(String caseId, String visitId, Map<String, dynamic> work) =>
+      visitsOf(caseId).doc(visitId).update(work);
+
+  // ستاف: چوونە قۆناغی پارەدان؛ لێرەوە یاسای ١٥ خولەک دەست پێدەکات
+  static Future<void> enterPaymentStage(String caseId, String visitId, Map<String, dynamic> work) =>
+      visitsOf(caseId).doc(visitId).update({
+        ...work,
+        'stage': VisitStage.payment,
+        'closeRequestedAt': FieldValue.serverTimestamp(),
+        'closeDeadline': _inMinutes(closeMinutes),
+      });
+
+  // ستاف: داخستنی سەردان. دوای ئەمە فایلەکە لای ستاف دادەخرێت.
+  static Future<void> closeVisit({
+    required String caseId,
+    required String visitId,
+    required Map<String, dynamic> caseData,
+    required Map<String, dynamic> visitData,
+    required String note,
+    Map<String, dynamic>? followUp,
+    String lateReason = '',
+  }) async {
+    final payment = (visitData['payment'] as Map?) ?? const {};
+    final total = (payment['total'] as num?) ?? 0;
+    final received = (payment['received'] as num?) ?? 0;
+    final meds = (visitData['medications'] as List?) ?? const [];
+    final isLab = caseData['type'] == 'lab' && caseData['labStatus'] == LabStatus.requested;
+
+    final batch = _db.batch();
+    batch.update(visitsOf(caseId).doc(visitId), {
+      'status': 'closed',
+      'stage': VisitStage.closed,
+      'note': note,
+      'followUp': followUp,
+      'closedAt': FieldValue.serverTimestamp(),
+      'lateClose': lateReason.isNotEmpty,
+      if (lateReason.isNotEmpty) 'lateReason': lateReason,
+    });
+    batch.update(cases.doc(caseId), {
+      'status': followUp == null ? CaseStatus.closed : CaseStatus.followUp,
+      'followUp': followUp,
+      'assignedStaffUid': '',
+      'assignedStaffName': '',
+      'currentVisitId': '',
+      'visitCount': FieldValue.increment(1),
+      'lastVisitAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+      if (visitData['vitals'] != null) 'lastVitals': visitData['vitals'],
+      if (meds.isNotEmpty) 'medications': FieldValue.arrayUnion(meds),
+      if (total > 0) 'paymentsTotal': FieldValue.increment(total),
+      if (received > 0) 'paymentsReceived': FieldValue.increment(received),
+      // تاقیگە: دوای وەرگرتنی خوێن، چاوەڕێی پەسەندی بەڕێوەبەر دەبێت
+      if (isLab) 'labStatus': LabStatus.managerReview,
+      if (isLab && visitData['labTests'] != null) 'labTests': visitData['labTests'],
+    });
+    if (total > 0 || received > 0) {
+      batch.set(payments.doc(), {
+        'caseId': caseId,
+        'visitId': visitId,
+        'patientUid': caseData['patientUid'],
+        'patientName': caseData['patientName'],
+        'staffUid': currentUid,
+        'staffName': visitData['staffName'],
+        'service': caseData['service'],
+        'total': total,
+        'received': received,
+        'note': payment['note'] ?? '',
+        'createdAt': FieldValue.serverTimestamp(),
+        'retainUntil': AppStore.retainUntilFromNow(),
+      });
+    }
+    await batch.commit();
+    await notify(
+      audience: 'managers',
+      title: lateReason.isNotEmpty ? 'سەردان بە دواکەوتن داخرا' : 'سەردان داخرا',
+      body: '${visitData['staffName']} — ${caseData['patientName']}${isLab ? ' · خوێن وەرگیرا، چاوەڕێی پەسەندکردنی تاقیگە' : ''}',
+      caseId: caseId,
+    );
+  }
+
+  // بەڕێوەبەر: هەڵوەشاندنەوەی سەردانێکی کراوە
+  static Future<void> cancelVisit({required String caseId, required String visitId, required int visitCount}) async {
+    final batch = _db.batch();
+    batch.update(visitsOf(caseId).doc(visitId), {'status': 'cancelled', 'stage': VisitStage.closed, 'closedAt': FieldValue.serverTimestamp()});
+    batch.update(cases.doc(caseId), _resetAssignment(visitCount));
+    await batch.commit();
+    await audit('هەڵوەشاندنەوەی سەردان', caseId, targetId: caseId);
+  }
+
+  static Future<void> closeCase(String caseId) async {
+    await cases.doc(caseId).update({'status': CaseStatus.closed, 'updatedAt': FieldValue.serverTimestamp()});
+    await audit('داخستنی کۆتایی فایل', caseId, targetId: caseId);
+  }
+
+  // ---------------------------------------------------------------- تاقیگە (workflow)
+  static Future<void> approveForLab({required String caseId, required UserAccount labStaff, required String patientName}) async {
+    await cases.doc(caseId).update({
+      'labStatus': LabStatus.approvedForLab,
+      'labStaffUid': labStaff.uid,
+      'labStaffName': labStaff.name,
+      'sentToLabAt': FieldValue.serverTimestamp(),
+    });
+    await audit('ناردن بۆ تاقیگە', '$patientName ← ${labStaff.name}', targetId: caseId);
+    await notify(recipientUid: labStaff.uid, title: 'نموونەی نوێی تاقیگە', body: patientName, caseId: caseId);
+  }
+
+  static Stream<DocumentSnapshot<Map<String, dynamic>>> streamLabResults(String caseId) => labResultsOf(caseId).snapshots();
+
+  // ستافی تاقیگە ئەنجامەکان دەنووسێت
+  static Future<void> submitLabResults({required String caseId, required Map<String, String> results, required String note, required String patientName}) async {
+    final batch = _db.batch();
+    batch.set(labResultsOf(caseId), {
+      'results': results,
+      'note': note,
+      'enteredBy': currentUid,
+      'enteredAt': FieldValue.serverTimestamp(),
+    });
+    batch.update(cases.doc(caseId), {'labStatus': LabStatus.resultsReceived, 'labResultsAt': FieldValue.serverTimestamp()});
+    await batch.commit();
+    await notify(audience: 'managers', title: 'ئەنجامی تاقیگە گەڕایەوە', body: patientName, caseId: caseId);
+  }
+
+  static Future<void> approveLabResults(String caseId) async {
+    await cases.doc(caseId).update({'labStatus': LabStatus.resultApproved, 'resultApprovedAt': FieldValue.serverTimestamp()});
+    await audit('پەسەندکردنی ئەنجامی تاقیگە', caseId, targetId: caseId);
+  }
+
+  static Future<void> releaseLabResults({required String caseId, required String patientUid}) async {
+    await cases.doc(caseId).update({'labStatus': LabStatus.released, 'releasedAt': FieldValue.serverTimestamp()});
+    await audit('بڵاوکردنەوەی ئەنجام بۆ نەخۆش', caseId, targetId: caseId);
+    await notify(recipientUid: patientUid, title: 'lab_results_ready', body: '', caseId: caseId);
+  }
+
+  // ---------------------------------------------------------------- ڕاپۆرت
+  static Future<QuerySnapshot<Map<String, dynamic>>> casesSince(DateTime since) =>
+      cases.where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(since)).get();
+
+  static Future<QuerySnapshot<Map<String, dynamic>>> paymentsSince(DateTime since) =>
+      payments.where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(since)).get();
+
+  static Stream<QuerySnapshot<Map<String, dynamic>>> streamAuditLogs() =>
+      auditLogs.orderBy('createdAt', descending: true).limit(200).snapshots();
+
+  // ---------------------------------------------------------------- سڕینەوەی دوای ٣ ساڵ
+  static Future<int> purgeExpired() async {
+    final now = Timestamp.now();
+    final expiredFiles = await files.where('retainUntil', isLessThan: now).get();
+    final expiredCases = await cases.where('retainUntil', isLessThan: now).get();
+    final expiredPayments = await payments.where('retainUntil', isLessThan: now).get();
+    final refs = <DocumentReference>[
+      ...expiredFiles.docs.map((d) => d.reference),
+      ...expiredPayments.docs.map((d) => d.reference),
+    ];
+    for (final c in expiredCases.docs) {
+      final visits = await visitsOf(c.id).get();
+      refs.addAll(visits.docs.map((v) => v.reference));
+      refs.add(labResultsOf(c.id));
+      refs.add(c.reference);
+    }
+    for (var i = 0; i < refs.length; i += 400) {
+      final batch = _db.batch();
+      for (final r in refs.skip(i).take(400)) {
+        batch.delete(r);
+      }
+      await batch.commit();
+    }
+    final count = expiredFiles.docs.length + expiredCases.docs.length + expiredPayments.docs.length;
+    await audit('سڕینەوەی فایلە بەسەرچووەکان', '$count');
+    return count;
+  }
+
+  // ---------------------------------------------------------------- تاقیگە (فەحس و نرخ)
+  static Stream<QuerySnapshot<Map<String, dynamic>>> streamLabTests() => labTests.orderBy('name').snapshots();
+  static Stream<QuerySnapshot<Map<String, dynamic>>> streamLabPrices() => labPrices.snapshots();
+
+  static Future<void> addLabTest(String name, double price) async {
+    final ref = labTests.doc();
+    final batch = _db.batch();
+    batch.set(ref, {'name': name});
+    batch.set(labPrices.doc(ref.id), {'price': price});
+    await batch.commit();
+    await audit('زیادکردنی فەحس', '$name — ${price.toStringAsFixed(0)}', targetId: ref.id);
+  }
+
+  static Future<void> updateLabPrice(String id, String name, double price) async {
+    await labPrices.doc(id).set({'price': price});
+    await audit('گۆڕینی نرخی فەحس', '$name — ${price.toStringAsFixed(0)}', targetId: id);
+  }
+
+  static Future<void> deleteLabTest(String id, String name) async {
+    final batch = _db.batch();
+    batch.delete(labTests.doc(id));
+    batch.delete(labPrices.doc(id));
+    await batch.commit();
+    await audit('سڕینەوەی فەحس', name, targetId: id);
+  }
+
+  // ---------------------------------------------------------------- دەسەڵاتی ئەدمین
+  static Stream<DocumentSnapshot<Map<String, dynamic>>> streamPermissions(String uid) => adminPermissions.doc(uid).snapshots();
+
+  static Future<Map<String, dynamic>> getPermissions(String uid) async {
+    try {
+      final d = await adminPermissions.doc(uid).get();
+      return d.data() ?? {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static Future<void> setPermission({
+    required String uid,
+    required String staffName,
+    required String field,
+    required bool value,
+    required String details,
+  }) async {
+    await adminPermissions.doc(uid).set({field: value}, SetOptions(merge: true));
+    await audit('گۆڕینی دەسەڵات', '$staffName: $details', targetId: uid);
+  }
+}

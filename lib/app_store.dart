@@ -1,0 +1,170 @@
+// app_store.dart
+// مۆدێلی بەکارهێنەر و فەنکشنە یاریدەدەرەکان (ژمارە، پاسۆرد، تەمەن، کات).
+// داتاکان ئێستا لە Firebase دان؛ بڕوانە firebase_service.dart.
+
+import 'dart:typed_data';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class UserAccount {
+  String uid;
+  String name;
+  String phone; // هەمیشە بە شێوەی 07XXXXXXXXX
+  String email; // ئارەزوومەندانە
+  Uint8List? photo; // وێنەی پڕۆفایل (ئارەزوومەندانە، بچووک کراوە)
+  String role; // 'patient' یان 'staff'
+  String status; // بۆ ستاف: 'pending' یان 'approved'
+  String staffRole; // بۆ ستاف: پەرستار، دکتۆر ...
+  String age;
+  String gender;
+  String bloodGroup;
+  String address;
+  List<String> chronicDiseases;
+  bool blocked; // بلۆک کراوە لەلایەن بەڕێوەبەرەوە (داتاکەی دەمێنێتەوە)
+  bool deleted; // نەخۆش خۆی ئەکاونتەکەی سڕیوەتەوە (داتاکەی ٣ ساڵ دەمێنێتەوە)
+
+  UserAccount({
+    this.uid = '',
+    required this.name,
+    required this.phone,
+    this.email = '',
+    this.photo,
+    this.role = 'patient',
+    this.status = '',
+    this.staffRole = '',
+    this.age = '',
+    this.gender = '',
+    this.bloodGroup = '',
+    this.address = '',
+    List<String>? chronicDiseases,
+    this.blocked = false,
+    this.deleted = false,
+  }) : chronicDiseases = chronicDiseases ?? [];
+
+  factory UserAccount.fromMap(String uid, Map<String, dynamic> m) {
+    return UserAccount(
+      uid: uid,
+      name: (m['name'] ?? '').toString(),
+      phone: (m['phone'] ?? '').toString(),
+      email: (m['email'] ?? '').toString(),
+      photo: m['photo'] is Blob ? (m['photo'] as Blob).bytes : null,
+      role: (m['role'] ?? 'patient').toString(),
+      status: (m['status'] ?? '').toString(),
+      staffRole: (m['staffRole'] ?? '').toString(),
+      age: (m['age'] ?? '').toString(),
+      gender: (m['gender'] ?? '').toString(),
+      bloodGroup: (m['bloodGroup'] ?? '').toString(),
+      address: (m['address'] ?? '').toString(),
+      chronicDiseases: (m['chronicDiseases'] as List?)?.map((e) => e.toString()).toList() ?? [],
+      blocked: m['blocked'] == true,
+      deleted: m['deleted'] == true,
+    );
+  }
+
+  // ئەو خانانەی نەخۆش خۆی دەتوانێت بیانگۆڕێت (ژمارە، ڕۆڵ و دۆخ نا)
+  Map<String, dynamic> editableFields() => {
+        'name': name,
+        'email': email,
+        'age': age,
+        'gender': gender,
+        'bloodGroup': bloodGroup,
+        'address': address,
+        'chronicDiseases': chronicDiseases,
+      };
+
+  Map<String, dynamic> toMap() => {
+        ...editableFields(),
+        'phone': phone,
+        'role': role,
+        if (status.isNotEmpty) 'status': status,
+        if (staffRole.isNotEmpty) 'staffRole': staffRole,
+      };
+}
+
+class AppStore {
+  // گۆڕینی ژمارەی کوردی/عەرەبی بۆ ئینگلیزی و لابردنی هەموو شتێک جگە لە ژمارە و +
+  static String normalizePhone(String input) {
+    final buffer = StringBuffer();
+    for (final ch in normalizeDigits(input).split('')) {
+      if (RegExp(r'[0-9+]').hasMatch(ch)) buffer.write(ch);
+    }
+    return buffer.toString();
+  }
+
+  // شێوەی یەکگرتوو: 07701234567 (+9647701234567 و 009647701234567 و 9647701234567 هەموو دەبنە ئەمە)
+  static String canonicalPhone(String input) {
+    String p = normalizePhone(input).replaceAll('+', '');
+    if (p.startsWith('00')) p = p.substring(2);
+    if (p.startsWith('964')) p = '0${p.substring(3)}';
+    return p;
+  }
+
+  static bool isValidPhone(String input) => RegExp(r'^07\d{9}$').hasMatch(canonicalPhone(input));
+
+  // بۆ ئیمەیڵی Firebase: 07701234567 ← 9647701234567
+  static String toInternationalPhone(String input) {
+    final p = canonicalPhone(input);
+    return p.startsWith('0') ? '964${p.substring(1)}' : p;
+  }
+
+  // گۆڕینی ژمارەی کوردی/عەرەبی بۆ ئینگلیزی و هێشتنەوەی خاڵ (بۆ نرخ)
+  static String normalizeDigits(String input) {
+    const eastern = '٠١٢٣٤٥٦٧٨٩';
+    const persian = '۰۱۲۳۴۵۶۷۸۹';
+    final buffer = StringBuffer();
+    for (final ch in input.trim().split('')) {
+      final e = eastern.indexOf(ch);
+      final p = persian.indexOf(ch);
+      if (e >= 0) {
+        buffer.write(e);
+      } else if (p >= 0) {
+        buffer.write(p);
+      } else if (ch == '٫') {
+        buffer.write('.');
+      } else if (ch != ',' && ch != '،') {
+        buffer.write(ch);
+      }
+    }
+    return buffer.toString();
+  }
+
+  // یەک یاسا بۆ پاسۆرد لە هەموو شوێنێک: لانیکەم ٦ پیت، پیت + ژمارە
+  static bool isValidPassword(String p) {
+    final hasLetter = RegExp(r'\p{L}', unicode: true).hasMatch(p);
+    final hasDigit = RegExp(r'[0-9٠-٩۰-۹]').hasMatch(p);
+    return p.length >= 6 && hasLetter && hasDigit;
+  }
+
+  // تەمەن: تەنها ژمارە لە نێوان ١ و ١٢٠
+  static int? parseAge(String input) {
+    final n = int.tryParse(normalizePhone(input).replaceAll('+', ''));
+    if (n == null || n < 1 || n > 120) return null;
+    return n;
+  }
+
+  static String normalizeName(String name) => name.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+  // ماوەی هەڵگرتنی فایلەکان: ٣ ساڵ
+  static const int retentionDays = 3 * 365 + 1;
+  static Timestamp retainUntilFromNow() =>
+      Timestamp.fromDate(DateTime.now().add(const Duration(days: retentionDays)));
+
+  static Timestamp timestampOf(DateTime d) => Timestamp.fromDate(d);
+
+  static String formatDay(dynamic t) {
+    if (t is! Timestamp) return '-';
+    final n = t.toDate();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${n.year}-${two(n.month)}-${two(n.day)}';
+  }
+
+  static String formatDate(DateTime n) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${n.year}-${two(n.month)}-${two(n.day)} | ${two(n.hour)}:${two(n.minute)}';
+  }
+
+  // کاتی Firestore بۆ دەق (کاتێک هێشتا لە سێرڤەر نەگەیشتووە null ـە، بۆیە کاتی ئێستا پیشان دەدرێت)
+  static String formatTimestamp(dynamic t) {
+    if (t is Timestamp) return formatDate(t.toDate());
+    return formatDate(DateTime.now());
+  }
+}

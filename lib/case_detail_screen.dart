@@ -1,0 +1,908 @@
+// case_detail_screen.dart
+// فایلی سەردان: یەک شاشە بۆ هەموو لایەنەکان، بەڵام هەر یەکەیان کاری جیاوازی هەیە:
+//   نەخۆش:     تەنها دەیبینێت. ئەنجامی تاقیگە تەنها دوای بڵاوکردنەوەی بەڕێوەبەر.
+//   بەڕێوەبەر: ناردنی ستاف، هەڵوەشاندنەوە، داخستن، و هەموو قۆناغەکانی تاقیگە.
+//   ئادمین:    بینین بێ دەستکاری (ئەگەر بەڕێوەبەر ڕێگەی دابێت).
+//   ستاف:      قبوڵکردن/ڕەتکردنەوە (٢٠ خولەک)، پاشان کارکردن لە فایلەکە. شوێنی نەخۆش تەنها
+//              دوای قبوڵکردن و تا داخستنی سەردان پیشان دەدرێت. دوای داخستن فایلەکە لای دادەخرێت.
+//   تاقیگە:    تۆمارکردنی ئەنجامی پشکنینەکان.
+
+import 'dart:typed_data';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'main.dart';
+import 'app_store.dart';
+import 'catalog.dart';
+import 'firebase_service.dart';
+import 'visit_work_screen.dart';
+
+enum CaseViewer { patient, manager, admin, staff, lab }
+
+const Color _teal = Color(0xFF2C7A7B);
+
+// Firestore نەخشەی ناوخۆیی وەک Map ـی گشتی دەگەڕێنێتەوە
+Map<String, dynamic>? asStringMap(dynamic v) => v is Map ? Map<String, dynamic>.from(v) : null;
+List<Map<String, dynamic>> asMapList(dynamic v) =>
+    v is List ? v.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList() : <Map<String, dynamic>>[];
+
+String caseStatusLabel(String status) => AppLocalization.get('case_status_$status');
+
+Color caseStatusColor(String status) {
+  switch (status) {
+    case CaseStatus.newCase:
+      return Colors.orange;
+    case CaseStatus.assigned:
+      return Colors.blue;
+    case CaseStatus.followUp:
+      return Colors.purple;
+    default:
+      return Colors.green;
+  }
+}
+
+Widget caseStatusChip(String status) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: caseStatusColor(status).withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(caseStatusLabel(status), style: TextStyle(color: caseStatusColor(status), fontWeight: FontWeight.bold, fontSize: 12)),
+    );
+
+String labStatusLabel(String s) => AppLocalization.get('lab_status_$s');
+
+// دەقی بەدواداچوون بە زمانی ئێستا، بۆ نموونە: "چارەسەری ڕۆژانە · ٢ / ٧ ڕۆژ"
+String followUpText(Map<String, dynamic>? fu, int visitCount) {
+  if (fu == null) return AppLocalization.get('follow_up_none');
+  final parts = <String>[Catalog.nameOf(Catalog.followUps, (fu['typeId'] ?? '').toString())];
+  final days = (fu['days'] as num?)?.toInt() ?? 0;
+  if (days > 0) {
+    final from = (fu['fromVisit'] as num?)?.toInt() ?? visitCount;
+    final done = (visitCount - from).clamp(0, days);
+    parts.add('$done / $days ${AppLocalization.get('days_label')}');
+  }
+  final doctor = (fu['doctor'] ?? '').toString();
+  if (doctor.isNotEmpty) parts.add('${AppLocalization.get('doctor_label')}: $doctor');
+  final note = (fu['note'] ?? '').toString();
+  if (note.isNotEmpty) parts.add(note);
+  return parts.join(' · ');
+}
+
+// پێوانەکانی جەستە بە دێڕێک
+String vitalsText(Map<String, dynamic>? v) {
+  if (v == null) return '';
+  final parts = <String>[];
+  void add(String key, String label, [String unit = '']) {
+    final val = (v[key] ?? '').toString().trim();
+    if (val.isNotEmpty) parts.add('$label: $val$unit');
+  }
+
+  add('bp', 'BP');
+  add('sugar', 'Sugar');
+  add('pulse', 'Pulse');
+  add('spo2', 'SpO₂', '%');
+  add('resp', 'Resp');
+  add('temp', 'Temp', '°');
+  return parts.join(' · ');
+}
+
+String medicationsText(List<Map<String, dynamic>> meds) => meds
+    .map((m) => [m['name'], m['dose'], m['schedule'], m['by'] != null ? '(${m['by']})' : null]
+        .where((e) => e != null && e.toString().trim().isNotEmpty)
+        .join(' '))
+    .join('\n');
+
+class CaseDetailScreen extends StatefulWidget {
+  final String caseId;
+  final CaseViewer viewer;
+  final UserAccount? staffAccount; // بۆ ستاف و تاقیگە
+
+  const CaseDetailScreen({super.key, required this.caseId, required this.viewer, this.staffAccount});
+
+  @override
+  State<CaseDetailScreen> createState() => _CaseDetailScreenState();
+}
+
+class _CaseDetailScreenState extends State<CaseDetailScreen> {
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _caseStream = FirebaseService.streamCase(widget.caseId);
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _visitsStream = FirebaseService.streamVisits(widget.caseId);
+  Stream<DocumentSnapshot<Map<String, dynamic>>>? _resultsStream;
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _pricesStream;
+  final Set<String> _expiryChecked = {};
+
+  bool get _isManager => widget.viewer == CaseViewer.manager;
+  bool get _isAdmin => widget.viewer == CaseViewer.admin;
+  bool get _isStaff => widget.viewer == CaseViewer.staff;
+  bool get _isLab => widget.viewer == CaseViewer.lab;
+  bool get _isPatient => widget.viewer == CaseViewer.patient;
+
+  // نرخی فەحس: بەڕێوەبەر، ئادمین، تاقیگە و ئەو پەرستارەی دەچێت بۆ سەردان (بڕیاری خاوەن پڕۆژە)
+  bool get _canSeePrices {
+    if (_isManager || _isAdmin || _isLab) return true;
+    final role = widget.staffAccount?.staffRole ?? '';
+    return _isStaff && (role == Catalog.roleNurse || role == Catalog.roleAdmin || role == Catalog.roleLab);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (_canSeePrices) _pricesStream = FirebaseService.streamLabPrices();
+  }
+
+  void _snack(String text, {Color? color}) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), backgroundColor: color));
+  }
+
+  Future<void> _run(Future<void> Function() action, {String? success}) async {
+    try {
+      await action();
+      if (success != null && mounted) _snack(success, color: Colors.green);
+    } catch (e) {
+      if (mounted) _snack('${AppLocalization.get('generic_error')}\n$e', color: Colors.red);
+    }
+  }
+
+  // ------------------------------------------------------------- هەڵبژاردنی ستاف (بۆ سەردان یان تاقیگە)
+  Future<UserAccount?> _pickStaff({required String title, String? onlyRole}) {
+    String? selectedUid;
+    final staffFuture = FirebaseService.users.where('role', isEqualTo: 'staff').get();
+    return showDialog<UserAccount>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(title),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              future: staffFuture,
+              builder: (context, snap) {
+                if (snap.hasError) return Text('هەڵە: ${snap.error}');
+                if (!snap.hasData) return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
+                final staff = snap.data!.docs
+                    .map((d) => UserAccount.fromMap(d.id, d.data()))
+                    .where((u) => u.status == 'approved' && !u.blocked && (onlyRole == null || u.staffRole == onlyRole))
+                    .toList()
+                  ..sort((a, b) => a.staffRole.compareTo(b.staffRole));
+                if (staff.isEmpty) return const Text('هیچ ستافێکی گونجاو نییە.');
+                return ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final u in staff)
+                      RadioListTile<String>(
+                        value: u.uid,
+                        groupValue: selectedUid,
+                        activeColor: _teal,
+                        title: Text(u.name),
+                        subtitle: Text(Catalog.nameOf(Catalog.staffRoles, u.staffRole, 'ku')),
+                        onChanged: (v) => setDialogState(() => selectedUid = v),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('پاشگەزبوونەوە')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: _teal),
+              onPressed: selectedUid == null
+                  ? null
+                  : () async {
+                      final doc = await FirebaseService.users.doc(selectedUid).get();
+                      if (!dialogContext.mounted) return;
+                      Navigator.pop(dialogContext, doc.exists ? UserAccount.fromMap(doc.id, doc.data()!) : null);
+                    },
+              child: const Text('هەڵبژاردن', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // بەڕێوەبەر: ناردن، لەگەڵ دیاریکردنی ئەوەی کام مێژوو ستاف ببینێت
+  Future<void> _dispatch(Map<String, dynamic> c, int visitCount) async {
+    final staff = await _pickStaff(title: 'ناردن بۆ ستاف');
+    if (staff == null || !mounted) return;
+
+    final history = await FirebaseService.recentHistoryOf((c['patientUid'] ?? '').toString(), widget.caseId);
+    if (!mounted) return;
+    bool includeHistory = true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text('ناردن بۆ ${staff.name}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('ستاف لە ماوەی ${FirebaseService.responseMinutes} خولەکدا دەبێت قبوڵی بکات، ئەگەرنا بە خۆکار ڕەتدەکرێتەوە.'),
+              const SizedBox(height: 10),
+              CheckboxListTile(
+                value: includeHistory,
+                activeColor: _teal,
+                contentPadding: EdgeInsets.zero,
+                title: Text('پیشاندانی مێژووی ٢ ڕۆژی کۆتایی نەخۆش (${history.length} فایل)'),
+                subtitle: const Text('پێوانەکان، دەرمان و بەدواداچوون'),
+                onChanged: history.isEmpty ? null : (v) => setDialogState(() => includeHistory = v ?? false),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('پاشگەزبوونەوە')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: _teal),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('ناردن', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    _run(
+      () => FirebaseService.dispatchVisit(
+        caseId: widget.caseId,
+        visitCount: visitCount,
+        staff: staff,
+        staffRoleName: Catalog.nameOf(Catalog.staffRoles, staff.staffRole, 'ku'),
+        history: includeHistory ? history : const [],
+        patientName: (c['patientName'] ?? '').toString(),
+      ),
+      success: 'نێردرا بۆ ${staff.name} ✓',
+    );
+  }
+
+  Future<void> _sendToLab(Map<String, dynamic> c) async {
+    final labStaff = await _pickStaff(title: 'ناردن بۆ تاقیگە', onlyRole: Catalog.roleLab);
+    if (labStaff == null) return;
+    _run(
+      () => FirebaseService.approveForLab(caseId: widget.caseId, labStaff: labStaff, patientName: (c['patientName'] ?? '').toString()),
+      success: 'نێردرا بۆ تاقیگە ✓',
+    );
+  }
+
+  void _confirm(String title, String message, Color color, Future<void> Function() action, String success) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('پاشگەزبوونەوە')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: color),
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _run(action, success: success);
+            },
+            child: const Text('بەڵێ', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------- ستاف: قبوڵکردن / ڕەتکردنەوە
+  Future<void> _accept(Map<String, dynamic> c, int visitCount) async {
+    // Ready now، یان کاتێکی داهاتوو
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('قبوڵکردنی داواکاری'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'now'),
+            child: const ListTile(leading: Icon(Icons.directions_run, color: _teal), title: Text('ئێستا ئامادەم (Ready now)')),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'later'),
+            child: const ListTile(leading: Icon(Icons.schedule, color: _teal), title: Text('کاتێکی داهاتوو دیاری دەکەم')),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return;
+    DateTime? readyAt;
+    if (choice == 'later') {
+      final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(DateTime.now().add(const Duration(hours: 1))));
+      if (time == null || !mounted) return;
+      final now = DateTime.now();
+      readyAt = DateTime(now.year, now.month, now.day, time.hour, time.minute);
+      if (readyAt.isBefore(now)) readyAt = readyAt.add(const Duration(days: 1));
+    }
+    _run(
+      () => FirebaseService.respondToVisit(
+        caseId: widget.caseId,
+        visitId: (c['currentVisitId'] ?? '').toString(),
+        visitCount: visitCount,
+        accept: true,
+        readyNow: choice == 'now',
+        readyAt: readyAt,
+        staffName: widget.staffAccount?.name ?? '',
+        patientName: (c['patientName'] ?? '').toString(),
+      ),
+      success: 'قبوڵ کرا ✓',
+    );
+  }
+
+  void _reject(Map<String, dynamic> c, int visitCount) {
+    _confirm(
+      'ڕەتکردنەوەی داواکاری',
+      'دڵنیای لە ڕەتکردنەوە؟ بەڕێوەبەر ئاگادار دەکرێتەوە.',
+      Colors.red,
+      () async {
+        await FirebaseService.respondToVisit(
+          caseId: widget.caseId,
+          visitId: (c['currentVisitId'] ?? '').toString(),
+          visitCount: visitCount,
+          accept: false,
+          staffName: widget.staffAccount?.name ?? '',
+          patientName: (c['patientName'] ?? '').toString(),
+        );
+        if (mounted) Navigator.pop(context);
+      },
+      'ڕەتکرایەوە',
+    );
+  }
+
+  // ------------------------------------------------------------- تاقیگە: تۆمارکردنی ئەنجام
+  void _enterResults(Map<String, dynamic> c) {
+    final tests = ((c['labTests'] as List?) ?? const []).map((e) => e.toString()).toList();
+    final controllers = {for (final t in tests) t: TextEditingController()};
+    final noteController = TextEditingController();
+    bool saving = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('ئەنجامی پشکنینەکان'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final t in tests)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: TextField(
+                        controller: controllers[t],
+                        decoration: InputDecoration(labelText: t, border: const OutlineInputBorder()),
+                      ),
+                    ),
+                  TextField(
+                    controller: noteController,
+                    maxLines: 3,
+                    decoration: const InputDecoration(labelText: 'تێبینی تاقیگە', border: OutlineInputBorder()),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: saving ? null : () => Navigator.pop(dialogContext), child: const Text('پاشگەزبوونەوە')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: _teal),
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final results = {for (final t in tests) t: controllers[t]!.text.trim()};
+                      if (results.values.any((v) => v.isEmpty)) {
+                        _snack('تکایە ئەنجامی هەموو پشکنینەکان بنووسە', color: Colors.orange);
+                        return;
+                      }
+                      setDialogState(() => saving = true);
+                      try {
+                        await FirebaseService.submitLabResults(
+                          caseId: widget.caseId,
+                          results: results,
+                          note: noteController.text.trim(),
+                          patientName: (c['patientName'] ?? '').toString(),
+                        );
+                        if (dialogContext.mounted) Navigator.pop(dialogContext);
+                        if (mounted) _snack('ئەنجامەکان نێردران بۆ بەڕێوەبەر ✓', color: Colors.green);
+                      } catch (e) {
+                        setDialogState(() => saving = false);
+                        if (mounted) _snack('هەڵە: $e', color: Colors.red);
+                      }
+                    },
+              child: const Text('ناردن', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------- پیشاندان
+  Widget _row(String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: 110, child: Text('$label:', style: const TextStyle(color: Colors.grey))),
+            Expanded(child: Text(value.isEmpty ? '-' : value, style: const TextStyle(fontWeight: FontWeight.w600))),
+          ],
+        ),
+      );
+
+  Widget _section(String title, IconData icon, Color color, List<Widget> children) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [Icon(icon, color: color, size: 20), const SizedBox(width: 6), Text(title, style: TextStyle(fontWeight: FontWeight.bold, color: color))]),
+              const SizedBox(height: 6),
+              ...children,
+            ],
+          ),
+        ),
+      );
+
+  Widget _photos(dynamic list) {
+    final photos = (list is List) ? list.whereType<Blob>().map((b) => b.bytes).toList() : <Uint8List>[];
+    if (photos.isEmpty) return const SizedBox();
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final p in photos)
+            GestureDetector(
+              onTap: () => showDialog(context: context, builder: (_) => Dialog(child: InteractiveViewer(child: Image.memory(p)))),
+              child: ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.memory(p, width: 70, height: 70, fit: BoxFit.cover)),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _visitCard(Map<String, dynamic> v) {
+    final status = (v['status'] ?? '').toString();
+    final response = (v['response'] ?? '').toString();
+    final fu = asStringMap(v['followUp']);
+    final procedures = asMapList(v['procedures']);
+    final meds = asMapList(v['medications']);
+    final payment = asStringMap(v['payment']);
+    final showMoney = _isManager || _isAdmin;
+
+    String statusText;
+    if (response == VisitResponse.autoRejected) {
+      statusText = AppLocalization.get('visit_auto_rejected');
+    } else if (response == VisitResponse.rejected) {
+      statusText = AppLocalization.get('visit_rejected');
+    } else if (status == 'cancelled') {
+      statusText = AppLocalization.get('visit_cancelled');
+    } else if (status == 'open') {
+      statusText = AppLocalization.get(response == VisitResponse.pending ? 'visit_waiting_response' : 'visit_open');
+    } else {
+      statusText = AppLocalization.get('visit_closed');
+    }
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text('${AppLocalization.get('visit_day')} ${v['dayNumber']}',
+                      style: const TextStyle(fontWeight: FontWeight.bold, color: _teal, fontSize: 15)),
+                ),
+                Text(statusText, style: TextStyle(color: status == 'open' ? Colors.blue : Colors.grey)),
+              ],
+            ),
+            const SizedBox(height: 4),
+            _row(AppLocalization.get('staff_label'), '${v['staffName'] ?? ''} (${v['staffRole'] ?? ''})'),
+            _row(AppLocalization.get('created_label'), AppStore.formatTimestamp(v['closedAt'] ?? v['openedAt'] ?? v['dispatchedAt'])),
+            if (v['readyNow'] == false && v['readyAt'] != null) _row(AppLocalization.get('ready_at_label'), AppStore.formatTimestamp(v['readyAt'])),
+            if (vitalsText(asStringMap(v['vitals'])).isNotEmpty) _row(AppLocalization.get('vitals_label'), vitalsText(asStringMap(v['vitals']))),
+            if (procedures.isNotEmpty)
+              _row(
+                AppLocalization.get('procedures_label'),
+                procedures
+                    .map((p) => '${Catalog.nameOf(Catalog.procedures, (p['id'] ?? '').toString())}${(p['note'] ?? '').toString().isNotEmpty ? ' — ${p['note']}' : ''}')
+                    .join('\n'),
+              ),
+            if (meds.isNotEmpty) _row(AppLocalization.get('medications_label'), medicationsText(meds)),
+            if ((v['note'] ?? '').toString().isNotEmpty) _row(AppLocalization.get('visit_note'), v['note'].toString()),
+            if (status == 'closed') _row(AppLocalization.get('follow_up_label'), followUpText(fu, (v['dayNumber'] as num?)?.toInt() ?? 0)),
+            if (showMoney && payment != null)
+              _row('پارەدان', 'کۆی گشتی: ${payment['total'] ?? 0} · وەرگیراو: ${payment['received'] ?? 0}${(payment['note'] ?? '').toString().isNotEmpty ? '\n${payment['note']}' : ''}'),
+            if (v['lateClose'] == true && !_isPatient)
+              _row('دواکەوتن', 'دوای ${FirebaseService.closeMinutes} خولەک داخرا: ${v['lateReason'] ?? ''}'),
+            if (!_isPatient) _photos(v['photos']),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8F9FA),
+      appBar: AppBar(
+        backgroundColor: _teal,
+        title: Text(AppLocalization.get('case_file_title')),
+        centerTitle: true,
+      ),
+      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: _caseStream,
+        builder: (context, snapshot) {
+          // بۆ ستاف: دوای داخستن، Firestore ڕێگەی خوێندنەوە نادات
+          if (snapshot.hasError || (snapshot.hasData && !snapshot.data!.exists)) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  (_isStaff || _isLab) ? 'ئەم فایلە لای تۆ داخراوە.' : '${AppLocalization.get('generic_error')}\n${snapshot.error ?? ''}',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
+          }
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: _teal));
+
+          final c = snapshot.data!.data()!;
+          final status = (c['status'] ?? CaseStatus.newCase).toString();
+          final visitCount = (c['visitCount'] as num?)?.toInt() ?? 0;
+          final fu = asStringMap(c['followUp']);
+          final isLabCase = c['type'] == 'lab';
+          final labStatus = (c['labStatus'] ?? '').toString();
+          final diseases = (c['chronicDiseases'] as List?)?.map((e) => Catalog.nameOf(Catalog.diseases, e.toString())).join('، ') ?? '';
+          final myId = FirebaseService.currentUid;
+          final iAmAssigned = _isStaff && c['assignedStaffUid'] == myId && (c['currentVisitId'] ?? '').toString().isNotEmpty;
+
+          if (isLabCase && (labStatus == LabStatus.resultsReceived || labStatus == LabStatus.resultApproved || labStatus == LabStatus.released)) {
+            if (!_isStaff && (!_isPatient || labStatus == LabStatus.released)) {
+              _resultsStream ??= FirebaseService.streamLabResults(widget.caseId);
+            }
+          }
+
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: _visitsStream,
+            builder: (context, vs) {
+              final visits = vs.hasData ? vs.data!.docs : <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+              QueryDocumentSnapshot<Map<String, dynamic>>? currentVisit;
+              for (final v in visits) {
+                if (v.id == c['currentVisitId']) currentVisit = v;
+              }
+              final cv = currentVisit?.data();
+              final response = (cv?['response'] ?? '').toString();
+              final accepted = response == VisitResponse.accepted;
+
+              // یاسای ٢٠ خولەک (نموونە): بەڕێوەبەر کە فایلەکە دەکاتەوە، وەڵامی بەسەرچوو ڕەتدەکرێتەوە
+              if (_isManager && currentVisit != null && cv != null && !_expiryChecked.contains(currentVisit.id)) {
+                _expiryChecked.add(currentVisit.id);
+                FirebaseService.autoRejectIfExpired(caseId: widget.caseId, visitId: currentVisit.id, visit: cv, visitCount: visitCount);
+              }
+
+              // ستاف: تەنها سەردانەکانی ٢ ڕۆژی کۆتایی (بەپێی بڕیاری خاوەن پڕۆژە)
+              final since = DateTime.now().subtract(const Duration(hours: FirebaseService.staffHistoryHours));
+              final shownVisits = visits.where((v) {
+                if (!(_isStaff || _isLab)) return true;
+                final t = v.data()['closedAt'] ?? v.data()['dispatchedAt'];
+                return v.id == c['currentVisitId'] || (t is Timestamp && t.toDate().isAfter(since));
+              }).toList();
+
+              final respondBy = cv?['respondBy'];
+              final minutesLeft = respondBy is Timestamp ? respondBy.toDate().difference(DateTime.now()).inMinutes : 0;
+              // شوێنی نەخۆش بۆ ستاف تەنها لە کاتی سەردانی چالاکدا (دوای قبوڵکردن)
+              final showLocation = !_isLab && (!_isStaff || (iAmAssigned && accepted));
+
+              return ListView(
+                padding: const EdgeInsets.all(14),
+                children: [
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text((c['service'] ?? '').toString(),
+                                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: _teal)),
+                              ),
+                              caseStatusChip(status),
+                            ],
+                          ),
+                          const Divider(height: 20),
+                          _row(AppLocalization.get('patient_name_label'), (c['patientName'] ?? '').toString()),
+                          _row(AppLocalization.get('age'), (c['age'] ?? '').toString()),
+                          _row(AppLocalization.get('gender'), AppLocalization.get((c['gender'] ?? '').toString())),
+                          _row(AppLocalization.get('chronic_diseases'), diseases),
+                          if (!_isLab) _row(AppLocalization.get('blood_group'), (c['bloodGroup'] ?? '').toString()),
+                          if (showLocation) _row(AppLocalization.get('phone_label'), (c['phone'] ?? '').toString()),
+                          if (showLocation) _row(AppLocalization.get('location_label'), (c['location'] ?? '').toString()),
+                          if (c['requestedDate'] != null)
+                            _row(AppLocalization.get('requested_time_label'),
+                                '${AppStore.formatDay(c['requestedDate'])} · ${(c['requestedHour'] ?? '').toString().padLeft(2, '0')}:00'),
+                          _row(AppLocalization.get('created_label'), AppStore.formatTimestamp(c['createdAt'])),
+                          if (_isManager) _row('هەڵدەگیرێت تا', AppStore.formatDay(c['retainUntil'])),
+                          if (status == CaseStatus.assigned && !_isPatient) _row(AppLocalization.get('staff_label'), (c['assignedStaffName'] ?? '').toString()),
+                          if (_isStaff && !accepted)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 6),
+                              child: Text('📍 ناونیشان و ژمارەی نەخۆش دوای قبوڵکردن پیشان دەدرێن.', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  if (fu != null)
+                    Card(
+                      color: const Color(0xFFF3E8FF),
+                      child: ListTile(
+                        leading: const Icon(Icons.event_repeat, color: Colors.purple),
+                        title: Text(AppLocalization.get('follow_up_label'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text(followUpText(fu, visitCount)),
+                      ),
+                    ),
+
+                  // دەرمانەکان (لەلایەن دکتۆری پسپۆڕەوە) و دوایین پێوانەکان
+                  if (asMapList(c['medications']).isNotEmpty && !_isLab)
+                    _section(AppLocalization.get('medications_label'), Icons.medication, Colors.teal, [Text(medicationsText(asMapList(c['medications'])))]),
+                  if (vitalsText(asStringMap(c['lastVitals'])).isNotEmpty && !_isLab)
+                    _section(AppLocalization.get('last_vitals_label'), Icons.monitor_heart, Colors.redAccent, [Text(vitalsText(asStringMap(c['lastVitals'])))]),
+
+                  // مێژووی ٢ ڕۆژ کە بەڕێوەبەر ڕێگەی داوە ستاف ببینێت
+                  if ((_isStaff) && asMapList(c['history']).isNotEmpty)
+                    _section('مێژووی ٢ ڕۆژی کۆتایی', Icons.history, Colors.blueGrey, [
+                      for (final h in asMapList(c['history']))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            '${AppStore.formatTimestamp(h['date'])} · ${h['service']}'
+                            '${vitalsText(asStringMap(h['vitals'])).isNotEmpty ? '\n${vitalsText(asStringMap(h['vitals']))}' : ''}'
+                            '${asMapList(h['medications']).isNotEmpty ? '\n${medicationsText(asMapList(h['medications']))}' : ''}',
+                          ),
+                        ),
+                    ]),
+
+                  // ---------------- تاقیگە
+                  if (isLabCase)
+                    _section(AppLocalization.get('lab_tests_label'), Icons.science, _teal, [
+                      if (labStatus.isNotEmpty) Text(labStatusLabel(labStatus), style: const TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      if (_pricesStream != null)
+                        _LabPricesList(
+                          stream: _pricesStream!,
+                          testNames: ((c['labTests'] as List?) ?? const []).map((e) => e.toString()).toList(),
+                          testIds: ((c['labTestIds'] as List?) ?? const []).map((e) => e.toString()).toList(),
+                        )
+                      else
+                        Text(((c['labTests'] as List?) ?? const []).join('، ')),
+                      if (_resultsStream != null)
+                        StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                          stream: _resultsStream,
+                          builder: (context, rs) {
+                            final r = rs.data?.data();
+                            if (r == null) return const SizedBox();
+                            final results = asStringMap(r['results']) ?? {};
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(AppLocalization.get('lab_results_label'), style: const TextStyle(fontWeight: FontWeight.bold, color: _teal)),
+                                  for (final e in results.entries) _row(e.key, e.value.toString()),
+                                  if ((r['note'] ?? '').toString().isNotEmpty) _row(AppLocalization.get('visit_note'), r['note'].toString()),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      // کارەکانی بەڕێوەبەر لە تاقیگە
+                      if (_isManager && labStatus == LabStatus.managerReview)
+                        _actionButton('پەسەندکردن و ناردن بۆ تاقیگە', Icons.send, () => _sendToLab(c)),
+                      if (_isManager && labStatus == LabStatus.resultsReceived)
+                        _actionButton('پەسەندکردنی ئەنجامەکان', Icons.fact_check, () => _run(() => FirebaseService.approveLabResults(widget.caseId), success: 'ئەنجامەکان پەسەند کران ✓')),
+                      if (_isManager && labStatus == LabStatus.resultApproved)
+                        _actionButton('بڵاوکردنەوە بۆ نەخۆش', Icons.visibility, () => _run(
+                              () => FirebaseService.releaseLabResults(caseId: widget.caseId, patientUid: (c['patientUid'] ?? '').toString()),
+                              success: 'ئەنجامەکان بۆ نەخۆش دەرکەوتن ✓',
+                            )),
+                      if ((_isLab || _isStaff) && labStatus == LabStatus.approvedForLab && c['labStaffUid'] == myId)
+                        _actionButton('تۆمارکردنی ئەنجامەکان', Icons.edit_note, () => _enterResults(c)),
+                    ]),
+
+                  // ---------------- کارەکانی بەڕێوەبەر
+                  if (_isManager) ...[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        if (status != CaseStatus.assigned)
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(backgroundColor: _teal),
+                            onPressed: () => _dispatch(c, visitCount),
+                            icon: const Icon(Icons.send_rounded, color: Colors.white),
+                            label: Text(visitCount == 0 ? 'ناردن بۆ ستاف' : 'ناردنی سەردانی داهاتوو', style: const TextStyle(color: Colors.white)),
+                          ),
+                        if (status == CaseStatus.assigned)
+                          OutlinedButton.icon(
+                            onPressed: () => _confirm(
+                              'هەڵوەشاندنەوەی سەردان',
+                              'سەردانی ئێستای ${c['assignedStaffName']} هەڵبوەشێنرێتەوە؟',
+                              Colors.orange,
+                              () => FirebaseService.cancelVisit(caseId: widget.caseId, visitId: (c['currentVisitId'] ?? '').toString(), visitCount: visitCount),
+                              'سەردانەکە هەڵوەشێنرایەوە',
+                            ),
+                            icon: const Icon(Icons.undo, color: Colors.orange),
+                            label: const Text('هەڵوەشاندنەوەی سەردان', style: TextStyle(color: Colors.orange)),
+                          ),
+                        if (status == CaseStatus.followUp || status == CaseStatus.newCase)
+                          OutlinedButton.icon(
+                            onPressed: () => _confirm(
+                              'داخستنی کۆتایی فایل',
+                              'ئەم فایلە وەک تەواوبوو دابخرێت؟ فایلەکە بۆ نەخۆش و بەڕێوەبەر دەمێنێتەوە.',
+                              Colors.green,
+                              () => FirebaseService.closeCase(widget.caseId),
+                              'فایلەکە داخرا ✓',
+                            ),
+                            icon: const Icon(Icons.task_alt, color: Colors.green),
+                            label: const Text('داخستنی کۆتایی', style: TextStyle(color: Colors.green)),
+                          ),
+                      ],
+                    ),
+                    if (status == CaseStatus.assigned && response == VisitResponse.pending)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          minutesLeft > 0 ? 'چاوەڕێی وەڵامی ستاف: $minutesLeft خولەک ماوە' : 'کاتی وەڵامدانەوە تەواو بوو',
+                          style: const TextStyle(color: Colors.orange),
+                        ),
+                      ),
+                  ],
+
+                  // ---------------- کاری ستاف
+                  if (iAmAssigned && cv != null) ...[
+                    const SizedBox(height: 6),
+                    if (response == VisitResponse.pending && minutesLeft > 0) ...[
+                      Text('⏱ $minutesLeft خولەکت ماوە بۆ وەڵامدانەوە', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(backgroundColor: Colors.green, minimumSize: const Size(0, 48)),
+                              onPressed: () => _accept(c, visitCount),
+                              icon: const Icon(Icons.check, color: Colors.white),
+                              label: const Text('قبوڵکردن', style: TextStyle(color: Colors.white)),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                              onPressed: () => _reject(c, visitCount),
+                              icon: const Icon(Icons.close, color: Colors.red),
+                              label: const Text('ڕەتکردنەوە', style: TextStyle(color: Colors.red)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (response == VisitResponse.pending && minutesLeft <= 0)
+                      const Text('کاتی وەڵامدانەوە (٢٠ خولەک) تەواو بوو. ئەم داواکارییە بە خۆکار ڕەتکرایەوە.',
+                          style: TextStyle(color: Colors.red)),
+                    if (accepted)
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(backgroundColor: _teal, minimumSize: const Size(double.infinity, 50)),
+                        onPressed: () async {
+                          if (cv['stage'] == VisitStage.accepted) {
+                            await _run(() => FirebaseService.startVisit(widget.caseId, currentVisit!.id));
+                          }
+                          if (!mounted) return;
+                          final closed = await Navigator.push<bool>(
+                            this.context,
+                            MaterialPageRoute(
+                              builder: (_) => VisitWorkScreen(
+                                caseId: widget.caseId,
+                                visitId: currentVisit!.id,
+                                caseData: c,
+                                staff: widget.staffAccount,
+                              ),
+                            ),
+                          );
+                          if (closed == true && mounted) Navigator.pop(this.context);
+                        },
+                        icon: const Icon(Icons.assignment, color: Colors.white),
+                        label: Text(
+                          cv['stage'] == VisitStage.accepted ? 'کردنەوەی فایل و دەستپێکردنی سەردان' : 'بەردەوامبوون لە سەردان',
+                          style: const TextStyle(color: Colors.white, fontSize: 16),
+                        ),
+                      ),
+                  ],
+
+                  const SizedBox(height: 16),
+                  if (!_isLab) ...[
+                    Text(AppLocalization.get('visits_label'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    if (!vs.hasData)
+                      const Center(child: CircularProgressIndicator(color: _teal))
+                    else if (shownVisits.isEmpty)
+                      Text(AppLocalization.get('no_visits_yet'), style: const TextStyle(color: Colors.grey))
+                    else
+                      Column(children: [for (final v in shownVisits.reversed) _visitCard(v.data())]),
+                  ],
+                ],
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _actionButton(String label, IconData icon, VoidCallback onPressed) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(backgroundColor: _teal, minimumSize: const Size(double.infinity, 44)),
+          onPressed: onPressed,
+          icon: Icon(icon, color: Colors.white),
+          label: Text(label, style: const TextStyle(color: Colors.white)),
+        ),
+      );
+}
+
+// لیستی پشکنینەکان لەگەڵ نرخ (تەنها بۆ ئەوانەی ڕێگەیان پێدراوە)
+class _LabPricesList extends StatelessWidget {
+  final Stream<QuerySnapshot<Map<String, dynamic>>> stream;
+  final List<String> testNames;
+  final List<String> testIds;
+
+  const _LabPricesList({required this.stream, required this.testNames, required this.testIds});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: stream,
+      builder: (context, snap) {
+        final prices = <String, num>{
+          if (snap.hasData)
+            for (final d in snap.data!.docs) d.id: (d.data()['price'] as num?) ?? 0,
+        };
+        num total = 0;
+        final rows = <Widget>[];
+        for (var i = 0; i < testNames.length; i++) {
+          final id = i < testIds.length ? testIds[i] : '';
+          final price = prices[id];
+          if (price != null) total += price;
+          rows.add(Row(
+            children: [
+              Expanded(child: Text('• ${testNames[i]}')),
+              Text(price == null ? '-' : '${price.toStringAsFixed(0)} د', style: const TextStyle(fontWeight: FontWeight.bold)),
+            ],
+          ));
+        }
+        return Column(
+          children: [
+            ...rows,
+            const Divider(),
+            Row(
+              children: [
+                const Expanded(child: Text('کۆی گشتی', style: TextStyle(fontWeight: FontWeight.bold))),
+                Text('${total.toStringAsFixed(0)} دینار', style: const TextStyle(fontWeight: FontWeight.bold, color: _teal)),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}

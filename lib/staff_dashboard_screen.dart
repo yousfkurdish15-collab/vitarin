@@ -1,0 +1,239 @@
+// staff_dashboard_screen.dart
+// بەشی ستاف (پەرستار، دکتۆر، تاقیگە، ئادمین):
+//   داواکارییەکانم: ئەو فایلانەی بەڕێوەبەر ئێستا بۆی ناردوون (قبوڵکردن/ڕەتکردنەوە لە ماوەی ٢٠ خولەک)
+//   تاقیگە:         ئەو نموونانەی بۆ تاقیکردنەوە نێردراون (بۆ ستافی تاقیگە)
+//   ئادمین:         پێداچوونەوەی سنووردار و ئەرشیف، تەنها ئەگەر بەڕێوەبەر ڕێگەی دابێت
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'main.dart';
+import 'app_store.dart';
+import 'catalog.dart';
+import 'case_detail_screen.dart';
+import 'firebase_service.dart';
+import 'live_query.dart';
+import 'notifications_screen.dart';
+import 'patient_record_screen.dart';
+
+const Color _teal = Color(0xFF2C7A7B);
+
+class StaffDashboardScreen extends StatefulWidget {
+  final UserAccount account;
+
+  const StaffDashboardScreen({super.key, required this.account});
+
+  @override
+  State<StaffDashboardScreen> createState() => _StaffDashboardScreenState();
+}
+
+class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _permStream = FirebaseService.streamPermissions(widget.account.uid);
+
+  bool get _isAdminRole => widget.account.staffRole == Catalog.roleAdmin;
+  bool get _isLabRole => widget.account.staffRole == Catalog.roleLab;
+
+  void _logout() {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('دەرچوون'),
+        content: const Text('ئایا دڵنیایت لە دەرچوون؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('پاشگەزبوونەوە')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () async {
+              Navigator.pop(dialogContext);
+              await FirebaseService.signOut();
+              if (!mounted) return;
+              Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const HomeScreen()), (route) => false);
+            },
+            child: const Text('دەرچوون', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _caseList(Stream<QuerySnapshot<Map<String, dynamic>>> Function() create, {required bool lab}) {
+    return LiveQuery(
+      create: create,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('هەڵە:\n${snapshot.error}', textAlign: TextAlign.center)));
+        }
+        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: _teal));
+        var docs = snapshot.data!.docs;
+        if (lab) {
+          // تەنها ئەوانەی چاوەڕێی ئەنجامن
+          docs = docs.where((d) => d.data()['labStatus'] == LabStatus.approvedForLab).toList();
+        }
+        if (docs.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                lab ? 'هیچ نموونەیەکی تاقیگە چاوەڕێی تۆ نییە.' : 'ئێستا هیچ سەردانێکت بۆ نەنێردراوە.\nکاتێک بەڕێوەبەر نەخۆشێکت بۆ دەنێرێت، لێرە دەردەکەوێت.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.grey, fontSize: 15),
+              ),
+            ),
+          );
+        }
+        return ListView.builder(
+          padding: const EdgeInsets.all(12),
+          itemCount: docs.length,
+          itemBuilder: (context, index) {
+            final d = docs[index];
+            final c = d.data();
+            final visitCount = (c['visitCount'] as num?)?.toInt() ?? 0;
+            final fu = asStringMap(c['followUp']);
+            final when = c['requestedDate'] != null
+                ? '${AppStore.formatDay(c['requestedDate'])} · ${(c['requestedHour'] ?? '').toString().padLeft(2, '0')}:00'
+                : '';
+            return Card(
+              elevation: 3,
+              margin: const EdgeInsets.only(bottom: 12),
+              child: ListTile(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => CaseDetailScreen(caseId: d.id, viewer: CaseViewer.staff, staffAccount: widget.account)),
+                ),
+                leading: CircleAvatar(
+                  backgroundColor: const Color(0xFFE6FFFA),
+                  child: Icon(lab ? Icons.science : Icons.home_work_outlined, color: _teal),
+                ),
+                title: Text('${c['patientName']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: Text(
+                  '${c['service']}\n'
+                  '${lab ? labStatusLabel((c['labStatus'] ?? '').toString()) : 'سەردانی ژمارە ${visitCount + 1}${when.isNotEmpty ? ' · $when' : ''}'}'
+                  '${!lab && fu != null ? '\n${followUpText(fu, visitCount)}' : ''}',
+                ),
+                isThreeLine: true,
+                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // ئادمین: پێداچوونەوەی تۆمارکردن — تەنها ناو، شوێن، تەمەن و مۆبایل (بەپێی بەڵگەنامە)
+  Widget _reviewsTab() {
+    return LiveQuery(
+      create: FirebaseService.streamPendingReviews,
+      builder: (context, snap) {
+        if (snap.hasError) return Center(child: Text('هەڵە: ${snap.error}'));
+        if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: _teal));
+        final docs = snap.data!.docs;
+        if (docs.isEmpty) return const Center(child: Text('هیچ داواکارییەکی چاوەڕوان نییە', style: TextStyle(color: Colors.grey)));
+        return ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            const Text('پەسەندکردن تەنها لەلایەن بەڕێوەبەرەوە دەکرێت.', style: TextStyle(color: Colors.grey, fontSize: 12)),
+            for (final d in docs)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.person_search, color: _teal),
+                  title: Text('${d.data()['name']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(
+                    'شوێن: ${d.data()['address'] ?? '-'}\n'
+                    'تەمەن: ${d.data()['age'] ?? '-'} · مۆبایل: ${d.data()['phone'] ?? '-'}',
+                  ),
+                  isThreeLine: true,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  // ئادمین: ئەرشیفی نەخۆشەکان (ئەگەر بەڕێوەبەر ڕێگەی دابێت)
+  Widget _archiveTab() {
+    return LiveQuery(
+      create: () => FirebaseService.users.where('role', isEqualTo: 'patient').snapshots(),
+      builder: (context, snap) {
+        if (snap.hasError) return Center(child: Text('هەڵە: ${snap.error}'));
+        if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: _teal));
+        final patients = snap.data!.docs.map((d) => UserAccount.fromMap(d.id, d.data())).toList()
+          ..sort((a, b) => a.name.compareTo(b.name));
+        if (patients.isEmpty) return const Center(child: Text('هیچ نەخۆشێک نییە', style: TextStyle(color: Colors.grey)));
+        return ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            for (final p in patients)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.folder_shared, color: _teal),
+                  title: Text(p.name),
+                  subtitle: Text('${p.phone}${p.deleted ? ' · سڕاوە' : ''}${p.blocked ? ' · بلۆک' : ''}'),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => PatientRecordScreen(patient: p, viewer: CaseViewer.admin)),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final roleName = Catalog.nameOf(Catalog.staffRoles, widget.account.staffRole, 'ku');
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: _permStream,
+      builder: (context, permSnap) {
+        final perms = permSnap.data?.data() ?? const <String, dynamic>{};
+        final tabs = <Tab>[const Tab(icon: Icon(Icons.assignment_ind), text: 'داواکارییەکانم')];
+        final views = <Widget>[_caseList(() => FirebaseService.streamCasesAssignedTo(widget.account.uid), lab: false)];
+        if (_isLabRole) {
+          tabs.add(const Tab(icon: Icon(Icons.science), text: 'تاقیگە'));
+          views.add(_caseList(() => FirebaseService.streamLabCasesOf(widget.account.uid), lab: true));
+        }
+        if (_isAdminRole && perms['canViewRegistrations'] == true) {
+          tabs.add(const Tab(icon: Icon(Icons.how_to_reg), text: 'تۆمارکردن'));
+          views.add(_reviewsTab());
+        }
+        if (_isAdminRole && perms['canViewArchive'] == true) {
+          tabs.add(const Tab(icon: Icon(Icons.inventory_2), text: 'ئەرشیف'));
+          views.add(_archiveTab());
+        }
+
+        return DefaultTabController(
+          key: ValueKey(tabs.length),
+          length: tabs.length,
+          child: Scaffold(
+            backgroundColor: const Color(0xFFF8F9FA),
+            appBar: AppBar(
+              backgroundColor: _teal,
+              title: Text('${widget.account.name} · $roleName', style: const TextStyle(fontSize: 16)),
+              centerTitle: true,
+              actions: [
+                NotificationBell(
+                  create: () => FirebaseService.streamMyNotifications(widget.account.uid),
+                  viewer: CaseViewer.staff,
+                  staffAccount: widget.account,
+                ),
+                IconButton(icon: const Icon(Icons.logout), tooltip: 'دەرچوون', onPressed: _logout),
+              ],
+              bottom: tabs.length > 1
+                  ? TabBar(
+                      isScrollable: tabs.length > 3,
+                      indicatorColor: Colors.white,
+                      labelColor: Colors.white,
+                      unselectedLabelColor: Colors.white70,
+                      tabs: tabs,
+                    )
+                  : null,
+            ),
+            body: tabs.length > 1 ? TabBarView(children: views) : views.first,
+          ),
+        );
+      },
+    );
+  }
+}

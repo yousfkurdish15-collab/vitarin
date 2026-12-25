@@ -1,121 +1,302 @@
 rules_version = '2';
+
+// یاساکانی ئاسایشی Firestore بۆ ئەپی ڤیتارین — وەشانی ٤
+// (تۆمارکردن بە پەسەندی بەڕێوەبەر، ٢٠ خولەک، قۆناغی سەردان و پارەدان، تاقیگە، ئاگادارکردنەوە، ئادمین)
+// ئەمە لە Firebase Console > Firestore Database > Rules دابنێ و Publish دابگرە.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
-    function userDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)); }
-    function isManager() { return signedIn() && userDoc().data.role == 'manager' && userDoc().data.status == 'approved'; }
-    function isAdmin() { return signedIn() && userDoc().data.role == 'admin' && userDoc().data.status == 'approved'; }
-    function isRegistrationProcessor() {
-      return isManager() || (isAdmin() && get(/databases/$(database)/documents/settings/system).data.registrationProcessorUid == request.auth.uid);
-    }
-    function isStaff() {
-      return signedIn() && userDoc().data.status == 'approved' &&
-        userDoc().data.role in ['admin','manager','nurse','resident','specialist','lab'];
-    }
-    function isPatient() {
-      return signedIn() && userDoc().data.status == 'approved' && userDoc().data.role == 'patient';
-    }
-    function isLab() { return isStaff() && userDoc().data.role == 'lab'; }
 
+    // ================================================================ یارمەتیدەرەکان
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // بەڕێوەبەر = ئەکاونتێک کە بەڵگەیەکی لە admins هەیە (تەنها لە Console دروست دەکرێت)
+    function isManager() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function me() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasUserDoc() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isActivePatient() {
+      return hasUserDoc()
+        && me().role == 'patient'
+        && me().get('blocked', false) == false
+        && me().get('deleted', false) == false;
+    }
+
+    function isActiveStaff() {
+      return hasUserDoc()
+        && me().role == 'staff'
+        && me().get('status', '') == 'approved'
+        && me().get('blocked', false) == false;
+    }
+
+    function staffRoleIn(roles) {
+      return isActiveStaff() && me().get('staffRole', '') in roles;
+    }
+
+    // ئادمین بە کۆدی ڕاست چووەتە ژوورەوە (دانیشتنەکەی هەمان کۆدی ئێستای بەڕێوەبەری تێدایە)
+    function adminSessionValid() {
+      return exists(/databases/$(database)/documents/adminSessions/$(request.auth.uid))
+        && exists(/databases/$(database)/documents/adminCodes/$(request.auth.uid))
+        && get(/databases/$(database)/documents/adminSessions/$(request.auth.uid)).data.code
+           == get(/databases/$(database)/documents/adminCodes/$(request.auth.uid)).data.code;
+    }
+
+    // ئادمینی ڕێگەپێدراو: ستافی ڕۆڵی ئادمین + کۆدی ڕاست + بەڕێوەبەر دەسەڵاتەکەی پێداوە
+    function adminHas(perm) {
+      return staffRoleIn(['role_admin'])
+        && adminSessionValid()
+        && exists(/databases/$(database)/documents/adminPermissions/$(request.auth.uid))
+        && get(/databases/$(database)/documents/adminPermissions/$(request.auth.uid)).data.get(perm, false) == true;
+    }
+
+    function notBlocked(phone, name) {
+      return !exists(/databases/$(database)/documents/blocked/$(phone))
+          && !exists(/databases/$(database)/documents/blockedNames/$(name));
+    }
+
+    // هەر فایلێکی نوێ دەبێت لانیکەم نزیکەی ٣ ساڵ هەڵبگیرێت
+    function keepsThreeYears() {
+      return request.resource.data.retainUntil is timestamp
+        && request.resource.data.retainUntil > request.time + duration.value(1090, 'd');
+    }
+
+    function changedOnly(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // ================================================================ بەڕێوەبەرەکان
+    // هیچ کەسێک ناتوانێت لە ئەپەوە خۆی بکات بە بەڕێوەبەر
+    match /admins/{uid} {
+      allow read: if isSelf(uid) || isManager();
+      allow write: if false;
+    }
+
+    // ================================================================ کۆد و دانیشتنی ئادمین
+    // کۆدەکە تەنها بۆ بەڕێوەبەرە؛ ئادمین خۆی ناتوانێت بیخوێنێتەوە
+    match /adminCodes/{uid} {
+      allow read, write: if isManager();
+    }
+    // دانیشتن تەنها کاتێک دروست دەبێت کە کۆدی نووسراو وەک کۆدی بەڕێوەبەر بێت
+    match /adminSessions/{uid} {
+      allow read: if isSelf(uid) || isManager();
+      allow create, update: if isSelf(uid)
+        && staffRoleIn(['role_admin'])
+        && exists(/databases/$(database)/documents/adminCodes/$(uid))
+        && request.resource.data.code == get(/databases/$(database)/documents/adminCodes/$(uid)).data.code;
+      allow delete: if isSelf(uid) || isManager();
+    }
+
+    // ================================================================ نەخۆش و ستاف
     match /users/{uid} {
-      // Client-created profiles must be pending and can never create a manager.
-      allow create: if signedIn() && request.auth.uid == uid
-        && request.resource.data.status == 'pending'
-        && request.resource.data.role in ['patient','nurse','resident','specialist','admin','lab'];
-      allow read: if signedIn() && (request.auth.uid == uid || isManager() || isAdmin());
-      // Only manager can change roles/status or delete accounts. Admins can edit non-security profile fields.
-      allow update: if (isManager() && request.auth.uid != uid)
-        || (isAdmin() && request.resource.data.role == resource.data.role
-          && request.resource.data.status == resource.data.status
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'fullName','phone','email','age','birthDate','gender','location','photoUrl','updatedAt','language'
-          ]))
-        || (signedIn() && request.auth.uid == uid
-          && request.resource.data.role == resource.data.role
-          && request.resource.data.status == resource.data.status
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'fullName','phone','email','age','birthDate','gender','location','photoUrl','updatedAt','language','fcmToken'
-          ]));
-      allow delete: if isManager() && request.auth.uid != uid;
+      // ئادمینی ڕێگەپێدراو تەنها پرۆفایلی نەخۆش دەبینێت (بۆ ئەرشیف)، نەک وێنەی ناسنامەی ستاف
+      allow read: if isSelf(uid) || isManager()
+        || (resource.data.role == 'patient' && adminHas('canViewArchive'));
+
+      // تۆمارکردن: نەخۆش یەکسەر چالاکە؛ ستاف دەبێت «pending» بێت؛ ڕۆڵی بەڕێوەبەر نییە
+      allow create: if isSelf(uid)
+        && request.resource.data.role in ['patient', 'staff']
+        && (request.resource.data.role == 'patient' || request.resource.data.status == 'pending')
+        && !('blocked' in request.resource.data)
+        && !('deleted' in request.resource.data)
+        && !('approvedAt' in request.resource.data)
+        && notBlocked(request.resource.data.phone, request.resource.data.name);
+
+      // خاوەن تەنها زانیارییە کەسییەکانی خۆی دەگۆڕێت؛ ڕۆڵ، ژمارە، دۆخ و بلۆک نا
+      allow update: if isManager() || (isSelf(uid)
+        && resource.data.get('blocked', false) == false
+        && changedOnly(['name', 'email', 'age', 'gender', 'bloodGroup', 'address', 'chronicDiseases',
+                        'photo', 'deleted', 'deletedAt'])
+        && request.resource.data.get('deleted', false) in [true, false]);
+
+      // تەنها بۆ ڕەتکردنەوەی داواکاری ستاف. داتای نەخۆش ناسڕێتەوە.
+      allow delete: if isManager() && resource.data.role == 'staff';
     }
 
-    match /registrationRequests/{id} {
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
-        && request.resource.data.status == 'pending'
-        && request.resource.data.role != 'manager';
-      allow read: if isRegistrationProcessor();
-      // Approval/rejection is server-only through the reviewRegistration callable.
-      // Clients may never mutate review status, even if their UI is modified.
-      allow update: if false;
-      allow delete: if isManager();
+    // پوختەی داواکاری تۆمارکردنی ستاف: تەنها ناو، شوێن، تەمەن، مۆبایل
+    match /registrationReviews/{uid} {
+      allow create: if isSelf(uid) && request.resource.data.status == 'pending';
+      allow read: if isManager() || adminHas('canViewRegistrations');
+      allow update, delete: if isManager();
     }
 
-    match /serviceRequests/{id} {
-      allow create: if isPatient()
-        && request.resource.data.patientId == request.auth.uid
-        && request.resource.data.status == 'submitted'
-        && request.resource.data.assignedStaffId == null
-        && request.resource.data.patientName == userDoc().data.fullName;
-      allow read: if isManager() || isAdmin()
-        || (signedIn() && resource.data.patientId == request.auth.uid)
-        || (isStaff() && resource.data.assignedStaffId == request.auth.uid);
-      // Assigned staff can update workflow fields only; cannot reassign or change patient identity.
-      allow update: if isManager() || isAdmin()
-        || (isStaff() && resource.data.assignedStaffId == request.auth.uid
-          && request.resource.data.patientId == resource.data.patientId
-          && request.resource.data.assignedStaffId == resource.data.assignedStaffId
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'status','staffResponse','staffResponseAt','proposedTime','rejectReason','visitId','updatedAt','staffNotes'
-          ]));
-      allow delete: if isManager();
+    // ================================================================ فایلی سەردان
+    match /cases/{caseId} {
+      function isAssigned() {
+        return isActiveStaff() && resource.data.assignedStaffUid == request.auth.uid;
+      }
+      function isLabStaff() {
+        return isActiveStaff() && resource.data.get('labStaffUid', '') == request.auth.uid;
+      }
+
+      // ستاف تەنها کاتێک دەیبینێت کە بۆی نێردراوە؛ دوای داخستن لای ئەو دادەخرێت
+      allow read: if isManager()
+        || (signedIn() && resource.data.patientUid == request.auth.uid)
+        || isAssigned()
+        || isLabStaff()
+        || adminHas('canViewArchive');
+
+      allow create: if isActivePatient()
+        && request.resource.data.patientUid == request.auth.uid
+        && request.resource.data.status == 'new'
+        && request.resource.data.assignedStaffUid == ''
+        && request.resource.data.labStaffUid == ''
+        && request.resource.data.visitCount == 0
+        && request.resource.data.get('labStatus', 'requested') == 'requested'
+        && keepsThreeYears();
+
+      allow update: if isManager()
+        // ستاف: ڕەتکردنەوە (visitCount وەک خۆی) یان داخستنی سەردان (visitCount + 1)
+        || (isAssigned()
+            && request.resource.data.assignedStaffUid == ''
+            && request.resource.data.status in ['new', 'followUp', 'closed']
+            && (request.resource.data.visitCount == resource.data.visitCount
+                || request.resource.data.visitCount == resource.data.visitCount + 1)
+            && request.resource.data.get('labStatus', '') in [resource.data.get('labStatus', ''), 'manager_review']
+            && changedOnly(['status', 'followUp', 'assignedStaffUid', 'assignedStaffName', 'currentVisitId',
+                            'visitCount', 'lastVisitAt', 'updatedAt', 'medications', 'lastVitals',
+                            'labStatus', 'paymentsTotal', 'paymentsReceived', 'labTests']))
+        // ستافی تاقیگە: تەنها approved_for_lab ← results_received
+        || (isLabStaff()
+            && resource.data.labStatus == 'approved_for_lab'
+            && request.resource.data.labStatus == 'results_received'
+            && changedOnly(['labStatus', 'labResultsAt']));
+
+      // تەنها دوای ٣ ساڵ
+      allow delete: if isManager() && resource.data.retainUntil < request.time;
+
+      function parentCase() {
+        return get(/databases/$(database)/documents/cases/$(caseId)).data;
+      }
+
+      match /visits/{visitId} {
+        allow read: if isManager()
+          || (signedIn() && parentCase().patientUid == request.auth.uid)
+          || (isActiveStaff() && parentCase().assignedStaffUid == request.auth.uid)
+          || (isActiveStaff() && parentCase().get('labStaffUid', '') == request.auth.uid)
+          || adminHas('canViewArchive');
+
+        allow create: if isManager();
+
+        // ستاف تەنها سەردانی کراوەی خۆی دەگۆڕێت. قبوڵکردن تەنها پێش تەواوبوونی ٢٠ خولەک.
+        allow update: if isManager()
+          || (isActiveStaff()
+              && resource.data.staffUid == request.auth.uid
+              && resource.data.status == 'open'
+              && parentCase().assignedStaffUid == request.auth.uid
+              && (request.resource.data.get('response', '') != 'accepted'
+                  || resource.data.response == 'accepted'
+                  || request.time < resource.data.respondBy)
+              && request.resource.data.status in ['open', 'closed', 'cancelled']
+              && changedOnly(['response', 'stage', 'readyNow', 'readyAt', 'respondedAt', 'openedAt',
+                              'vitals', 'procedures', 'medications', 'note', 'photos', 'labTests', 'payment',
+                              'closeRequestedAt', 'closeDeadline', 'status', 'followUp', 'closedAt',
+                              'lateClose', 'lateReason']));
+
+        allow delete: if isManager() && parentCase().retainUntil < request.time;
+      }
+
+      // ئەنجامی تاقیگە: نەخۆش تەنها دوای «released» دەیبینێت
+      match /lab/{docId} {
+        allow read: if isManager()
+          || (isActiveStaff() && parentCase().get('labStaffUid', '') == request.auth.uid)
+          || (signedIn() && parentCase().patientUid == request.auth.uid && parentCase().get('labStatus', '') == 'released')
+          || adminHas('canViewArchive');
+        allow write: if isManager()
+          || (isActiveStaff()
+              && parentCase().get('labStaffUid', '') == request.auth.uid
+              && parentCase().get('labStatus', '') == 'approved_for_lab'
+              && request.resource.data.enteredBy == request.auth.uid);
+      }
     }
 
-    match /careCases/{id} {
-      allow read: if isManager() || isAdmin()
-        || (isStaff() && resource.data.staffIds is list && request.auth.uid in resource.data.staffIds);
-      allow create, delete: if isManager() || isAdmin();
-      allow update: if isManager() || isAdmin()
-        || (isStaff() && resource.data.staffIds is list && request.auth.uid in resource.data.staffIds
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notes','updatedAt','status','lastUpdatedBy']));
-    }
-
-    match /labResults/{id} {
-      allow read: if isManager() || isAdmin()
-        || (signedIn() && resource.data.patientId == request.auth.uid)
-        || (isStaff() && resource.data.specialistId == request.auth.uid);
-      allow create: if isManager() || isAdmin() || isLab();
-      allow update: if isManager() || isAdmin()
-        || (isLab() && request.resource.data.patientId == resource.data.patientId
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['results','resultFileUrl','labNotes','updatedAt','completedAt']));
-      allow delete: if isManager();
-    }
-
-    match /notifications/{id} {
-      allow read: if signedIn() && resource.data.targetUid == request.auth.uid;
-      allow update: if signedIn() && resource.data.targetUid == request.auth.uid
-        && request.resource.data.targetUid == resource.data.targetUid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read','readAt']);
-      allow create: if isManager() || isAdmin();
-      allow delete: if isManager();
-    }
-
-    match /accounting/{id} {
-      allow read: if isManager() || (signedIn() && resource.data.staffId == request.auth.uid);
-      allow create, update: if isManager();
-      allow delete: if false;
-    }
-
-    match /auditLogs/{id} {
+    // ================================================================ پارەدان
+    match /payments/{id} {
       allow read: if isManager();
-      allow create: if isManager() || isRegistrationProcessor();
-      allow update, delete: if false;
+      allow create: if isActiveStaff()
+        && request.resource.data.staffUid == request.auth.uid
+        && keepsThreeYears();
+      allow update: if isManager();
+      allow delete: if isManager() && resource.data.retainUntil < request.time;
     }
 
-    match /settings/{id} {
+    // ================================================================ ئاگادارکردنەوەکان (ناو ئەپ)
+    match /notifications/{id} {
+      allow create: if signedIn() && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.read == false;
+      allow read: if (signedIn() && resource.data.recipientUid == request.auth.uid)
+        || (isManager() && resource.data.audience == 'managers');
+      allow update: if ((signedIn() && resource.data.recipientUid == request.auth.uid)
+          || (isManager() && resource.data.audience == 'managers'))
+        && changedOnly(['read']);
+      allow delete: if isManager();
+    }
+
+    // ================================================================ فایلە کەسییەکانی نەخۆش
+    match /files/{id} {
+      allow read: if isManager()
+        || (signedIn() && resource.data.patientUid == request.auth.uid)
+        || adminHas('canViewArchive');
+      allow create: if isActivePatient()
+        && request.resource.data.patientUid == request.auth.uid
+        && keepsThreeYears();
+      allow update: if signedIn()
+        && resource.data.patientUid == request.auth.uid
+        && changedOnly(['hiddenByPatient']);
+      allow delete: if isManager() && resource.data.retainUntil < request.time;
+    }
+
+    // ================================================================ تاقیگە
+    // ناوی فەحسەکان بۆ هەمووان؛ نرخ بۆ بەڕێوەبەر، ئادمین، تاقیگە و پەرستار — نەخۆش نا
+    match /labTests/{id} {
       allow read: if signedIn();
       allow write: if isManager();
     }
+    match /labPrices/{id} {
+      allow read: if isManager() || staffRoleIn(['role_nurse', 'role_lab'])
+        || (staffRoleIn(['role_admin']) && adminSessionValid());
+      allow write: if isManager();
+    }
 
-    // All unlisted collections are denied by default.
+    // ================================================================ لیستە گۆڕاوەکان
+    // خوێندنەوە بۆ هەمووانە، چونکە فۆرمی تۆمارکردن پێش چوونەژوورەوە پێویستی پێیەتی
+    match /catalogItems/{id} {
+      allow read: if true;
+      allow write: if isManager();
+    }
+
+    // ================================================================ بلۆک
+    match /blocked/{phone} {
+      allow get: if true;
+      allow list, write: if isManager();
+    }
+    match /blockedNames/{name} {
+      allow get: if true;
+      allow list, write: if isManager();
+    }
+
+    // ================================================================ دەسەڵات و تۆماری کردارەکان
+    match /adminPermissions/{uid} {
+      allow read: if isSelf(uid) || isManager();
+      allow write: if isManager();
+    }
+    match /auditLogs/{id} {
+      allow read, create: if isManager();
+      allow create: if staffRoleIn(['role_admin']) && request.resource.data.managerUid == request.auth.uid
+        && request.resource.data.action == 'چوونەژوورەوەی ئادمین';
+      allow update, delete: if false;
+    }
   }
 }

@@ -1,0 +1,28 @@
+# Vitarin (ڤیتارین) — handoff for Claude Code
+
+Reply to the owner (Ahmed, the manager) in **Sorani Kurdish**. He works mostly from mobile and doesn't code himself.
+
+## Project
+- Flutter health app for home nursing. Roles: patient, staff (nurse, rotating resident, specialist doctor, lab, admin), and one manager.
+- Backend: Firebase, free **Spark** plan for now (Auth with email/password, phone mapped to `9647XXXXXXXXX@vitarin.app`, Firestore). Images are stored as small Firestore Blobs. No Storage, Functions or push until publish, when it moves to Blaze.
+- Source: `lib/`, `tools/make_options.py`, `firestore.rules` at the repo root. `firebase_options.dart` is generated from `firebase-config.txt` during the GitHub build.
+- Goal now: a **web link** via GitHub Pages (`.github/workflows/deploy.yml`: `flutter create --platforms=web`, then copy the repo's `lib`, `assets` and `pubspec.yaml`, then `flutter pub get`, then `flutter build web`, then deploy to Pages). Later it may move to Firebase Hosting with a custom domain.
+- Built for the first time on 2026-12-20 with Flutter 3.50.3: `flutter analyze` shows 0 errors and 0 warnings, and `flutter build web` succeeds.
+
+## Owner's decisions (follow these)
+- Nurses see only the last 2 days of patient history. The manager sees 3 years. An admin sees it only when the manager grants `canViewArchive`.
+- Patient files are kept for 3 years (`retainUntil`) and never deleted early.
+- Patients get access immediately after registering. Staff registration stays pending until the manager approves it and confirms or changes the role. There is no manager option in public registration. The manager account exists only via the `admins/{uid}` collection, created in the Console.
+- Staff registration has **no ID photo**, to keep costs down.
+- Admin logs in with phone, password and a separate **admin code** that the manager sets per admin (`adminCodes/{uid}`, manager-only). A valid `adminSessions/{uid}` with a matching code is required by the rules.
+- Lab prices can be edited **only by the manager**. Manager, admin, lab staff and the visiting nurse can view them. Patients never see them.
+- Workflow: patient request (multi-service, day and hour) → manager dispatches to a specific staff member → staff accepts or rejects within 20 min (sample client-side auto-reject) → visit (vitals, procedures, meds, photos, lab tests) → payment stage → close within 15 min, otherwise a late reason is required. Follow-up types and each follow-up day count as a new visit in the same file. After closing, the file stays visible to the patient and manager but is closed for staff.
+- Lab flow: requested → manager_review → approved_for_lab → results_received → result_approved → released. The patient sees results only after `released`.
+- Editable lists live in `catalogItems`: treatments, chronic diseases, follow-up types, staff roles, nurse procedures.
+- Unresolved, don't decide: the 2-hour rule, the doctor section, exact admin permissions, lab role separation, the retention law.
+- Keep costs minimal. Put no secrets in the code. The Firebase web config is fine to include.
+
+## Where it lives
+- GitHub: `yousfkurdish15-collab/vitarin` (Yusf's account; Claude works through collaborator `ahmadmedicine2002-art`). Pages URL: https://yousfkurdish15-collab.github.io/vitarin/
+- The old October 2026 version (Storage/Functions/Messaging) is in git history before the 2026-12-25 replacement.
+- Firebase project id: `vitarin`. The web config goes in `firebase-config.txt` at the repo root.
