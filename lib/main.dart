@@ -753,10 +753,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   width: 130,
                   height: 130,
                   child: Transform.scale(
-                    scale: 1.3,
+                    scale: 1.0,
                     child: Image.asset(
                       'assets/images/logo.png',
-                      fit: BoxFit.cover,
+                      fit: BoxFit.contain,
                       // ئەگەر وێنەکە نەبوو، ئایکۆنێک پیشان دەدات لە جیاتی هەڵە
                       errorBuilder: (context, error, stack) =>
                           const Icon(Icons.local_hospital, size: 70, color: Color(0xFF2C7A7B)),
