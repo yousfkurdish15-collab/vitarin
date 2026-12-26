@@ -16,6 +16,7 @@ import 'catalog.dart';
 import 'firebase_service.dart';
 import 'visit_work_screen.dart';
 import 'confirm_delete.dart';
+import 'tr.dart';
 
 enum CaseViewer { patient, manager, admin, staff, lab }
 
@@ -157,14 +158,14 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
             child: FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
               future: staffFuture,
               builder: (context, snap) {
-                if (snap.hasError) return Text('هەڵە: ${snap.error}');
+                if (snap.hasError) return Text(tr('هەڵە: {0}', [snap.error]));
                 if (!snap.hasData) return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
                 final staff = snap.data!.docs
                     .map((d) => UserAccount.fromMap(d.id, d.data()))
                     .where((u) => u.status == 'approved' && !u.blocked && (onlyRole == null || u.staffRole == onlyRole))
                     .toList()
                   ..sort((a, b) => a.staffRole.compareTo(b.staffRole));
-                if (staff.isEmpty) return const Text('هیچ ستافێکی گونجاو نییە.');
+                if (staff.isEmpty) return Text(tr('هیچ ستافێکی گونجاو نییە.'));
                 return ListView(
                   shrinkWrap: true,
                   children: [
@@ -174,7 +175,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                         groupValue: selectedUid,
                         activeColor: _teal,
                         title: Text(u.name),
-                        subtitle: Text(Catalog.nameOf(Catalog.staffRoles, u.staffRole, 'ku')),
+                        subtitle: Text(Catalog.nameOf(Catalog.staffRoles, u.staffRole)),
                         onChanged: (v) => setDialogState(() => selectedUid = v),
                       ),
                   ],
@@ -183,7 +184,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('پاشگەزبوونەوە')),
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: _teal),
               onPressed: selectedUid == null
@@ -193,7 +194,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                       if (!dialogContext.mounted) return;
                       Navigator.pop(dialogContext, doc.exists ? UserAccount.fromMap(doc.id, doc.data()!) : null);
                     },
-              child: const Text('هەڵبژاردن', style: TextStyle(color: Colors.white)),
+              child: Text(tr('هەڵبژاردن'), style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -203,7 +204,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
 
   // بەڕێوەبەر: ناردن، لەگەڵ دیاریکردنی ئەوەی کام مێژوو ستاف ببینێت
   Future<void> _dispatch(Map<String, dynamic> c, int visitCount) async {
-    final staff = await _pickStaff(title: 'ناردن بۆ ستاف');
+    final staff = await _pickStaff(title: tr('ناردن بۆ ستاف'));
     if (staff == null || !mounted) return;
 
     final history = await FirebaseService.recentHistoryOf((c['patientUid'] ?? '').toString(), widget.caseId);
@@ -213,29 +214,29 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text('ناردن بۆ ${staff.name}'),
+          title: Text(tr('ناردن بۆ {0}', [staff.name])),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('ستاف لە ماوەی ${FirebaseService.responseMinutes} خولەکدا دەبێت قبوڵی بکات، ئەگەرنا بە خۆکار ڕەتدەکرێتەوە.'),
+              Text(tr('ستاف لە ماوەی {0} خولەکدا دەبێت قبوڵی بکات، ئەگەرنا بە خۆکار ڕەتدەکرێتەوە.', [FirebaseService.responseMinutes])),
               const SizedBox(height: 10),
               CheckboxListTile(
                 value: includeHistory,
                 activeColor: _teal,
                 contentPadding: EdgeInsets.zero,
-                title: Text('پیشاندانی مێژووی ٢ ڕۆژی کۆتایی نەخۆش (${history.length} فایل)'),
-                subtitle: const Text('پێوانەکان، دەرمان و بەدواداچوون'),
+                title: Text(tr('پیشاندانی مێژووی ٢ ڕۆژی کۆتایی نەخۆش ({0} فایل)', [history.length])),
+                subtitle: Text(tr('پێوانەکان، دەرمان و بەدواداچوون')),
                 onChanged: history.isEmpty ? null : (v) => setDialogState(() => includeHistory = v ?? false),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('پاشگەزبوونەوە')),
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(tr('پاشگەزبوونەوە'))),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: _teal),
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('ناردن', style: TextStyle(color: Colors.white)),
+              child: Text(tr('ناردن'), style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -251,16 +252,16 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
         history: includeHistory ? history : const [],
         patientName: (c['patientName'] ?? '').toString(),
       ),
-      success: 'نێردرا بۆ ${staff.name} ✓',
+      success: tr('نێردرا بۆ {0} ✓', [staff.name]),
     );
   }
 
   Future<void> _sendToLab(Map<String, dynamic> c) async {
-    final labStaff = await _pickStaff(title: 'ناردن بۆ تاقیگە', onlyRole: Catalog.roleLab);
+    final labStaff = await _pickStaff(title: tr('ناردن بۆ تاقیگە'), onlyRole: Catalog.roleLab);
     if (labStaff == null) return;
     _run(
       () => FirebaseService.approveForLab(caseId: widget.caseId, labStaff: labStaff, patientName: (c['patientName'] ?? '').toString()),
-      success: 'نێردرا بۆ تاقیگە ✓',
+      success: tr('نێردرا بۆ تاقیگە ✓'),
     );
   }
 
@@ -271,14 +272,14 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
         title: Text(title),
         content: Text(message),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('پاشگەزبوونەوە')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: color),
             onPressed: () {
               Navigator.pop(dialogContext);
               _run(action, success: success);
             },
-            child: const Text('بەڵێ', style: TextStyle(color: Colors.white)),
+            child: Text(tr('بەڵێ'), style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -291,15 +292,15 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
     final choice = await showDialog<String>(
       context: context,
       builder: (dialogContext) => SimpleDialog(
-        title: const Text('قبوڵکردنی داواکاری'),
+        title: Text(tr('قبوڵکردنی داواکاری')),
         children: [
           SimpleDialogOption(
             onPressed: () => Navigator.pop(dialogContext, 'now'),
-            child: const ListTile(leading: Icon(Icons.directions_run, color: _teal), title: Text('ئێستا ئامادەم (Ready now)')),
+            child: ListTile(leading: Icon(Icons.directions_run, color: _teal), title: Text(tr('ئێستا ئامادەم (Ready now)'))),
           ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(dialogContext, 'later'),
-            child: const ListTile(leading: Icon(Icons.schedule, color: _teal), title: Text('کاتێکی داهاتوو دیاری دەکەم')),
+            child: ListTile(leading: Icon(Icons.schedule, color: _teal), title: Text(tr('کاتێکی داهاتوو دیاری دەکەم'))),
           ),
         ],
       ),
@@ -324,14 +325,14 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
         staffName: widget.staffAccount?.name ?? '',
         patientName: (c['patientName'] ?? '').toString(),
       ),
-      success: 'قبوڵ کرا ✓',
+      success: tr('قبوڵ کرا ✓'),
     );
   }
 
   void _reject(Map<String, dynamic> c, int visitCount) {
     _confirm(
-      'ڕەتکردنەوەی داواکاری',
-      'دڵنیای لە ڕەتکردنەوە؟ بەڕێوەبەر ئاگادار دەکرێتەوە.',
+      tr('ڕەتکردنەوەی داواکاری'),
+      tr('دڵنیای لە ڕەتکردنەوە؟ بەڕێوەبەر ئاگادار دەکرێتەوە.'),
       Colors.red,
       () async {
         await FirebaseService.respondToVisit(
@@ -344,7 +345,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
         );
         if (mounted) Navigator.pop(context);
       },
-      'ڕەتکرایەوە',
+      tr('ڕەتکرایەوە'),
     );
   }
 
@@ -360,7 +361,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('ئەنجامی پشکنینەکان'),
+          title: Text(tr('ئەنجامی پشکنینەکان')),
           content: SizedBox(
             width: double.maxFinite,
             child: SingleChildScrollView(
@@ -378,14 +379,14 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                   TextField(
                     controller: noteController,
                     maxLines: 3,
-                    decoration: const InputDecoration(labelText: 'تێبینی تاقیگە', border: OutlineInputBorder()),
+                    decoration: InputDecoration(labelText: tr('تێبینی تاقیگە'), border: OutlineInputBorder()),
                   ),
                 ],
               ),
             ),
           ),
           actions: [
-            TextButton(onPressed: saving ? null : () => Navigator.pop(dialogContext), child: const Text('پاشگەزبوونەوە')),
+            TextButton(onPressed: saving ? null : () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: _teal),
               onPressed: saving
@@ -393,7 +394,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                   : () async {
                       final results = {for (final t in tests) t: controllers[t]!.text.trim()};
                       if (results.values.any((v) => v.isEmpty)) {
-                        _snack('تکایە ئەنجامی هەموو پشکنینەکان بنووسە', color: Colors.orange);
+                        _snack(tr('تکایە ئەنجامی هەموو پشکنینەکان بنووسە'), color: Colors.orange);
                         return;
                       }
                       setDialogState(() => saving = true);
@@ -405,13 +406,13 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                           patientName: (c['patientName'] ?? '').toString(),
                         );
                         if (dialogContext.mounted) Navigator.pop(dialogContext);
-                        if (mounted) _snack('ئەنجامەکان نێردران بۆ بەڕێوەبەر ✓', color: Colors.green);
+                        if (mounted) _snack(tr('ئەنجامەکان نێردران بۆ بەڕێوەبەر ✓'), color: Colors.green);
                       } catch (e) {
                         setDialogState(() => saving = false);
-                        if (mounted) _snack('هەڵە: $e', color: Colors.red);
+                        if (mounted) _snack(tr('هەڵە: {0}', [e]), color: Colors.red);
                       }
                     },
-              child: const Text('ناردن', style: TextStyle(color: Colors.white)),
+              child: Text(tr('ناردن'), style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -437,8 +438,8 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(children: [Icon(icon, color: color, size: 20), const SizedBox(width: 6), Text(title, style: TextStyle(fontWeight: FontWeight.bold, color: color))]),
-              const SizedBox(height: 6),
+              Row(children: [Icon(icon, color: color, size: 20), SizedBox(width: 6), Text(title, style: TextStyle(fontWeight: FontWeight.bold, color: color))]),
+              SizedBox(height: 6),
               ...children,
             ],
           ),
@@ -447,9 +448,9 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
 
   Widget _photos(dynamic list) {
     final photos = (list is List) ? list.whereType<Blob>().map((b) => b.bytes).toList() : <Uint8List>[];
-    if (photos.isEmpty) return const SizedBox();
+    if (photos.isEmpty) return SizedBox();
     return Padding(
-      padding: const EdgeInsets.only(top: 6),
+      padding: EdgeInsets.only(top: 6),
       child: Wrap(
         spacing: 6,
         runSpacing: 6,
@@ -464,12 +465,12 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
     );
   }
 
-  static const Map<String, String> _sectionNoteNames = {
-    'vitals': 'تێبینی پێوانەکان',
-    'procedures': 'تێبینی کردارەکان',
-    'meds': 'تێبینی دەرمان',
-    'lab': 'تێبینی تاقیگە',
-    'photos': 'تێبینی وێنەکان',
+  static Map<String, String> get _sectionNoteNames => {
+    'vitals': tr('تێبینی پێوانەکان'),
+    'procedures': tr('تێبینی کردارەکان'),
+    'meds': tr('تێبینی دەرمان'),
+    'lab': tr('تێبینی تاقیگە'),
+    'photos': tr('تێبینی وێنەکان'),
   };
 
   Widget _sectionNotesView(dynamic notes) {
@@ -479,7 +480,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
         if ((notes[e.key] ?? '').toString().trim().isNotEmpty) '${e.value}: ${notes[e.key]}',
     ];
     if (lines.isEmpty) return const SizedBox.shrink();
-    return _row('تێبینییەکان', lines.join('\n'));
+    return _row(tr('تێبینییەکان'), lines.join('\n'));
   }
 
   Widget _lateNoteView(String visitId) => FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -488,7 +489,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
           final d = snap.data?.data();
           if (d == null) return const SizedBox.shrink();
           final reason = (d['reason'] ?? '').toString();
-          return _row('هۆکاری ستاف', reason.isEmpty ? '⏳ ${d['staffName'] ?? ''} هێشتا هۆکاری نەنووسیوە' : '${d['staffName'] ?? ''}: $reason');
+          return _row(tr('هۆکاری ستاف'), reason.isEmpty ? tr('⏳ {0} هێشتا هۆکاری نەنووسیوە', [d['staffName'] ?? '']) : '${d['staffName'] ?? ''}: $reason');
         },
       );
 
@@ -502,12 +503,11 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
           final received = (b['received'] as num?) ?? 0;
           final text = [
             for (final i in items) '${i['name']}: ${((i['amount'] as num?) ?? 0).toStringAsFixed(0)}',
-            'کۆی گشتی: ${total.toStringAsFixed(0)} · وەرگیراو: ${received.toStringAsFixed(0)}'
-                '${total - received > 0 ? ' · ماوە: ${(total - received).toStringAsFixed(0)}' : ''}',
-            if ((b['receiptNo'] ?? '').toString().isNotEmpty) 'واسڵ: ${b['receiptNo']}',
-            if ((b['note'] ?? '').toString().isNotEmpty) 'تێبینی: ${b['note']}',
+            tr('کۆی گشتی: {0} · وەرگیراو: {1}{2}', [total.toStringAsFixed(0), received.toStringAsFixed(0), total - received > 0 ? ' · ماوە: ${(total - received).toStringAsFixed(0)}' : '']),
+            if ((b['receiptNo'] ?? '').toString().isNotEmpty) tr('واسڵ: {0}', [b['receiptNo']]),
+            if ((b['note'] ?? '').toString().isNotEmpty) tr('تێبینی: {0}', [b['note']]),
           ].join('\n');
-          return _row('حسابات (دینار)', text);
+          return _row(tr('حسابات (دینار)'), text);
         },
       );
 
@@ -565,14 +565,14 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
             if ((v['note'] ?? '').toString().isNotEmpty) _row(AppLocalization.get('visit_note'), v['note'].toString()),
             if (status == 'closed') _row(AppLocalization.get('follow_up_label'), followUpText(fu, (v['dayNumber'] as num?)?.toInt() ?? 0)),
             if (showMoney && payment != null)
-              _row('پارەدان', 'کۆی گشتی: ${payment['total'] ?? 0} · وەرگیراو: ${payment['received'] ?? 0}${(payment['note'] ?? '').toString().isNotEmpty ? '\n${payment['note']}' : ''}'),
+              _row(tr('پارەدان'), tr('کۆی گشتی: {0} · وەرگیراو: {1}{2}', [payment['total'] ?? 0, payment['received'] ?? 0, (payment['note'] ?? '').toString().isNotEmpty ? '\n${payment['note']}' : ''])),
             // حسابات: تەنها بەڕێوەبەر و ئادمین (نەخۆش هەرگیز)
             if (showMoney && visitId.isNotEmpty) _billingView(visitId),
             if (!_isPatient) _sectionNotesView(v['sectionNotes']),
-            if (v['autoClosed'] == true && !_isPatient) _row('داخستن', '⏱ بە خۆکار داخرا (${FirebaseService.closeMinutes} خولەک دوای واسڵ)'),
+            if (v['autoClosed'] == true && !_isPatient) _row(tr('داخستن'), tr('⏱ بە خۆکار داخرا ({0} خولەک دوای واسڵ)', [FirebaseService.closeMinutes])),
             if (v['autoClosed'] == true && (_isManager || _isAdmin) && visitId.isNotEmpty) _lateNoteView(visitId),
             if (v['lateClose'] == true && !_isPatient)
-              _row('دواکەوتن', 'دوای ${FirebaseService.closeMinutes} خولەک داخرا: ${v['lateReason'] ?? ''}'),
+              _row(tr('دواکەوتن'), tr('دوای {0} خولەک داخرا: {1}', [FirebaseService.closeMinutes, v['lateReason'] ?? ''])),
             if (!_isPatient) _photos(v['photos']),
           ],
         ),
@@ -592,19 +592,19 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
           if (_isManager)
             IconButton(
               icon: const Icon(Icons.delete_forever),
-              tooltip: 'سڕینەوەی ئەم فایلە',
+              tooltip: tr('سڕینەوەی ئەم فایلە'),
               onPressed: () async {
                 final ok = await confirmDelete(context,
-                    title: 'سڕینەوەی فایلی سەردان', body: 'ئەم فایلە لەگەڵ هەموو سەردان، حسابات، تاقیگە و پارەدانەکانی دەسڕدرێتەوە.');
+                    title: tr('سڕینەوەی فایلی سەردان'), body: tr('ئەم فایلە لەگەڵ هەموو سەردان، حسابات، تاقیگە و پارەدانەکانی دەسڕدرێتەوە.'));
                 if (!ok || !mounted) return;
                 final messenger = ScaffoldMessenger.of(context);
                 final nav = Navigator.of(context);
                 try {
                   await FirebaseService.deleteCaseCompletely(widget.caseId, '');
-                  messenger.showSnackBar(const SnackBar(content: Text('فایلەکە سڕایەوە'), backgroundColor: Colors.green));
+                  messenger.showSnackBar(SnackBar(content: Text(tr('فایلەکە سڕایەوە')), backgroundColor: Colors.green));
                   nav.pop();
                 } catch (e) {
-                  messenger.showSnackBar(SnackBar(content: Text('هەڵە: $e'), backgroundColor: Colors.red));
+                  messenger.showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
                 }
               },
             ),
@@ -619,7 +619,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  (_isStaff || _isLab) ? 'ئەم فایلە لای تۆ داخراوە.' : '${AppLocalization.get('generic_error')}\n${snapshot.error ?? ''}',
+                  (_isStaff || _isLab) ? tr('ئەم فایلە لای تۆ داخراوە.') : '${AppLocalization.get('generic_error')}\n${snapshot.error ?? ''}',
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -633,7 +633,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
           final fu = asStringMap(c['followUp']);
           final isLabCase = c['type'] == 'lab';
           final labStatus = (c['labStatus'] ?? '').toString();
-          final diseases = (c['chronicDiseases'] as List?)?.map((e) => Catalog.nameOf(Catalog.diseases, e.toString())).join('، ') ?? '';
+          final diseases = (c['chronicDiseases'] as List?)?.map((e) => Catalog.nameOf(Catalog.diseases, e.toString())).join(tr('، ')) ?? '';
           final myId = FirebaseService.currentUid;
           final iAmAssigned = _isStaff && c['assignedStaffUid'] == myId && (c['currentVisitId'] ?? '').toString().isNotEmpty;
 
@@ -706,12 +706,12 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                             _row(AppLocalization.get('requested_time_label'),
                                 '${AppStore.formatDay(c['requestedDate'])} · ${(c['requestedHour'] ?? '').toString().padLeft(2, '0')}:00'),
                           _row(AppLocalization.get('created_label'), AppStore.formatTimestamp(c['createdAt'])),
-                          if (_isManager) _row('هەڵدەگیرێت تا', AppStore.formatDay(c['retainUntil'])),
+                          if (_isManager) _row(tr('هەڵدەگیرێت تا'), AppStore.formatDay(c['retainUntil'])),
                           if (status == CaseStatus.assigned && !_isPatient) _row(AppLocalization.get('staff_label'), (c['assignedStaffName'] ?? '').toString()),
                           if (_isStaff && !accepted)
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.only(top: 6),
-                              child: Text('📍 ناونیشان و ژمارەی نەخۆش دوای قبوڵکردن پیشان دەدرێن.', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                              child: Text(tr('📍 ناونیشان و ژمارەی نەخۆش دوای قبوڵکردن پیشان دەدرێن.'), style: TextStyle(color: Colors.grey, fontSize: 12)),
                             ),
                         ],
                       ),
@@ -736,7 +736,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
 
                   // مێژووی ٢ ڕۆژ کە بەڕێوەبەر ڕێگەی داوە ستاف ببینێت
                   if ((_isStaff) && asMapList(c['history']).isNotEmpty)
-                    _section('مێژووی ٢ ڕۆژی کۆتایی', Icons.history, Colors.blueGrey, [
+                    _section(tr('مێژووی ٢ ڕۆژی کۆتایی'), Icons.history, Colors.blueGrey, [
                       for (final h in asMapList(c['history']))
                         Padding(
                           padding: const EdgeInsets.only(bottom: 6),
@@ -760,7 +760,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                           testIds: ((c['labTestIds'] as List?) ?? const []).map((e) => e.toString()).toList(),
                         )
                       else
-                        Text(((c['labTests'] as List?) ?? const []).join('، ')),
+                        Text(((c['labTests'] as List?) ?? const []).join(tr('، '))),
                       if (_resultsStream != null)
                         StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
                           stream: _resultsStream,
@@ -783,16 +783,16 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                         ),
                       // کارەکانی بەڕێوەبەر لە تاقیگە
                       if (_isManager && labStatus == LabStatus.managerReview)
-                        _actionButton('پەسەندکردن و ناردن بۆ تاقیگە', Icons.send, () => _sendToLab(c)),
+                        _actionButton(tr('پەسەندکردن و ناردن بۆ تاقیگە'), Icons.send, () => _sendToLab(c)),
                       if (_isManager && labStatus == LabStatus.resultsReceived)
-                        _actionButton('پەسەندکردنی ئەنجامەکان', Icons.fact_check, () => _run(() => FirebaseService.approveLabResults(widget.caseId), success: 'ئەنجامەکان پەسەند کران ✓')),
+                        _actionButton(tr('پەسەندکردنی ئەنجامەکان'), Icons.fact_check, () => _run(() => FirebaseService.approveLabResults(widget.caseId), success: tr('ئەنجامەکان پەسەند کران ✓'))),
                       if (_isManager && labStatus == LabStatus.resultApproved)
-                        _actionButton('بڵاوکردنەوە بۆ نەخۆش', Icons.visibility, () => _run(
+                        _actionButton(tr('بڵاوکردنەوە بۆ نەخۆش'), Icons.visibility, () => _run(
                               () => FirebaseService.releaseLabResults(caseId: widget.caseId, patientUid: (c['patientUid'] ?? '').toString()),
-                              success: 'ئەنجامەکان بۆ نەخۆش دەرکەوتن ✓',
+                              success: tr('ئەنجامەکان بۆ نەخۆش دەرکەوتن ✓'),
                             )),
                       if ((_isLab || _isStaff) && labStatus == LabStatus.approvedForLab && c['labStaffUid'] == myId)
-                        _actionButton('تۆمارکردنی ئەنجامەکان', Icons.edit_note, () => _enterResults(c)),
+                        _actionButton(tr('تۆمارکردنی ئەنجامەکان'), Icons.edit_note, () => _enterResults(c)),
                     ]),
 
                   // ---------------- کارەکانی بەڕێوەبەر
@@ -807,31 +807,31 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                             style: ElevatedButton.styleFrom(backgroundColor: _teal),
                             onPressed: () => _dispatch(c, visitCount),
                             icon: const Icon(Icons.send_rounded, color: Colors.white),
-                            label: Text(visitCount == 0 ? 'ناردن بۆ ستاف' : 'ناردنی سەردانی داهاتوو', style: const TextStyle(color: Colors.white)),
+                            label: Text(visitCount == 0 ? tr('ناردن بۆ ستاف') : tr('ناردنی سەردانی داهاتوو'), style: const TextStyle(color: Colors.white)),
                           ),
                         if (status == CaseStatus.assigned)
                           OutlinedButton.icon(
                             onPressed: () => _confirm(
-                              'هەڵوەشاندنەوەی سەردان',
-                              'سەردانی ئێستای ${c['assignedStaffName']} هەڵبوەشێنرێتەوە؟',
+                              tr('هەڵوەشاندنەوەی سەردان'),
+                              tr('سەردانی ئێستای {0} هەڵبوەشێنرێتەوە؟', [c['assignedStaffName']]),
                               Colors.orange,
                               () => FirebaseService.cancelVisit(caseId: widget.caseId, visitId: (c['currentVisitId'] ?? '').toString(), visitCount: visitCount),
-                              'سەردانەکە هەڵوەشێنرایەوە',
+                              tr('سەردانەکە هەڵوەشێنرایەوە'),
                             ),
                             icon: const Icon(Icons.undo, color: Colors.orange),
-                            label: const Text('هەڵوەشاندنەوەی سەردان', style: TextStyle(color: Colors.orange)),
+                            label: Text(tr('هەڵوەشاندنەوەی سەردان'), style: TextStyle(color: Colors.orange)),
                           ),
                         if (status == CaseStatus.followUp || status == CaseStatus.newCase)
                           OutlinedButton.icon(
                             onPressed: () => _confirm(
-                              'داخستنی کۆتایی فایل',
-                              'ئەم فایلە وەک تەواوبوو دابخرێت؟ فایلەکە بۆ نەخۆش و بەڕێوەبەر دەمێنێتەوە.',
+                              tr('داخستنی کۆتایی فایل'),
+                              tr('ئەم فایلە وەک تەواوبوو دابخرێت؟ فایلەکە بۆ نەخۆش و بەڕێوەبەر دەمێنێتەوە.'),
                               Colors.green,
                               () => FirebaseService.closeCase(widget.caseId),
-                              'فایلەکە داخرا ✓',
+                              tr('فایلەکە داخرا ✓'),
                             ),
                             icon: const Icon(Icons.task_alt, color: Colors.green),
-                            label: const Text('داخستنی کۆتایی', style: TextStyle(color: Colors.green)),
+                            label: Text(tr('داخستنی کۆتایی'), style: TextStyle(color: Colors.green)),
                           ),
                       ],
                     ),
@@ -839,7 +839,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
                         child: Text(
-                          minutesLeft > 0 ? 'چاوەڕێی وەڵامی ستاف: $minutesLeft خولەک ماوە' : 'کاتی وەڵامدانەوە تەواو بوو',
+                          minutesLeft > 0 ? tr('چاوەڕێی وەڵامی ستاف: {0} خولەک ماوە', [minutesLeft]) : tr('کاتی وەڵامدانەوە تەواو بوو'),
                           style: const TextStyle(color: Colors.orange),
                         ),
                       ),
@@ -849,7 +849,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                   if (iAmAssigned && cv != null) ...[
                     const SizedBox(height: 6),
                     if (response == VisitResponse.pending && minutesLeft > 0) ...[
-                      Text('⏱ $minutesLeft خولەکت ماوە بۆ وەڵامدانەوە', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
+                      Text(tr('⏱ {0} خولەکت ماوە بۆ وەڵامدانەوە', [minutesLeft]), style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 6),
                       Row(
                         children: [
@@ -858,7 +858,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                               style: ElevatedButton.styleFrom(backgroundColor: Colors.green, minimumSize: const Size(0, 48)),
                               onPressed: () => _accept(c, visitCount),
                               icon: const Icon(Icons.check, color: Colors.white),
-                              label: const Text('قبوڵکردن', style: TextStyle(color: Colors.white)),
+                              label: Text(tr('قبوڵکردن'), style: TextStyle(color: Colors.white)),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -867,14 +867,14 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                               style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
                               onPressed: () => _reject(c, visitCount),
                               icon: const Icon(Icons.close, color: Colors.red),
-                              label: const Text('ڕەتکردنەوە', style: TextStyle(color: Colors.red)),
+                              label: Text(tr('ڕەتکردنەوە'), style: TextStyle(color: Colors.red)),
                             ),
                           ),
                         ],
                       ),
                     ],
                     if (response == VisitResponse.pending && minutesLeft <= 0)
-                      const Text('کاتی وەڵامدانەوە (٢٠ خولەک) تەواو بوو. ئەم داواکارییە بە خۆکار ڕەتکرایەوە.',
+                      Text(tr('کاتی وەڵامدانەوە (٢٠ خولەک) تەواو بوو. ئەم داواکارییە بە خۆکار ڕەتکرایەوە.'),
                           style: TextStyle(color: Colors.red)),
                     if (accepted)
                       ElevatedButton.icon(
@@ -899,7 +899,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                         },
                         icon: const Icon(Icons.assignment, color: Colors.white),
                         label: Text(
-                          cv['stage'] == VisitStage.accepted ? 'کردنەوەی فایل و دەستپێکردنی سەردان' : 'بەردەوامبوون لە سەردان',
+                          cv['stage'] == VisitStage.accepted ? tr('کردنەوەی فایل و دەستپێکردنی سەردان') : tr('بەردەوامبوون لە سەردان'),
                           style: const TextStyle(color: Colors.white, fontSize: 16),
                         ),
                       ),
@@ -962,7 +962,7 @@ class _LabPricesList extends StatelessWidget {
           rows.add(Row(
             children: [
               Expanded(child: Text('• ${testNames[i]}')),
-              Text(price == null ? '-' : '${price.toStringAsFixed(0)} د', style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text(price == null ? '-' : tr('{0} د', [price.toStringAsFixed(0)]), style: const TextStyle(fontWeight: FontWeight.bold)),
             ],
           ));
         }
@@ -972,8 +972,8 @@ class _LabPricesList extends StatelessWidget {
             const Divider(),
             Row(
               children: [
-                const Expanded(child: Text('کۆی گشتی', style: TextStyle(fontWeight: FontWeight.bold))),
-                Text('${total.toStringAsFixed(0)} دینار', style: const TextStyle(fontWeight: FontWeight.bold, color: _teal)),
+                Expanded(child: Text(tr('کۆی گشتی'), style: TextStyle(fontWeight: FontWeight.bold))),
+                Text(tr('{0} دینار', [total.toStringAsFixed(0)]), style: const TextStyle(fontWeight: FontWeight.bold, color: _teal)),
               ],
             ),
           ],

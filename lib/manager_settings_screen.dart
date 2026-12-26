@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'main.dart';
 import 'app_store.dart';
 import 'firebase_service.dart';
+import 'tr.dart';
 
 // ڕێکخستنەکانی بەڕێوەبەر
 // گۆڕانکاری: بەشی زمان لابرا (شاشەکانی بەڕێوەبەر تەنها کوردین و گۆڕینی زمان ئاراستەکەی تێکدەدا)،
@@ -36,11 +37,11 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
           Future<void> submit() async {
             final newPass = newController.text;
             if (!AppStore.isValidPassword(newPass)) {
-              setDialogState(() => error = 'پاسۆردی نوێ دەبێت لانیکەم ٦ پیت بێت و پیت و ژمارەی تێدابێت');
+              setDialogState(() => error = tr('پاسۆردی نوێ دەبێت لانیکەم ٦ پیت بێت و پیت و ژمارەی تێدابێت'));
               return;
             }
             if (newPass != confirmController.text) {
-              setDialogState(() => error = 'پاسۆردە نوێیەکان وەک یەک نین');
+              setDialogState(() => error = tr('پاسۆردە نوێیەکان وەک یەک نین'));
               return;
             }
             setDialogState(() {
@@ -51,7 +52,7 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
             if (!dialogContext.mounted) return;
             if (result == null) {
               Navigator.pop(dialogContext);
-              _showMessage('پاسۆردی بەڕێوەبەر گۆڕدرا ✓');
+              _showMessage(tr('پاسۆردی بەڕێوەبەر گۆڕدرا ✓'));
             } else {
               setDialogState(() {
                 busy = false;
@@ -61,7 +62,7 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
           }
 
           return AlertDialog(
-            title: const Text('گۆڕینی پاسۆردی بەڕێوەبەر'),
+            title: Text(tr('گۆڕینی پاسۆردی بەڕێوەبەر')),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -69,19 +70,19 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
                   TextField(
                     controller: currentController,
                     obscureText: true,
-                    decoration: const InputDecoration(labelText: 'پاسۆردی ئێستا', border: OutlineInputBorder()),
+                    decoration: InputDecoration(labelText: tr('پاسۆردی ئێستا'), border: OutlineInputBorder()),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: newController,
                     obscureText: true,
-                    decoration: const InputDecoration(labelText: 'پاسۆردی نوێ', border: OutlineInputBorder()),
+                    decoration: InputDecoration(labelText: tr('پاسۆردی نوێ'), border: OutlineInputBorder()),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: confirmController,
                     obscureText: true,
-                    decoration: const InputDecoration(labelText: 'دووبارەکردنەوەی پاسۆردی نوێ', border: OutlineInputBorder()),
+                    decoration: InputDecoration(labelText: tr('دووبارەکردنەوەی پاسۆردی نوێ'), border: OutlineInputBorder()),
                   ),
                   if (error != null) ...[
                     const SizedBox(height: 8),
@@ -93,14 +94,14 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
             actions: [
               TextButton(
                 onPressed: busy ? null : () => Navigator.pop(dialogContext),
-                child: const Text('پاشگەزبوونەوە'),
+                child: Text(tr('پاشگەزبوونەوە')),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),
                 onPressed: busy ? null : submit,
                 child: busy
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                    : const Text('گۆڕین', style: TextStyle(color: Colors.white)),
+                    : Text(tr('گۆڕین'), style: TextStyle(color: Colors.white)),
               ),
             ],
           );
@@ -114,13 +115,12 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('سڕینەوەی فایلە بەسەرچووەکان'),
-        content: const Text(
-          'ئەو فایلی سەردان و فایلە کەسییانەی زیاتر لە ٣ ساڵە هەڵگیراون بە یەکجاری دەسڕێنەوە.\n'
-          'فایلەکانی تر دەستیان لێنادرێت.\n\nئەمە ناگەڕێتەوە. بەردەوام بیت؟',
+        title: Text(tr('سڕینەوەی فایلە بەسەرچووەکان')),
+        content: Text(
+          tr('ئەو فایلی سەردان و فایلە کەسییانەی زیاتر لە ٣ ساڵە هەڵگیراون بە یەکجاری دەسڕێنەوە.\nفایلەکانی تر دەستیان لێنادرێت.\n\nئەمە ناگەڕێتەوە. بەردەوام بیت؟'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('پاشگەزبوونەوە')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () async {
@@ -128,13 +128,13 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
               try {
                 final count = await FirebaseService.purgeExpired();
                 if (!mounted) return;
-                _showMessage(count == 0 ? 'هیچ فایلێکی بەسەرچوو نییە' : '$count فایلی بەسەرچوو سڕایەوە');
+                _showMessage(count == 0 ? tr('هیچ فایلێکی بەسەرچوو نییە') : tr('{0} فایلی بەسەرچوو سڕایەوە', [count]));
               } catch (e) {
                 if (!mounted) return;
-                _showMessage('هەڵە: $e', color: Colors.red);
+                _showMessage(tr('هەڵە: {0}', [e]), color: Colors.red);
               }
             },
-            child: const Text('سڕینەوە', style: TextStyle(color: Colors.white)),
+            child: Text(tr('سڕینەوە'), style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -145,12 +145,12 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('دەرچوون لە ئەکاونت'),
-        content: const Text('ئایا دڵنیایت لە دەرچوون لە ئەکاونتی بەڕێوەبەر؟'),
+        title: Text(tr('دەرچوون لە ئەکاونت')),
+        content: Text(tr('ئایا دڵنیایت لە دەرچوون لە ئەکاونتی بەڕێوەبەر؟')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('پاشگەزبوونەوە'),
+            child: Text(tr('پاشگەزبوونەوە')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -163,7 +163,7 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
                 (route) => false,
               );
             },
-            child: const Text('دەرچوون', style: TextStyle(color: Colors.white)),
+            child: Text(tr('دەرچوون'), style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -175,37 +175,37 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFF2C7A7B),
-        title: const Text('ڕێکخستنەکانی بەڕێوەبەر'),
+        title: Text(tr('ڕێکخستنەکانی بەڕێوەبەر')),
         centerTitle: true,
       ),
       body: ListView(
         padding: const EdgeInsets.all(16.0),
         children: [
-          const Text(
-            'هەژمار و سەلامەتی',
+          Text(
+            tr('هەژمار و سەلامەتی'),
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2C7A7B)),
           ),
           const SizedBox(height: 10),
           Card(
             child: ListTile(
               leading: const Icon(Icons.lock, color: Color(0xFF2C7A7B)),
-              title: const Text('گۆڕینی پاسۆردی بەڕێوەبەر'),
-              subtitle: const Text('پاسۆردی ئەکاونتی بەڕێوەبەر لە Firebase'),
+              title: Text(tr('گۆڕینی پاسۆردی بەڕێوەبەر')),
+              subtitle: Text(tr('پاسۆردی ئەکاونتی بەڕێوەبەر لە Firebase')),
               trailing: const Icon(Icons.arrow_forward_ios, size: 16),
               onTap: _changePasswordDialog,
             ),
           ),
           const SizedBox(height: 20),
-          const Text(
-            'هەڵگرتنی فایلەکان',
+          Text(
+            tr('هەڵگرتنی فایلەکان'),
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2C7A7B)),
           ),
           const SizedBox(height: 10),
           Card(
             child: ListTile(
               leading: const Icon(Icons.auto_delete_outlined, color: Colors.red),
-              title: const Text('سڕینەوەی فایلە بەسەرچووەکان'),
-              subtitle: const Text('تەنها ئەوانەی زیاتر لە ٣ ساڵە هەڵگیراون'),
+              title: Text(tr('سڕینەوەی فایلە بەسەرچووەکان')),
+              subtitle: Text(tr('تەنها ئەوانەی زیاتر لە ٣ ساڵە هەڵگیراون')),
               trailing: const Icon(Icons.arrow_forward_ios, size: 16),
               onTap: _confirmPurge,
             ),
@@ -214,7 +214,7 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
           ElevatedButton.icon(
             onPressed: _confirmLogout,
             icon: const Icon(Icons.logout, color: Colors.white),
-            label: const Text('دەرچوون لە ئەکاونت', style: TextStyle(fontSize: 16, color: Colors.white)),
+            label: Text(tr('دەرچوون لە ئەکاونت'), style: TextStyle(fontSize: 16, color: Colors.white)),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red.shade700,
               minimumSize: const Size(double.infinity, 50),

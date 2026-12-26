@@ -440,8 +440,23 @@ class FirebaseService {
         await current.getIdToken(true); // بۆ ئەوەی یاساکان ئیمەیڵەکە ببینن
         user = current;
       } else {
-        final cred = await _auth.createUserWithEmailAndPassword(email: emailForPhone(draft.phone), password: password);
-        user = cred.user!;
+        User? created;
+        try {
+          created = (await _auth.createUserWithEmailAndPassword(email: emailForPhone(draft.phone), password: password)).user!;
+        } on FirebaseAuthException catch (e) {
+          if (e.code != 'email-already-in-use') rethrow;
+          // ئەکاونتێک کە بەڕێوەبەر پرۆفایلەکەی سڕیوەتەوە: ئەگەر پاسۆرد هەمان بێت، دووبارە بەکار دەهێنرێتەوە
+          try {
+            created = (await _auth.signInWithEmailAndPassword(email: emailForPhone(draft.phone), password: password)).user!;
+          } on FirebaseAuthException {
+            return const AuthOutcome(AuthResult.phoneExists);
+          }
+          if ((await users.doc(created.uid).get()).exists) {
+            await _auth.signOut();
+            return const AuthOutcome(AuthResult.phoneExists);
+          }
+        }
+        user = created;
       }
       draft.uid = user.uid;
       var mappingSaved = false;

@@ -14,6 +14,7 @@ import 'notifications_screen.dart';
 import 'reports_screen.dart';
 import 'language_button.dart';
 import 'confirm_delete.dart';
+import 'tr.dart';
 
 // داشبۆردی بەڕێوەبەر — هەموو داتاکان ڕاستەوخۆ لە Firestore دێن و خۆکارانە نوێ دەبنەوە.
 // هەر تابێک ویجێتی خۆی هەیە و stream ـی خۆی دروست دەکات، بۆ ئەوەی کاتێک لە نێوان
@@ -31,7 +32,7 @@ Widget? _streamStatus(AsyncSnapshot snapshot) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Text('هەڵە لە خوێندنەوەی داتا:\n${snapshot.error}', textAlign: TextAlign.center, style: const TextStyle(color: Colors.red)),
+        child: Text(tr('هەڵە لە خوێندنەوەی داتا:\n{0}', [snapshot.error]), textAlign: TextAlign.center, style: const TextStyle(color: Colors.red)),
       ),
     );
   }
@@ -49,7 +50,7 @@ Future<bool> _run(BuildContext context, Future<void> Function() action, {String?
     if (success != null && context.mounted) _snack(context, success);
     return true;
   } catch (e) {
-    if (context.mounted) _snack(context, 'هەڵە: $e', color: Colors.red);
+    if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), color: Colors.red);
     return false;
   }
 }
@@ -61,35 +62,35 @@ Future<String?> pickRoleDialog(BuildContext context, String name, String current
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setDialogState) => AlertDialog(
-        title: Text(approving ? 'پەسەندکردنی $name' : 'گۆڕینی ڕۆڵی $name'),
+        title: Text(approving ? tr('پەسەندکردنی {0}', [name]) : tr('گۆڕینی ڕۆڵی {0}', [name])),
         content: SizedBox(
           width: double.maxFinite,
           child: ListView(
             shrinkWrap: true,
             children: [
               if (approving)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(bottom: 6),
-                  child: Text('ڕۆڵی پێشنیارکراو پشتڕاست بکەرەوە یان بیگۆڕە:', style: TextStyle(color: Colors.grey)),
+                  child: Text(tr('ڕۆڵی پێشنیارکراو پشتڕاست بکەرەوە یان بیگۆڕە:'), style: TextStyle(color: Colors.grey)),
                 ),
               for (final r in Catalog.active(Catalog.staffRoles))
                 RadioListTile<String>(
                   value: r.id,
                   groupValue: selected,
                   activeColor: _teal,
-                  title: Text(r.nameKu),
-                  subtitle: r.id == currentRole ? const Text('داواکراو') : null,
+                  title: Text(r.name()),
+                  subtitle: r.id == currentRole ? Text(tr('داواکراو')) : null,
                   onChanged: (v) => setDialogState(() => selected = v),
                 ),
             ],
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('پاشگەزبوونەوە')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: _teal),
             onPressed: selected == null ? null : () => Navigator.pop(dialogContext, selected),
-            child: Text(approving ? 'پەسەندکردن' : 'گۆڕین', style: const TextStyle(color: Colors.white)),
+            child: Text(approving ? tr('پەسەندکردن') : tr('گۆڕین'), style: const TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -114,48 +115,48 @@ class ManagerDashboardScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           backgroundColor: _teal,
-          title: const Text('داشبۆردی بەڕێوەبەر - ڤیتارین'),
+          title: Text(tr('داشبۆردی بەڕێوەبەر - ڤیتارین')),
           centerTitle: true,
           actions: [
             NotificationBell(create: FirebaseService.streamManagerNotifications, viewer: CaseViewer.manager),
             const LanguageButton(),
             IconButton(
               icon: const Icon(Icons.history_edu),
-              tooltip: 'تۆماری کارەکان (کێ چی کرد)',
+              tooltip: tr('تۆماری کارەکان (کێ چی کرد)'),
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AuditLogScreen())),
             ),
             IconButton(
               icon: const Icon(Icons.bar_chart),
-              tooltip: 'ڕاپۆرتەکان',
+              tooltip: tr('ڕاپۆرتەکان'),
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen())),
             ),
             IconButton(
               icon: const Icon(Icons.account_balance),
-              tooltip: 'حسابات',
+              tooltip: tr('حسابات'),
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ManagerAccountScreen())),
             ),
             IconButton(
               icon: const Icon(Icons.settings),
-              tooltip: 'ڕێکخستنەکان',
+              tooltip: tr('ڕێکخستنەکان'),
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ManagerSettingsScreen())),
             ),
           ],
-          bottom: const TabBar(
+          bottom: TabBar(
             isScrollable: true,
             indicatorColor: Colors.white,
             labelColor: Colors.white,
             unselectedLabelColor: Colors.white70,
             tabs: [
-              Tab(icon: Icon(Icons.people), text: 'داخلکراوەکان'),
-              Tab(icon: Icon(Icons.how_to_reg), text: 'پەسەندکردنی ستاف'),
-              Tab(icon: Icon(Icons.assignment_ind), text: 'فایلی سەردانەکان'),
-              Tab(icon: Icon(Icons.assignment), text: 'فایلە کەسییەکان'),
-              Tab(icon: Icon(Icons.science), text: 'فەحسەکانی تاقیگە'),
-              Tab(icon: Icon(Icons.list_alt), text: 'لیستەکان'),
+              Tab(icon: Icon(Icons.people), text: tr('داخلکراوەکان')),
+              Tab(icon: Icon(Icons.how_to_reg), text: tr('پەسەندکردنی ستاف')),
+              Tab(icon: Icon(Icons.assignment_ind), text: tr('فایلی سەردانەکان')),
+              Tab(icon: Icon(Icons.assignment), text: tr('فایلە کەسییەکان')),
+              Tab(icon: Icon(Icons.science), text: tr('فەحسەکانی تاقیگە')),
+              Tab(icon: Icon(Icons.list_alt), text: tr('لیستەکان')),
             ],
           ),
         ),
-        body: const TabBarView(
+        body: TabBarView(
           children: [
             _UsersTab(),
             _StaffRequestsTab(),
@@ -187,24 +188,22 @@ class _UsersTabState extends State<_UsersTab> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(unblock ? 'لابردنی بلۆک' : 'بلۆککردنی هەمیشەیی'),
+        title: Text(unblock ? tr('لابردنی بلۆک') : tr('بلۆککردنی هەمیشەیی')),
         content: Text(
           unblock
-              ? 'بلۆکی (${u.name}) لاببرێت؟ دەتوانێت دووبارە بچێتە ژوورەوە.'
-              : 'ئایا دڵنیای لە بلۆککردنی (${u.name}) و ژمارە (${u.phone})؟\n\n'
-                  'ناتوانێت بچێتە ژوورەوە یان بەو ناو و ژمارەیە ئەکاونتی نوێ دروست بکات.\n'
-                  '📁 فایلەکانی بۆ ماوەی ٣ ساڵ لە ئەرشیفدا دەمێننەوە.',
+              ? tr('بلۆکی ({0}) لاببرێت؟ دەتوانێت دووبارە بچێتە ژوورەوە.', [u.name])
+              : tr('ئایا دڵنیای لە بلۆککردنی ({0}) و ژمارە ({1})؟\n\nناتوانێت بچێتە ژوورەوە یان بەو ناو و ژمارەیە ئەکاونتی نوێ دروست بکات.\n📁 فایلەکانی بۆ ماوەی ٣ ساڵ لە ئەرشیفدا دەمێننەوە.', [u.name, u.phone]),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('پاشگەزبوونەوە')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: unblock ? Colors.green : Colors.red),
             onPressed: () {
               Navigator.pop(dialogContext);
               _run(context, () => unblock ? FirebaseService.unblockUser(u) : FirebaseService.blockUser(u),
-                  success: unblock ? 'بلۆکی ${u.name} لابرا ✓' : '${u.name} بلۆک کرا ✕');
+                  success: unblock ? tr('بلۆکی {0} لابرا ✓', [u.name]) : tr('{0} بلۆک کرا ✕', [u.name]));
             },
-            child: Text(unblock ? 'لابردنی بلۆک' : 'بلۆککردن', style: const TextStyle(color: Colors.white)),
+            child: Text(unblock ? tr('لابردنی بلۆک') : tr('بلۆککردن'), style: const TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -232,14 +231,14 @@ class _UsersTabState extends State<_UsersTab> {
               child: Row(
                 children: [
                   ChoiceChip(
-                    label: const Text('چالاک'),
+                    label: Text(tr('چالاک')),
                     selected: _filter == 'active',
                     selectedColor: _teal.withValues(alpha: 0.2),
                     onSelected: (_) => setState(() => _filter = 'active'),
                   ),
                   const SizedBox(width: 8),
                   ChoiceChip(
-                    label: const Text('ئەرشیف (سڕاوە/بلۆک)'),
+                    label: Text(tr('ئەرشیف (سڕاوە/بلۆک)')),
                     selected: _filter == 'archive',
                     selectedColor: _teal.withValues(alpha: 0.2),
                     onSelected: (_) => setState(() => _filter = 'archive'),
@@ -249,7 +248,7 @@ class _UsersTabState extends State<_UsersTab> {
             ),
             Expanded(
               child: users.isEmpty
-                  ? _emptyText(_filter == 'archive' ? 'ئەرشیف بەتاڵە' : 'هیچ بەکارهێنەرێک تۆمار نەکراوە')
+                  ? _emptyText(_filter == 'archive' ? tr('ئەرشیف بەتاڵە') : tr('هیچ بەکارهێنەرێک تۆمار نەکراوە'))
                   : ListView.builder(
                       padding: const EdgeInsets.all(12),
                       itemCount: users.length,
@@ -257,8 +256,8 @@ class _UsersTabState extends State<_UsersTab> {
                         final u = users[index];
                         final isPatient = u.role == 'patient';
                         final tags = <String>[
-                          if (u.deleted) 'ئەکاونتی سڕیوەتەوە',
-                          if (u.blocked) 'بلۆک کراوە',
+                          if (u.deleted) tr('ئەکاونتی سڕیوەتەوە'),
+                          if (u.blocked) tr('بلۆک کراوە'),
                         ];
                         return Card(
                           margin: const EdgeInsets.only(bottom: 10),
@@ -266,8 +265,7 @@ class _UsersTabState extends State<_UsersTab> {
                             leading: Icon(isPatient ? Icons.person : Icons.badge, color: _teal),
                             title: Text(u.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                             subtitle: Text(
-                              'جۆر: ${isPatient ? 'نەخۆش' : Catalog.nameOf(Catalog.staffRoles, u.staffRole, 'ku')}\n'
-                              'مۆبایل: ${u.phone}${tags.isEmpty ? '' : '\n${tags.join(' · ')}'}',
+                              tr('جۆر: {0}\nمۆبایل: {1}{2}', [isPatient ? 'نەخۆش' : Catalog.nameOf(Catalog.staffRoles, u.staffRole), u.phone, tags.isEmpty ? '' : '\n${tags.join(' · ')}']),
                             ),
                             isThreeLine: true,
                             // نەخۆش: کردنەوەی ئەرشیفی تەواو (سەردانەکان و فایلەکان)
@@ -280,17 +278,17 @@ class _UsersTabState extends State<_UsersTab> {
                                 if (!isPatient)
                                   IconButton(
                                     icon: const Icon(Icons.swap_horiz, color: Colors.blueGrey),
-                                    tooltip: 'گۆڕینی ڕۆڵ',
+                                    tooltip: tr('گۆڕینی ڕۆڵ'),
                                     onPressed: () async {
                                       final role = await pickRoleDialog(context, u.name, u.staffRole);
                                       if (role == null || role == u.staffRole || !context.mounted) return;
-                                      _run(context, () => FirebaseService.changeStaffRole(u.uid, role, u.name), success: 'ڕۆڵ گۆڕدرا ✓');
+                                      _run(context, () => FirebaseService.changeStaffRole(u.uid, role, u.name), success: tr('ڕۆڵ گۆڕدرا ✓'));
                                     },
                                   ),
                                 if (!isPatient)
                                   IconButton(
                                     icon: const Icon(Icons.admin_panel_settings, color: _teal),
-                                    tooltip: 'بەڕێوەبردنی دەسەڵاتەکان',
+                                    tooltip: tr('بەڕێوەبردنی دەسەڵاتەکان'),
                                     onPressed: () => Navigator.push(
                                       context,
                                       MaterialPageRoute(builder: (_) => AdminPermissionsScreen(staffUid: u.uid, adminName: u.name)),
@@ -299,27 +297,27 @@ class _UsersTabState extends State<_UsersTab> {
                                 if (isPatient)
                                   IconButton(
                                     icon: const Icon(Icons.folder_open, color: Colors.green),
-                                    tooltip: 'ئەرشیفی نەخۆش',
+                                    tooltip: tr('ئەرشیفی نەخۆش'),
                                     onPressed: () => Navigator.push(
                                         context, MaterialPageRoute(builder: (_) => PatientRecordScreen(patient: u))),
                                   ),
                                 if (!u.deleted)
                                   IconButton(
                                     icon: Icon(u.blocked ? Icons.lock_open : Icons.block, color: u.blocked ? Colors.green : Colors.red),
-                                    tooltip: u.blocked ? 'لابردنی بلۆک' : 'بلۆککردن',
+                                    tooltip: u.blocked ? tr('لابردنی بلۆک') : tr('بلۆککردن'),
                                     onPressed: () => _confirmBlock(u),
                                   ),
                                 IconButton(
                                   icon: const Icon(Icons.delete_forever, color: Colors.red),
-                                  tooltip: 'سڕینەوە',
+                                  tooltip: tr('سڕینەوە'),
                                   onPressed: () async {
                                     final ok = await confirmDelete(context,
-                                        title: 'سڕینەوەی ${u.name}',
+                                        title: tr('سڕینەوەی {0}', [u.name]),
                                         body: isPatient
-                                            ? 'ئەکاونتی ئەم نەخۆشە لەگەڵ هەموو فایلی سەردان، حسابات و فایلە کەسییەکانی دەسڕدرێتەوە.'
-                                            : 'ئەکاونتی ئەم ستافە دەسڕدرێتەوە (ئەو فایلانەی کاری تێدا کردووە دەمێنن).');
+                                            ? tr('ئەکاونتی ئەم نەخۆشە لەگەڵ هەموو فایلی سەردان، حسابات و فایلە کەسییەکانی دەسڕدرێتەوە.')
+                                            : tr('ئەکاونتی ئەم ستافە دەسڕدرێتەوە (ئەو فایلانەی کاری تێدا کردووە دەمێنن).'));
                                     if (!ok || !context.mounted) return;
-                                    _run(context, () => FirebaseService.deleteUserCompletely(u, withData: isPatient), success: '${u.name} سڕایەوە');
+                                    _run(context, () => FirebaseService.deleteUserCompletely(u, withData: isPatient), success: tr('{0} سڕایەوە', [u.name]));
                                   },
                                 ),
                               ],
@@ -351,17 +349,17 @@ class _StaffRequestsTabState extends State<_StaffRequestsTab> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('ڕەتکردنەوەی داواکاری'),
-        content: Text('دڵنیای لە ڕەتکردنەوەی داواکاریی ${u.name}؟'),
+        title: Text(tr('ڕەتکردنەوەی داواکاری')),
+        content: Text(tr('دڵنیای لە ڕەتکردنەوەی داواکاریی {0}؟', [u.name])),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('پاشگەزبوونەوە')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () {
               Navigator.pop(dialogContext);
-              _run(context, () => FirebaseService.rejectStaff(u.uid, u.name), success: 'داواکارییەکەی ${u.name} ڕەتکرایەوە ✕');
+              _run(context, () => FirebaseService.rejectStaff(u.uid, u.name), success: tr('داواکارییەکەی {0} ڕەتکرایەوە ✕', [u.name]));
             },
-            child: const Text('ڕەتکردنەوە', style: TextStyle(color: Colors.white)),
+            child: Text(tr('ڕەتکردنەوە'), style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -378,7 +376,7 @@ class _StaffRequestsTabState extends State<_StaffRequestsTab> {
         final pending = snapshot.data!.docs
             .where((d) => d.data()['role'] == 'staff' && d.data()['status'] == 'pending')
             .toList();
-        if (pending.isEmpty) return _emptyText('هیچ داواکارییەکی چاوەڕوانکراوی ستاف نییە');
+        if (pending.isEmpty) return _emptyText(tr('هیچ داواکارییەکی چاوەڕوانکراوی ستاف نییە'));
 
         return ListView.builder(
           padding: const EdgeInsets.all(12),
@@ -392,26 +390,25 @@ class _StaffRequestsTabState extends State<_StaffRequestsTab> {
               child: ListTile(
                 title: Text(u.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                 subtitle: Text(
-                  'ڕۆڵی داواکراو: ${Catalog.nameOf(Catalog.staffRoles, u.staffRole, 'ku')}\n'
-                  'مۆبایل: ${u.phone} · تەمەن: ${u.age}\nشوێن: ${u.address}',
+                  tr('ڕۆڵی داواکراو: {0}\nمۆبایل: {1} · تەمەن: {2}\nشوێن: {3}', [Catalog.nameOf(Catalog.staffRoles, u.staffRole), u.phone, u.age, u.address]),
                 ),
                 isThreeLine: true,
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.check_circle, color: Colors.green, size: 30),
-                      tooltip: 'پەسەند',
+                      icon: Icon(Icons.check_circle, color: Colors.green, size: 30),
+                      tooltip: tr('پەسەند'),
                       // بەڕێوەبەر ڕۆڵی پێشنیارکراو پشتڕاست دەکاتەوە یان دەیگۆڕێت
                       onPressed: () async {
                         final role = await pickRoleDialog(context, u.name, u.staffRole, approving: true);
                         if (role == null || !context.mounted) return;
-                        _run(context, () => FirebaseService.approveStaff(u.uid, role, u.name), success: 'داواکارییەکەی ${u.name} پەسەند کرا ✓');
+                        _run(context, () => FirebaseService.approveStaff(u.uid, role, u.name), success: tr('داواکارییەکەی {0} پەسەند کرا ✓', [u.name]));
                       },
                     ),
                     IconButton(
-                      icon: const Icon(Icons.cancel, color: Colors.red, size: 30),
-                      tooltip: 'ڕەتکردنەوە',
+                      icon: Icon(Icons.cancel, color: Colors.red, size: 30),
+                      tooltip: tr('ڕەتکردنەوە'),
                       onPressed: () => _confirmReject(u),
                     ),
                   ],
@@ -428,7 +425,7 @@ class _StaffRequestsTabState extends State<_StaffRequestsTab> {
 // =========================================================== ٣. فایلی سەردانەکان
 // هەر داواکارییەکی نەخۆش فایلێکی سەردانی خۆکارانە هەیە. لێرە بەپێی دۆخ ڕیز دەکرێن.
 class _CasesTab extends StatefulWidget {
-  const _CasesTab();
+  _CasesTab();
   @override
   State<_CasesTab> createState() => _CasesTabState();
 }
@@ -437,11 +434,11 @@ class _CasesTabState extends State<_CasesTab> {
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream = FirebaseService.streamAllCases();
   String _filter = CaseStatus.newCase;
 
-  static const Map<String, String> _filters = {
-    CaseStatus.newCase: 'نوێ',
-    CaseStatus.assigned: 'لە سەرداندا',
-    CaseStatus.followUp: 'بەدواداچوون',
-    CaseStatus.closed: 'داخراو',
+  static Map<String, String> get _filters => {
+    CaseStatus.newCase: tr('نوێ'),
+    CaseStatus.assigned: tr('لە سەرداندا'),
+    CaseStatus.followUp: tr('بەدواداچوون'),
+    CaseStatus.closed: tr('داخراو'),
   };
 
   @override
@@ -481,7 +478,7 @@ class _CasesTabState extends State<_CasesTab> {
             ),
             Expanded(
               child: docs.isEmpty
-                  ? _emptyText('هیچ فایلێک لەم بەشەدا نییە')
+                  ? _emptyText(tr('هیچ فایلێک لەم بەشەدا نییە'))
                   : ListView.builder(
                       padding: const EdgeInsets.all(12),
                       itemCount: docs.length,
@@ -547,7 +544,7 @@ class _PatientFilesTabState extends State<_PatientFilesTab> {
         final status = _streamStatus(snapshot);
         if (status != null) return status;
         final docs = snapshot.data!.docs;
-        if (docs.isEmpty) return _emptyText('هێشتا هیچ فایلێک لەلایەن نەخۆشەوە نەسەیڤ کراوە.');
+        if (docs.isEmpty) return _emptyText(tr('هێشتا هیچ فایلێک لەلایەن نەخۆشەوە نەسەیڤ کراوە.'));
 
         return ListView.builder(
           padding: const EdgeInsets.all(12),
@@ -559,10 +556,9 @@ class _PatientFilesTabState extends State<_PatientFilesTab> {
             final note = (f['note'] ?? '').toString();
             return Card(
               child: ListTile(
-                title: Text('نەخۆش: ${f['patientName']}'),
+                title: Text(tr('نەخۆش: {0}', [f['patientName']])),
                 subtitle: Text(
-                  'مۆبایل: ${f['phone']}\nفایل: ${note.isEmpty ? '📷' : note}\nکات: ${AppStore.formatTimestamp(f['createdAt'])}'
-                  '${f['hiddenByPatient'] == true ? '\n(نەخۆش لە لیستی خۆی لایبردووە)' : ''}',
+                  tr('مۆبایل: {0}\nفایل: {1}\nکات: {2}{3}', [f['phone'], note.isEmpty ? '📷' : note, AppStore.formatTimestamp(f['createdAt']), f['hiddenByPatient'] == true ? '\n(نەخۆش لە لیستی خۆی لایبردووە)' : '']),
                 ),
                 isThreeLine: true,
                 trailing: Row(
@@ -579,11 +575,11 @@ class _PatientFilesTabState extends State<_PatientFilesTab> {
                           ),
                     IconButton(
                       icon: const Icon(Icons.delete_forever, color: Colors.red),
-                      tooltip: 'سڕینەوە',
+                      tooltip: tr('سڕینەوە'),
                       onPressed: () async {
-                        final ok = await confirmDelete(context, title: 'سڕینەوەی فایل', body: 'فایلی ${f['patientName']} دەسڕدرێتەوە.');
+                        final ok = await confirmDelete(context, title: tr('سڕینەوەی فایل'), body: tr('فایلی {0} دەسڕدرێتەوە.', [f['patientName']]));
                         if (!ok || !context.mounted) return;
-                        _run(context, () => FirebaseService.deletePatientFile(docs[index].id, (f['patientName'] ?? '').toString()), success: 'فایلەکە سڕایەوە');
+                        _run(context, () => FirebaseService.deletePatientFile(docs[index].id, (f['patientName'] ?? '').toString()), success: tr('فایلەکە سڕایەوە'));
                       },
                     ),
                   ],
@@ -614,23 +610,23 @@ class _LabTestsTabState extends State<_LabTestsTab> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('نرخی: $name'),
+        title: Text(tr('نرخی: {0}', [name])),
         content: TextField(
           controller: controller,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'نرخ بە دینار', border: OutlineInputBorder()),
+          decoration: InputDecoration(labelText: tr('نرخ بە دینار'), border: OutlineInputBorder()),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('پاشگەزبوونەوە')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: _teal),
             onPressed: () {
               final price = double.tryParse(AppStore.normalizeDigits(controller.text));
               if (price == null || price < 0) return;
               Navigator.pop(dialogContext);
-              _run(this.context, () => FirebaseService.updateLabPrice(id, name, price), success: 'نرخ گۆڕدرا ✓');
+              _run(this.context, () => FirebaseService.updateLabPrice(id, name, price), success: tr('نرخ گۆڕدرا ✓'));
             },
-            child: const Text('پاشەکەوتکردن', style: TextStyle(color: Colors.white)),
+            child: Text(tr('پاشەکەوتکردن'), style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -644,26 +640,26 @@ class _LabTestsTabState extends State<_LabTestsTab> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('زیادکردنی فەحسی تاقیگە و دیاریکردنی نرخ'),
+        title: Text(tr('زیادکردنی فەحسی تاقیگە و دیاریکردنی نرخ')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: nameController,
-                decoration: const InputDecoration(labelText: 'ناوی فەحس (بۆ نموونە: Lipid Profile)', border: OutlineInputBorder()),
+                decoration: InputDecoration(labelText: tr('ناوی فەحس (بۆ نموونە: Lipid Profile)'), border: OutlineInputBorder()),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: priceController,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'نرخ بە دینار (نهێنی بۆ بەڕێوەبەر)', border: OutlineInputBorder()),
+                decoration: InputDecoration(labelText: tr('نرخ بە دینار (نهێنی بۆ بەڕێوەبەر)'), border: OutlineInputBorder()),
               ),
             ],
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('پاشگەزبوونەوە')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: _teal),
             onPressed: () {
@@ -672,14 +668,14 @@ class _LabTestsTabState extends State<_LabTestsTab> {
               final double? price = double.tryParse(AppStore.normalizeDigits(priceController.text));
               final bool exists = existingNames.contains(testName);
               if (testName.isEmpty || price == null || price < 0 || exists) {
-                _snack(context, exists ? 'ئەم فەحسە پێشتر هەیە' : 'تکایە ناو و نرخێکی دروست بنووسە', color: Colors.orange);
+                _snack(context, exists ? tr('ئەم فەحسە پێشتر هەیە') : tr('تکایە ناو و نرخێکی دروست بنووسە'), color: Colors.orange);
                 return;
               }
               Navigator.pop(dialogContext);
               _run(this.context, () => FirebaseService.addLabTest(testName, price),
-                  success: 'فەحسی نوێ و نرخەکەی بە سەرکەوتوویی زیاد کرا ✓');
+                  success: tr('فەحسی نوێ و نرخەکەی بە سەرکەوتوویی زیاد کرا ✓'));
             },
-            child: const Text('پاشەکەوتکردن', style: TextStyle(color: Colors.white)),
+            child: Text(tr('پاشەکەوتکردن'), style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -711,13 +707,13 @@ class _LabTestsTabState extends State<_LabTestsTab> {
                   child: ElevatedButton.icon(
                     onPressed: () => _addDialog(names),
                     icon: const Icon(Icons.add_chart, color: Colors.white),
-                    label: const Text('زیادکردنی فەحسی نوێ و دیاریکردنی نرخ', style: TextStyle(color: Colors.white)),
+                    label: Text(tr('زیادکردنی فەحسی نوێ و دیاریکردنی نرخ'), style: TextStyle(color: Colors.white)),
                     style: ElevatedButton.styleFrom(backgroundColor: _teal, minimumSize: const Size(double.infinity, 48)),
                   ),
                 ),
                 Expanded(
                   child: tests.isEmpty
-                      ? _emptyText('هیچ فەحسێک لە تاقیگەدا نییە')
+                      ? _emptyText(tr('هیچ فەحسێک لە تاقیگەدا نییە'))
                       : ListView.builder(
                           itemCount: tests.length,
                           itemBuilder: (context, index) {
@@ -727,7 +723,7 @@ class _LabTestsTabState extends State<_LabTestsTab> {
                               child: ListTile(
                                 leading: const Icon(Icons.science, color: _teal),
                                 title: Text(names[index], style: const TextStyle(fontWeight: FontWeight.bold)),
-                                subtitle: Text('نرخ: ${(prices[t.id] ?? 0).toStringAsFixed(0)} دینار'),
+                                subtitle: Text(tr('نرخ: {0} دینار', [(prices[t.id] ?? 0).toStringAsFixed(0)])),
                                 onTap: () => _editPrice(t.id, names[index], prices[t.id] ?? 0),
                                 trailing: IconButton(
                                   icon: const Icon(Icons.delete_outline, color: Colors.red),

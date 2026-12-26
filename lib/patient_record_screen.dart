@@ -11,6 +11,7 @@ import 'catalog.dart';
 import 'case_detail_screen.dart';
 import 'firebase_service.dart';
 import 'live_query.dart';
+import 'tr.dart';
 
 const Color _teal = Color(0xFF2C7A7B);
 
@@ -50,13 +51,13 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
           backgroundColor: _teal,
           title: Text(p.name),
           centerTitle: true,
-          bottom: const TabBar(
+          bottom: TabBar(
             indicatorColor: Colors.white,
             labelColor: Colors.white,
             unselectedLabelColor: Colors.white70,
             tabs: [
-              Tab(text: 'فایلی سەردانەکان'),
-              Tab(text: 'فایلە کەسییەکان'),
+              Tab(text: tr('فایلی سەردانەکان')),
+              Tab(text: tr('فایلە کەسییەکان')),
             ],
           ),
         ),
@@ -70,17 +71,17 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (p.deleted)
-                      const Text('⚠️ نەخۆش ئەکاونتەکەی سڕیوەتەوە — فایلەکانی وەک ئەرشیف هەڵگیراون',
+                      Text(tr('⚠️ نەخۆش ئەکاونتەکەی سڕیوەتەوە — فایلەکانی وەک ئەرشیف هەڵگیراون'),
                           style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
                     if (p.blocked)
-                      const Text('⛔ ئەم نەخۆشە بلۆک کراوە', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-                    _info('مۆبایل', p.phone),
-                    _info('تەمەن', p.age),
-                    _info('ڕەگەز', AppLocalization.get(p.gender)),
-                    _info('گرووپی خوێن', p.bloodGroup),
-                    _info('ناونیشان', p.address),
-                    _info('نەخۆشی درێژخایەن',
-                        p.chronicDiseases.map((d) => Catalog.nameOf(Catalog.diseases, d, 'ku')).join('، ')),
+                      Text(tr('⛔ ئەم نەخۆشە بلۆک کراوە'), style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                    _info(tr('مۆبایل'), p.phone),
+                    _info(tr('تەمەن'), p.age),
+                    _info(tr('ڕەگەز'), AppLocalization.get(p.gender)),
+                    _info(tr('گرووپی خوێن'), p.bloodGroup),
+                    _info(tr('ناونیشان'), p.address),
+                    _info(tr('نەخۆشی درێژخایەن'),
+                        p.chronicDiseases.map((d) => Catalog.nameOf(Catalog.diseases, d)).join(tr('، '))),
                   ],
                 ),
               ),
@@ -92,10 +93,10 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
                   LiveQuery(
                     create: () => FirebaseService.streamCasesOfPatient(p.uid),
                     builder: (context, snap) {
-                      if (snap.hasError) return Center(child: Text('هەڵە: ${snap.error}'));
+                      if (snap.hasError) return Center(child: Text(tr('هەڵە: {0}', [snap.error])));
                       if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: _teal));
                       final docs = [...snap.data!.docs]..sort(_byCreatedDesc);
-                      if (docs.isEmpty) return const Center(child: Text('هیچ فایلێکی سەردان نییە', style: TextStyle(color: Colors.grey)));
+                      if (docs.isEmpty) return Center(child: Text(tr('هیچ فایلێکی سەردان نییە'), style: TextStyle(color: Colors.grey)));
                       return ListView(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         children: [
@@ -108,8 +109,7 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
                                 ),
                                 title: Text((d.data()['service'] ?? '').toString()),
                                 subtitle: Text(
-                                  '${AppStore.formatTimestamp(d.data()['createdAt'])}\n'
-                                  'سەردان: ${d.data()['visitCount'] ?? 0} · هەڵدەگیرێت تا ${AppStore.formatDay(d.data()['retainUntil'])}',
+                                  tr('{0}\nسەردان: {1} · هەڵدەگیرێت تا {2}', [AppStore.formatTimestamp(d.data()['createdAt']), d.data()['visitCount'] ?? 0, AppStore.formatDay(d.data()['retainUntil'])]),
                                 ),
                                 isThreeLine: true,
                                 trailing: caseStatusChip((d.data()['status'] ?? CaseStatus.newCase).toString()),
@@ -123,10 +123,10 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
                   LiveQuery(
                     create: () => FirebaseService.streamFilesOf(p.uid),
                     builder: (context, snap) {
-                      if (snap.hasError) return Center(child: Text('هەڵە: ${snap.error}'));
+                      if (snap.hasError) return Center(child: Text(tr('هەڵە: {0}', [snap.error])));
                       if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: _teal));
                       final docs = [...snap.data!.docs]..sort(_byCreatedDesc);
-                      if (docs.isEmpty) return const Center(child: Text('هیچ فایلێک نییە', style: TextStyle(color: Colors.grey)));
+                      if (docs.isEmpty) return Center(child: Text(tr('هیچ فایلێک نییە'), style: TextStyle(color: Colors.grey)));
                       return ListView(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         children: [
@@ -144,7 +144,7 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
                                     children: [
                                       Text(AppStore.formatTimestamp(f['createdAt']), style: const TextStyle(color: Colors.grey)),
                                       if (f['hiddenByPatient'] == true)
-                                        const Text('نەخۆش لە لیستی خۆی لایبردووە', style: TextStyle(color: Colors.orange, fontSize: 12)),
+                                        Text(tr('نەخۆش لە لیستی خۆی لایبردووە'), style: TextStyle(color: Colors.orange, fontSize: 12)),
                                       const SizedBox(height: 6),
                                       Text(note.isEmpty ? '📷' : note),
                                       if (bytes != null) ...[

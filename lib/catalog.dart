@@ -15,6 +15,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'main.dart';
+import 'tr.dart';
 
 class CatalogItem {
   final String id;
@@ -97,12 +98,12 @@ class Catalog {
   static const String staffRoles = 'staffRoles';
   static const String procedures = 'procedures';
 
-  static const Map<String, String> listTitles = {
-    treatments: 'خزمەتگوزارییەکان',
-    diseases: 'نەخۆشییە درێژخایەنەکان',
-    followUps: 'جۆرەکانی بەدواداچوون',
-    staffRoles: 'ڕۆڵەکانی ستاف',
-    procedures: 'کردارەکانی پەرستار',
+  static Map<String, String> get listTitles => {
+    treatments: tr('خزمەتگوزارییەکان'),
+    diseases: tr('نەخۆشییە درێژخایەنەکان'),
+    followUps: tr('جۆرەکانی بەدواداچوون'),
+    staffRoles: tr('ڕۆڵەکانی ستاف'),
+    procedures: tr('کردارەکانی پەرستار'),
   };
 
   // ID ـە جێگیرەکانی ڕۆڵ کە یاساکانی Firestore پشتیان پێدەبەستن (ئەمانە لاببرێن، دەسەڵاتەکان تێکدەچن)

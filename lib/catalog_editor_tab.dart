@@ -8,6 +8,7 @@ import 'catalog.dart';
 import 'app_store.dart';
 import 'firebase_service.dart';
 import 'confirm_delete.dart';
+import 'tr.dart';
 
 const Color _teal = Color(0xFF2C7A7B);
 
@@ -49,7 +50,7 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('هەڵە: $e'), backgroundColor: Colors.red));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
       }
     }
   }
@@ -83,20 +84,20 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text(existing == null ? 'خاڵی نوێ: ${Catalog.listTitles[list]}' : 'دەستکاری خاڵ'),
+          title: Text(existing == null ? tr('خاڵی نوێ: {0}', [Catalog.listTitles[list]]) : tr('دەستکاری خاڵ')),
           content: SizedBox(
             width: double.maxFinite,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  field(ku, 'ناو بە کوردی (پێویستە)'),
-                  field(ar, 'ناو بە عەرەبی (ئارەزوومەندانە)'),
-                  field(en, 'ناو بە ئینگلیزی (ئارەزوومەندانە)', dir: TextDirection.ltr),
+                  field(ku, tr('ناو بە کوردی (پێویستە)')),
+                  field(ar, tr('ناو بە عەرەبی (ئارەزوومەندانە)')),
+                  field(en, tr('ناو بە ئینگلیزی (ئارەزوومەندانە)'), dir: TextDirection.ltr),
                   if (withDesc) ...[
-                    field(dKu, 'وەسف بە کوردی'),
-                    field(dAr, 'وەسف بە عەرەبی'),
-                    field(dEn, 'وەسف بە ئینگلیزی', dir: TextDirection.ltr),
+                    field(dKu, tr('وەسف بە کوردی')),
+                    field(dAr, tr('وەسف بە عەرەبی')),
+                    field(dEn, tr('وەسف بە ئینگلیزی'), dir: TextDirection.ltr),
                   ],
                   if (withPrice)
                     Padding(
@@ -104,8 +105,8 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                       child: TextField(
                         controller: priceC,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'نرخی بنەڕەتی (دینار) — نەخۆش نایبینێت',
+                        decoration: InputDecoration(
+                          labelText: tr('نرخی بنەڕەتی (دینار) — نەخۆش نایبینێت'),
                           border: OutlineInputBorder(),
                         ),
                       ),
@@ -115,19 +116,19 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                       value: needsDays,
                       activeColor: _teal,
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('ستاف ژمارەی ڕۆژ بنووسێت'),
+                      title: Text(tr('ستاف ژمارەی ڕۆژ بنووسێت')),
                       onChanged: (v) => setDialogState(() => needsDays = v ?? false),
                     ),
                     CheckboxListTile(
                       value: needsDoctor,
                       activeColor: _teal,
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('ستاف ناوی دکتۆر بنووسێت'),
+                      title: Text(tr('ستاف ناوی دکتۆر بنووسێت')),
                       onChanged: (v) => setDialogState(() => needsDoctor = v ?? false),
                     ),
                   ],
-                  const Text(
-                    'ئەگەر وەرگێڕان نەنووسرا، ناوی کوردی بۆ هەموو زمانەکان پیشان دەدرێت.',
+                  Text(
+                    tr('ئەگەر وەرگێڕان نەنووسرا، ناوی کوردی بۆ هەموو زمانەکان پیشان دەدرێت.'),
                     style: TextStyle(fontSize: 12, color: Colors.grey),
                   ),
                 ],
@@ -135,7 +136,7 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('پاشگەزبوونەوە')),
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: _teal),
               onPressed: () {
@@ -167,10 +168,10 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                     }
                     if (withPrice && price != null && id.isNotEmpty) await FirebaseService.setServicePrice(id, price);
                   },
-                  success: existing == null ? 'خاڵەکە زیاد کرا ✓' : 'خاڵەکە گۆڕدرا ✓',
+                  success: existing == null ? tr('خاڵەکە زیاد کرا ✓') : tr('خاڵەکە گۆڕدرا ✓'),
                 );
               },
-              child: const Text('پاشەکەوتکردن', style: TextStyle(color: Colors.white)),
+              child: Text(tr('پاشەکەوتکردن'), style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -205,10 +206,10 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
               ),
             ),
             if (!Catalog.isSeeded(_list))
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: Text(
-                  'ئەمانە خاڵە بنەڕەتییەکانن. لە یەکەم گۆڕانکاریدا خۆکارانە پاشەکەوت دەکرێن.',
+                  tr('ئەمانە خاڵە بنەڕەتییەکانن. لە یەکەم گۆڕانکاریدا خۆکارانە پاشەکەوت دەکرێن.'),
                   style: TextStyle(fontSize: 12, color: Colors.grey),
                 ),
               ),
@@ -217,13 +218,13 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
               child: ElevatedButton.icon(
                 onPressed: () => _editDialog(),
                 icon: const Icon(Icons.add, color: Colors.white),
-                label: Text('زیادکردنی خاڵ بۆ ${Catalog.listTitles[_list]}', style: const TextStyle(color: Colors.white)),
+                label: Text(tr('زیادکردنی خاڵ بۆ {0}', [Catalog.listTitles[_list]]), style: const TextStyle(color: Colors.white)),
                 style: ElevatedButton.styleFrom(backgroundColor: _teal, minimumSize: const Size(double.infinity, 46)),
               ),
             ),
             Expanded(
               child: items.isEmpty
-                  ? const Center(child: Text('هیچ خاڵێک نییە', style: TextStyle(color: Colors.grey)))
+                  ? Center(child: Text(tr('هیچ خاڵێک نییە'), style: TextStyle(color: Colors.grey)))
                   : ListView.builder(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       itemCount: items.length,
@@ -232,9 +233,9 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                         final extras = <String>[
                           if (item.nameAr.isNotEmpty) item.nameAr,
                           if (item.nameEn.isNotEmpty) item.nameEn,
-                          if (item.needsDays) 'ژمارەی ڕۆژ',
-                          if (item.needsDoctor) 'ناوی دکتۆر',
-                          if (_hasPrice(item.list) && (_prices[item.id] ?? 0) > 0) '💰 ${_prices[item.id]!.toStringAsFixed(0)} دینار',
+                          if (item.needsDays) tr('ژمارەی ڕۆژ'),
+                          if (item.needsDoctor) tr('ناوی دکتۆر'),
+                          if (_hasPrice(item.list) && (_prices[item.id] ?? 0) > 0) tr('💰 {0} دینار', [_prices[item.id]!.toStringAsFixed(0)]),
                         ];
                         return Card(
                           color: item.active ? null : Colors.grey.shade200,
@@ -247,7 +248,7 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                                 color: item.active ? null : Colors.grey,
                               ),
                             ),
-                            subtitle: Text(item.active ? extras.join(' · ') : 'شاردراوە — فایلە کۆنەکان ناوەکەیان دەمێنێت'),
+                            subtitle: Text(item.active ? extras.join(' · ') : tr('شاردراوە — فایلە کۆنەکان ناوەکەیان دەمێنێت')),
                             onTap: () => _editDialog(existing: item),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -262,21 +263,21 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                                 ),
                                 IconButton(
                                   icon: const Icon(Icons.delete_forever, color: Colors.red),
-                                  tooltip: 'سڕینەوەی تەواو',
+                                  tooltip: tr('سڕینەوەی تەواو'),
                                   onPressed: () async {
                                     final ok = await confirmDelete(context,
-                                        title: 'سڕینەوەی «${item.nameKu}»',
-                                        body: 'ئەم خاڵە بە تەواوی لە لیستەکە دەسڕدرێتەوە. (بۆ هێشتنەوەی ناوی لە فایلە کۆنەکان، دەتوانیت لە جیاتی ئەوە بیشاریتەوە.)');
-                                    if (ok) _run(() => Catalog.delete(item), success: 'خاڵەکە سڕایەوە');
+                                        title: tr('سڕینەوەی «{0}»', [item.nameKu]),
+                                        body: tr('ئەم خاڵە بە تەواوی لە لیستەکە دەسڕدرێتەوە. (بۆ هێشتنەوەی ناوی لە فایلە کۆنەکان، دەتوانیت لە جیاتی ئەوە بیشاریتەوە.)'));
+                                    if (ok) _run(() => Catalog.delete(item), success: tr('خاڵەکە سڕایەوە'));
                                   },
                                 ),
                                 IconButton(
                                   icon: Icon(item.active ? Icons.visibility_off : Icons.visibility,
                                       color: item.active ? Colors.red : Colors.green),
-                                  tooltip: item.active ? 'لابردن (شاردنەوە)' : 'گەڕاندنەوە',
+                                  tooltip: item.active ? tr('لابردن (شاردنەوە)') : tr('گەڕاندنەوە'),
                                   onPressed: () => _run(
                                     () => Catalog.setActive(item, !item.active),
-                                    success: item.active ? 'خاڵەکە لابرا' : 'خاڵەکە گەڕێنرایەوە',
+                                    success: item.active ? tr('خاڵەکە لابرا') : tr('خاڵەکە گەڕێنرایەوە'),
                                   ),
                                 ),
                               ],
