@@ -36,6 +36,77 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     FirebaseService.sweepExpiredVisits(staffUid: widget.account.uid);
   }
 
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _lateStream = FirebaseService.streamMyPendingLateNotes(widget.account.uid);
+
+  // فایلە داخراوە خۆکارەکان: ستاف دەبێت هۆکاری دانەخستن بنووسێت
+  Widget _lateNotesBanner() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: _lateStream,
+        builder: (context, snap) {
+          final docs = snap.data?.docs ?? const [];
+          if (docs.isEmpty) return const SizedBox.shrink();
+          return Container(
+            width: double.infinity,
+            color: Colors.red.shade50,
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              children: [
+                for (final d in docs)
+                  Card(
+                    color: Colors.white,
+                    child: ListTile(
+                      leading: const Icon(Icons.warning_amber, color: Colors.red),
+                      title: Text('فایلی ${d.data()['patientName'] ?? ''} بە خۆکار داخرا'),
+                      subtitle: Text('${FirebaseService.closeMinutes} خولەک دوای واسڵ دانەخرا. تکایە هۆکارەکەی بنووسە (پێویستە).'),
+                      trailing: ElevatedButton(
+                        style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                        onPressed: () => _lateReasonDialog(d.id, (d.data()['patientName'] ?? '').toString()),
+                        child: const Text('نووسین', style: TextStyle(color: Colors.white)),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      );
+
+  void _lateReasonDialog(String visitId, String patientName) {
+    final c = TextEditingController();
+    String? error;
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setD) => AlertDialog(
+          title: Text('هۆکاری دانەخستنی فایلی $patientName'),
+          content: TextField(
+            controller: c,
+            maxLines: 3,
+            decoration: InputDecoration(labelText: 'بۆچی فایلەکەت لە کاتی خۆیدا دانەخست؟', errorText: error, border: const OutlineInputBorder()),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('پاشگەزبوونەوە')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: _teal),
+              onPressed: () async {
+                if (c.text.trim().length < 3) {
+                  setD(() => error = 'تکایە هۆکارەکە بنووسە');
+                  return;
+                }
+                try {
+                  await FirebaseService.answerLateNote(visitId, c.text.trim(), patientName);
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                } catch (e) {
+                  setD(() => error = 'هەڵە: $e');
+                }
+              },
+              child: const Text('ناردن', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   bool get _isAdminRole => widget.account.staffRole == Catalog.roleAdmin;
   bool get _isLabRole => widget.account.staffRole == Catalog.roleLab;
 
@@ -237,7 +308,12 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                     )
                   : null,
             ),
-            body: tabs.length > 1 ? TabBarView(children: views) : views.first,
+            body: Column(
+              children: [
+                _lateNotesBanner(),
+                Expanded(child: tabs.length > 1 ? TabBarView(children: views) : views.first),
+              ],
+            ),
           ),
         );
       },

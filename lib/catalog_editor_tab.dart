@@ -37,7 +37,8 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
     _pricesSub?.cancel();
     super.dispose();
   }
-  bool _hasPrice(String list) => list == Catalog.treatments || list == Catalog.procedures;
+  // تەنها کردارەکانی پەرستار نرخیان هەیە؛ خزمەتگوزارییەکان تەنها داواکارین
+  bool _hasPrice(String list) => list == Catalog.procedures;
 
   Future<void> _run(Future<void> Function() action, {String? success}) async {
     try {

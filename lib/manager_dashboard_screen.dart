@@ -117,6 +117,11 @@ class ManagerDashboardScreen extends StatelessWidget {
           actions: [
             NotificationBell(create: FirebaseService.streamManagerNotifications, viewer: CaseViewer.manager),
             IconButton(
+              icon: const Icon(Icons.history_edu),
+              tooltip: 'تۆماری کارەکان (کێ چی کرد)',
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AuditLogScreen())),
+            ),
+            IconButton(
               icon: const Icon(Icons.bar_chart),
               tooltip: 'ڕاپۆرتەکان',
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen())),

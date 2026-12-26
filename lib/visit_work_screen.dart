@@ -116,20 +116,15 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
     if (i >= 0) _bill.removeAt(i).dispose();
   }
 
-  // ئەگەر حسابات هێشتا دروست نەکرابوو: خزمەتگوزارییەکان و فەحسەکان بە نرخی بنەڕەتی
+  // ئەگەر حسابات هێشتا دروست نەکرابوو: تەنها کردارەکانی پەرستار (و فەحسی تاقیگە) بە نرخی بنەڕەتی.
+  // خزمەتگوزارییەکانی داواکاری نرخیان نییە؛ تەنها داواکارین.
   void _seedBill() {
-    final ids = (widget.caseData['serviceIds'] as List?) ?? const [];
     final names = (widget.caseData['services'] as List?) ?? const [];
     if (_isLabCase) {
       final testIds = (widget.caseData['labTestIds'] as List?) ?? const [];
       for (var i = 0; i < names.length; i++) {
         final id = i < testIds.length ? testIds[i].toString() : '';
         _addLine(names[i].toString(), _labPrices[id] ?? 0, source: 'lab', refId: id.isEmpty ? names[i].toString() : id);
-      }
-    } else {
-      for (var i = 0; i < names.length; i++) {
-        final id = i < ids.length ? ids[i].toString() : '';
-        _addLine(names[i].toString(), _servicePrices[id] ?? 0, source: 'service', refId: id.isEmpty ? names[i].toString() : id);
       }
     }
     for (final pid in _procedures.keys) {
@@ -267,7 +262,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      await FirebaseService.saveVisitWork(widget.caseId, widget.visitId, _collectWork());
+      await FirebaseService.saveVisitWork(widget.caseId, widget.visitId, _collectWork(), log: true);
       await FirebaseService.saveBilling(widget.caseId, widget.visitId, _billingMap(), _visit);
       if (mounted) _snack('پاشەکەوت کرا ✓', Colors.green);
     } catch (e) {
@@ -303,10 +298,10 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
     try {
       final work = _collectWork();
       await FirebaseService.saveBilling(widget.caseId, widget.visitId, _billingMap(), _visit);
-      await FirebaseService.enterPaymentStage(widget.caseId, widget.visitId, work);
+      await FirebaseService.enterPaymentStage(widget.caseId, widget.visitId, work, patientName: (widget.caseData['patientName'] ?? '').toString());
       final d = await FirebaseService.visitsOf(widget.caseId).doc(widget.visitId).get();
       _visit = d.data() ?? _visit;
-      if (mounted) _snack('قۆناغی پارەدان. تکایە لە ماوەی ${FirebaseService.closeMinutes} خولەکدا فایلەکە دابخە.', Colors.blue);
+      if (mounted) _snack('قۆناغی پارەدان: نرخی کۆتایی ببینە، پارە وەربگرە و واسڵ دەربکە.', Colors.blue);
     } catch (e) {
       if (mounted) _snack('هەڵە: $e', Colors.red);
     }
@@ -356,8 +351,11 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
     try {
       if (_receiptNo.isEmpty) _receiptNo = FirebaseService.newReceiptNo();
       _receiptAt = Timestamp.now();
-      await FirebaseService.saveBilling(widget.caseId, widget.visitId, _billingMap(), _visit);
-      if (mounted) _showReceipt();
+      _visit['closeDeadline'] = await FirebaseService.issueReceipt(widget.caseId, widget.visitId, _billingMap(), _visit);
+      if (mounted) {
+        _snack('واسڵ تۆمار کرا ✓ تکایە لە ماوەی ${FirebaseService.closeMinutes} خولەکدا فایلەکە دابخە', Colors.green);
+        _showReceipt();
+      }
     } catch (e) {
       if (mounted) _snack('هەڵە: $e', Colors.red);
     }
@@ -889,8 +887,8 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Text(
                         minutesLeft > 0
-                            ? '⏱ $minutesLeft خولەک ماوە بۆ داخستنی فایل'
-                            : '⚠️ کاتی ${FirebaseService.closeMinutes} خولەک تەواو بوو. لە کاتی داخستندا هۆکار بنووسە.',
+                            ? '⏱ $minutesLeft خولەک ماوە بۆ داخستنی فایل (دوای واسڵ)'
+                            : '⚠️ کاتی ${FirebaseService.closeMinutes} خولەک تەواو بوو؛ فایلەکە بە خۆکار دادەخرێت.',
                         style: TextStyle(color: minutesLeft > 0 ? Colors.orange : Colors.red, fontWeight: FontWeight.bold),
                       ),
                     ),

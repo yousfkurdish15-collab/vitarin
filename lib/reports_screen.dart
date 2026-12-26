@@ -176,34 +176,54 @@ class _ReportsScreenState extends State<ReportsScreen> {
 class AuditLogScreen extends StatelessWidget {
   const AuditLogScreen({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(backgroundColor: _teal, title: const Text('تۆماری کردارەکان'), centerTitle: true),
-      body: LiveQuery(
-        create: FirebaseService.streamAuditLogs,
+  Widget _list(Stream<QuerySnapshot<Map<String, dynamic>>> Function() create, {required bool activity}) => LiveQuery(
+        create: create,
         builder: (context, snap) {
           if (snap.hasError) return Center(child: Text('هەڵە: ${snap.error}'));
           if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: _teal));
           final docs = snap.data!.docs;
-          if (docs.isEmpty) return const Center(child: Text('هیچ کردارێک تۆمار نەکراوە', style: TextStyle(color: Colors.grey)));
+          if (docs.isEmpty) return const Center(child: Text('هیچ کارێک تۆمار نەکراوە', style: TextStyle(color: Colors.grey)));
           return ListView.builder(
             padding: const EdgeInsets.all(10),
             itemCount: docs.length,
             itemBuilder: (context, i) {
               final a = docs[i].data();
+              final who = activity ? '👤 ${a['byName'] ?? ''}${(a['byRole'] ?? '').toString().isNotEmpty ? ' (${a['byRole']})' : ''}\n' : '';
+              final details = (a['details'] ?? '').toString();
               return Card(
                 child: ListTile(
                   leading: const Icon(Icons.history_edu, color: _teal),
                   title: Text((a['action'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text('${a['details'] ?? ''}\n${AppStore.formatTimestamp(a['createdAt'])}'),
+                  subtitle: Text('$who${details.isNotEmpty ? '$details\n' : ''}${AppStore.formatTimestamp(a['createdAt'])}'),
                   isThreeLine: true,
                 ),
               );
             },
           );
         },
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8F9FA),
+        appBar: AppBar(
+          backgroundColor: _teal,
+          title: const Text('تۆماری کارەکان'),
+          centerTitle: true,
+          bottom: const TabBar(
+            indicatorColor: Colors.white,
+            labelColor: Colors.white,
+            unselectedLabelColor: Colors.white70,
+            tabs: [Tab(text: 'هەموو کارەکان (کێ چی کرد)'), Tab(text: 'کردارەکانی بەڕێوەبەر')],
+          ),
+        ),
+        body: TabBarView(children: [
+          _list(FirebaseService.streamActivityLogs, activity: true),
+          _list(FirebaseService.streamAuditLogs, activity: false),
+        ]),
       ),
     );
   }

@@ -36,6 +36,7 @@ enum AuthResult {
   phoneExists,
   emailExists, // ئەم ئیمەیڵە پێشتر بۆ ئەکاونتێکی تر تۆمار کراوە
   emailNotVerified, // ئیمەیڵەکە هێشتا بە لینک پشتڕاست نەکراوەتەوە
+  cooldown, // ئەکاونتێک بەم ژمارە/ئیمەیڵە لە ٢٤ کاتژمێری ڕابردوودا سڕایەوە
   phoneNotVerified, // ژمارەکە بە کۆدی SMS پشتڕاست نەکراوەتەوە
   blocked,
   notFound,
@@ -121,6 +122,17 @@ class FirebaseService {
   static CollectionReference<Map<String, dynamic>> get blockedNames => _db.collection('blockedNames');
   static CollectionReference<Map<String, dynamic>> get adminPermissions => _db.collection('adminPermissions');
   static CollectionReference<Map<String, dynamic>> get auditLogs => _db.collection('auditLogs');
+  // تۆماری هەموو کارەکان: کێ، چی، کەی (تەنها بەڕێوەبەر دەیبینێت)
+  static CollectionReference<Map<String, dynamic>> get activityLogs => _db.collection('activityLogs');
+  // هۆکاری دانەخستن بۆ ئەو سەردانانەی بە خۆکار داخران (ستاف دەبێت بینووسێت)
+  static CollectionReference<Map<String, dynamic>> get lateNotes => _db.collection('lateNotes');
+  // ٢٤ کاتژمێر دوای سڕینەوەی ئەکاونت: p_07xxxxxxxxx و e_email
+  static CollectionReference<Map<String, dynamic>> get cooldowns => _db.collection('cooldowns');
+  static const int cooldownHours = 24;
+
+  // ئەو کەسەی ئێستا لە ژوورەوەیە (بۆ تۆماری کارەکان)
+  static String _actorName = '';
+  static String _actorRole = '';
   // کۆدی چوونەژوورەوەی هەر ئادمینێک (تەنها بەڕێوەبەر دەیبینێت و دەیگۆڕێت)
   static CollectionReference<Map<String, dynamic>> get adminCodes => _db.collection('adminCodes');
   // دانیشتنی ئادمین: تەنها کاتێک دروست دەبێت کە کۆدەکە ڕاست بێت (لە یاساکانی Firestore پشکنراوە)
@@ -189,10 +201,33 @@ class FirebaseService {
       if (await isBlocked(AppStore.canonicalPhone(draft.phone), AppStore.normalizeName(draft.name))) {
         return const AuthOutcome(AuthResult.blocked);
       }
+      final left = await cooldownLeft(draft.phone, draft.email);
+      if (left != null) return AuthOutcome(AuthResult.cooldown, message: _hoursText(left));
       return null;
     } catch (_) {
       return const AuthOutcome(AuthResult.network);
     }
+  }
+
+  // ئەگەر ئەکاونتێک بەم ژمارە یان ئیمەیڵە لە ٢٤ کاتژمێری ڕابردوودا سڕابێتەوە، ماوەی ماوە
+  static Future<Duration?> cooldownLeft(String phone, String email) async {
+    final keys = ['p_${AppStore.canonicalPhone(phone)}', if (email.trim().isNotEmpty) 'e_${email.trim().toLowerCase()}'];
+    Duration? longest;
+    for (final k in keys) {
+      final d = await cooldowns.doc(k).get();
+      final until = d.data()?['until'];
+      if (until is Timestamp) {
+        final left = until.toDate().difference(DateTime.now());
+        if (left > Duration.zero && (longest == null || left > longest)) longest = left;
+      }
+    }
+    return longest;
+  }
+
+  static String _hoursText(Duration d) {
+    final h = d.inHours;
+    final m = d.inMinutes % 60;
+    return h > 0 ? '$h کاتژمێر و $m خولەک' : '$m خولەک';
   }
 
   // ئەکاونتێکی تەنها-مۆبایل کە لە کاتی تۆمارکردن یان لەبیرچوونی پاسۆرد دروست بووە و بەکار نایەت
@@ -255,7 +290,27 @@ class FirebaseService {
 
   // ---------------------------------------------------------------- تۆماری کردارەکان و ئاگادارکردنەوە
   // تۆماری کردارە گرنگەکانی بەڕێوەبەر (بەپێی بەڵگەنامە: audit log)
+  static Future<void> activity(String action, String details, {String caseId = ''}) async {
+    final uid = currentUid;
+    if (uid == null) return;
+    try {
+      await activityLogs.add({
+        'byUid': uid,
+        'byName': _actorName,
+        'byRole': _actorRole,
+        'action': action,
+        'details': details,
+        'caseId': caseId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {}
+  }
+
+  static Stream<QuerySnapshot<Map<String, dynamic>>> streamActivityLogs() =>
+      activityLogs.orderBy('createdAt', descending: true).limit(300).snapshots();
+
   static Future<void> audit(String action, String details, {String targetId = ''}) async {
+    await activity(action, details, caseId: targetId);
     try {
       await auditLogs.add({
         'action': action,
@@ -412,6 +467,8 @@ class FirebaseService {
         rethrow;
       }
       if (draft.email.isNotEmpty) await sendEmailVerificationLink(draft.email);
+      _setActor(draft);
+      await activity(draft.role == 'patient' ? 'خۆتۆمارکردنی نەخۆش' : 'داواکاری تۆمارکردنی ستاف', '${draft.name} (${draft.phone})');
       return AuthOutcome(AuthResult.ok, account: draft);
     } on FirebaseAuthException catch (e) {
       return AuthOutcome(_authError(e), message: e.message);
@@ -509,6 +566,7 @@ class FirebaseService {
         await _auth.signOut();
         return const AuthOutcome(AuthResult.notManager);
       }
+      await _setManagerActor(cred.user!.uid);
       return const AuthOutcome(AuthResult.manager);
     } on FirebaseAuthException catch (e) {
       return AuthOutcome(_authError(e), message: e.message);
@@ -522,7 +580,10 @@ class FirebaseService {
     final user = _auth.currentUser;
     if (user == null) return null;
     try {
-      if ((await admins.doc(user.uid).get()).exists) return const AuthOutcome(AuthResult.manager);
+      if ((await admins.doc(user.uid).get()).exists) {
+        await _setManagerActor(user.uid);
+        return const AuthOutcome(AuthResult.manager);
+      }
       final outcome = await _loadSignedInUser(user);
       // ئادمین تەنها ئەگەر دانیشتنێکی ڕاستی هەبێت (بە کۆد چووبێتە ژوورەوە)
       if (_isAdminAccount(outcome) && !(await adminSessions.doc(user.uid).get()).exists) {
@@ -535,6 +596,21 @@ class FirebaseService {
     }
   }
 
+  static Future<void> _setManagerActor(String uid) async {
+    try {
+      final d = await admins.doc(uid).get();
+      _actorName = (d.data()?['name'] ?? 'بەڕێوەبەر').toString();
+    } catch (_) {
+      _actorName = 'بەڕێوەبەر';
+    }
+    _actorRole = 'بەڕێوەبەر';
+  }
+
+  static void _setActor(UserAccount a) {
+    _actorName = a.name;
+    _actorRole = a.role == 'patient' ? 'نەخۆش' : Catalog.nameOf(Catalog.staffRoles, a.staffRole, 'ku');
+  }
+
   static Future<AuthOutcome> _loadSignedInUser(User user) async {
     final doc = await users.doc(user.uid).get();
     if (!doc.exists) {
@@ -542,6 +618,7 @@ class FirebaseService {
       return const AuthOutcome(AuthResult.notFound);
     }
     final account = UserAccount.fromMap(doc.id, doc.data()!);
+    _setActor(account);
     if (account.blocked) {
       await _auth.signOut();
       return const AuthOutcome(AuthResult.blocked);
@@ -601,7 +678,20 @@ class FirebaseService {
     if (error != null) return error;
     final user = _auth.currentUser!;
     try {
-      await users.doc(user.uid).update({'deleted': true, 'deletedAt': FieldValue.serverTimestamp()});
+      final me = (await users.doc(user.uid).get()).data() ?? {};
+      final phone = (me['phone'] ?? '').toString();
+      final email = (me['email'] ?? '').toString().toLowerCase();
+      final until = Timestamp.fromDate(DateTime.now().add(const Duration(hours: cooldownHours)));
+      await activity('سڕینەوەی ئەکاونت', '${me['name'] ?? ''} ($phone)');
+      // بۆ ماوەی ٢٤ کاتژمێر هەمان ژمارە و ئیمەیڵ ناتوانرێت دووبارە تۆمار بکرێت
+      final batch = _db.batch();
+      if (phone.isNotEmpty) batch.set(cooldowns.doc('p_$phone'), {'uid': user.uid, 'until': until});
+      if (email.isNotEmpty) {
+        batch.set(cooldowns.doc('e_$email'), {'uid': user.uid, 'until': until});
+        batch.delete(emailLogins.doc(email));
+      }
+      batch.update(users.doc(user.uid), {'deleted': true, 'deletedAt': FieldValue.serverTimestamp()});
+      await batch.commit();
       await user.delete();
       return null;
     } on FirebaseAuthException catch (e) {
@@ -719,6 +809,7 @@ class FirebaseService {
       'createdAt': FieldValue.serverTimestamp(),
       'retainUntil': AppStore.retainUntilFromNow(),
     });
+    await activity('ناردنی داواکاری نوێ', '${patient.name}: ${services.join('، ')}', caseId: ref.id);
     await notify(audience: 'managers', title: 'داواکاری نوێی نەخۆش', body: '${patient.name}: ${services.join('، ')}', caseId: ref.id);
   }
 
@@ -840,6 +931,7 @@ class FirebaseService {
       batch.update(cases.doc(caseId), _resetAssignment(visitCount));
     }
     await batch.commit();
+    await activity(accept ? 'قبوڵکردنی سەردان' : 'ڕەتکردنەوەی سەردان', patientName, caseId: caseId);
     await notify(
       audience: 'managers',
       title: accept ? 'ستاف داواکارییەکەی قبوڵ کرد' : 'ستاف داواکارییەکەی ڕەتکردەوە',
@@ -877,23 +969,49 @@ class FirebaseService {
   }
 
   // ستاف: کردنەوەی فایل = دەستپێکردنی سەردان
-  static Future<void> startVisit(String caseId, String visitId) => visitsOf(caseId).doc(visitId).update({
-        'stage': VisitStage.working,
-        'openedAt': FieldValue.serverTimestamp(),
-      });
+  static Future<void> startVisit(String caseId, String visitId) async {
+    await visitsOf(caseId).doc(visitId).update({
+      'stage': VisitStage.working,
+      'openedAt': FieldValue.serverTimestamp(),
+    });
+    await activity('دەستپێکردنی سەردان (کردنەوەی فایل)', '', caseId: caseId);
+  }
 
   // ستاف: پاشەکەوتکردنی کارەکان (پێوانەکان، کردارەکان، دەرمان، تێبینی، وێنە، پشکنینەکان)
-  static Future<void> saveVisitWork(String caseId, String visitId, Map<String, dynamic> work) =>
-      visitsOf(caseId).doc(visitId).update(work);
+  static Future<void> saveVisitWork(String caseId, String visitId, Map<String, dynamic> work, {bool log = false}) async {
+    await visitsOf(caseId).doc(visitId).update(work);
+    if (log) await activity('پاشەکەوتکردنی کاری سەردان', '', caseId: caseId);
+  }
 
   // ستاف: چوونە قۆناغی پارەدان؛ لێرەوە یاسای ١٥ خولەک دەست پێدەکات
-  static Future<void> enterPaymentStage(String caseId, String visitId, Map<String, dynamic> work) =>
-      visitsOf(caseId).doc(visitId).update({
-        ...work,
-        'stage': VisitStage.payment,
-        'closeRequestedAt': FieldValue.serverTimestamp(),
-        'closeDeadline': _inMinutes(closeMinutes),
-      });
+  static Future<void> enterPaymentStage(String caseId, String visitId, Map<String, dynamic> work, {String patientName = ''}) async {
+    await visitsOf(caseId).doc(visitId).update({
+      ...work,
+      'stage': VisitStage.payment,
+      'closeRequestedAt': FieldValue.serverTimestamp(),
+    });
+    await activity('تەواوبوونی کار ← قۆناغی پارەدان', patientName, caseId: caseId);
+  }
+
+  // واسڵ: دوای وەرگرتنی پارە؛ لێرەوە یاسای ١٥ خولەک دەست پێدەکات
+  static Future<Timestamp> issueReceipt(String caseId, String visitId, Map<String, dynamic> bill, Map<String, dynamic> visitData) async {
+    final deadline = visitData['closeDeadline'] is Timestamp ? visitData['closeDeadline'] as Timestamp : _inMinutes(closeMinutes);
+    await saveBilling(caseId, visitId, bill, visitData);
+    await visitsOf(caseId).doc(visitId).update({'closeDeadline': deadline});
+    await activity('دەرکردنی واسڵ ${bill['receiptNo'] ?? ''}',
+        '${bill['patientName'] ?? ''} — کۆ: ${billingTotal(bill).toStringAsFixed(0)} · وەرگیراو: ${((bill['received'] as num?) ?? 0).toStringAsFixed(0)} دینار',
+        caseId: caseId);
+    return deadline;
+  }
+
+  // ستاف: نووسینی هۆکاری دانەخستن بۆ سەردانی داخراوی خۆکار
+  static Stream<QuerySnapshot<Map<String, dynamic>>> streamMyPendingLateNotes(String staffUid) =>
+      lateNotes.where('staffUid', isEqualTo: staffUid).where('reason', isEqualTo: '').snapshots();
+
+  static Future<void> answerLateNote(String visitId, String reason, String patientName) async {
+    await lateNotes.doc(visitId).update({'reason': reason, 'answeredAt': FieldValue.serverTimestamp()});
+    await activity('هۆکاری دانەخستنی فایل', '$patientName: $reason');
+  }
 
   // ---------------------------------------------------------------- حسابات
   static Future<Map<String, num>> loadServicePrices() async {
@@ -966,9 +1084,21 @@ class FirebaseService {
       billing: bill,
       note: (visitData['note'] ?? '').toString(),
       followUp: fu is Map ? Map<String, dynamic>.from(fu) : null,
-      lateReason: 'داخستنی خۆکار: لە ماوەی $closeMinutes خولەکدا دانەخرا',
+      lateReason: 'داخستنی خۆکار: لە ماوەی $closeMinutes خولەکدا دوای واسڵ دانەخرا',
       autoClosed: true,
     );
+    try {
+      await lateNotes.doc(visitId).set({
+        'staffUid': visitData['staffUid'] ?? '',
+        'staffName': visitData['staffName'] ?? '',
+        'caseId': caseId,
+        'visitId': visitId,
+        'patientName': caseData['patientName'] ?? '',
+        'reason': '',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {}
+    await activity('داخستنی خۆکاری فایل (١٥ خولەک دوای واسڵ)', '${caseData['patientName'] ?? ''} — ستاف: ${visitData['staffName'] ?? ''}', caseId: caseId);
     return true;
   }
 
@@ -1058,6 +1188,9 @@ class FirebaseService {
       });
     }
     await batch.commit();
+    if (!autoClosed) {
+      await activity('داخستنی سەردان', '${caseData['patientName'] ?? ''}${lateReason.isNotEmpty ? ' (دواکەوتوو: $lateReason)' : ''}', caseId: caseId);
+    }
     await notify(
       audience: 'managers',
       title: lateReason.isNotEmpty ? 'سەردان بە دواکەوتن داخرا' : 'سەردان داخرا',
@@ -1105,6 +1238,7 @@ class FirebaseService {
     });
     batch.update(cases.doc(caseId), {'labStatus': LabStatus.resultsReceived, 'labResultsAt': FieldValue.serverTimestamp()});
     await batch.commit();
+    await activity('نووسینی ئەنجامی تاقیگە', patientName, caseId: caseId);
     await notify(audience: 'managers', title: 'ئەنجامی تاقیگە گەڕایەوە', body: patientName, caseId: caseId);
   }
 

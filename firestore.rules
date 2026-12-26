@@ -67,6 +67,12 @@ service cloud.firestore {
           && !exists(/databases/$(database)/documents/blockedNames/$(name));
     }
 
+    // ٢٤ کاتژمێر دوای سڕینەوەی ئەکاونت، هەمان ژمارە/ئیمەیڵ تۆمار ناکرێتەوە
+    function noCooldown(key) {
+      return !exists(/databases/$(database)/documents/cooldowns/$(key))
+        || get(/databases/$(database)/documents/cooldowns/$(key)).data.until < request.time;
+    }
+
     // هەر فایلێکی نوێ دەبێت لانیکەم نزیکەی ٣ ساڵ هەڵبگیرێت
     function keepsThreeYears() {
       return request.resource.data.retainUntil is timestamp
@@ -90,7 +96,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['uid', 'authEmail', 'verified'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.authEmail == request.auth.token.email
-        && request.resource.data.verified == false;
+        && request.resource.data.verified == false
+        && noCooldown('e_' + email);
       allow update: if signedIn()
         && request.auth.token.email == email
         && request.auth.token.email_verified == true
@@ -132,7 +139,9 @@ service cloud.firestore {
         && !('blocked' in request.resource.data)
         && !('deleted' in request.resource.data)
         && !('approvedAt' in request.resource.data)
-        && notBlocked(request.resource.data.phone, request.resource.data.name);
+        && notBlocked(request.resource.data.phone, request.resource.data.name)
+        && noCooldown('p_' + request.resource.data.phone)
+        && (request.resource.data.get('email', '') == '' || noCooldown('e_' + request.resource.data.get('email', '')));
 
       // خاوەن تەنها زانیارییە کەسییەکانی خۆی دەگۆڕێت؛ ڕۆڵ، ژمارە، دۆخ و بلۆک نا
       allow update: if isManager() || (isSelf(uid)
@@ -333,6 +342,40 @@ service cloud.firestore {
       allow read: if isSelf(uid) || isManager();
       allow write: if isManager();
     }
+    // ================================================================ تۆماری هەموو کارەکان (کێ چی کرد)
+    match /activityLogs/{id} {
+      allow read: if isManager();
+      allow create: if signedIn()
+        && request.resource.data.byUid == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // هۆکاری دانەخستن: دوای داخستنی خۆکار، ستافی بەرپرسیار دەینووسێت
+    match /lateNotes/{visitId} {
+      allow read: if isManager() || (signedIn() && resource.data.staffUid == request.auth.uid);
+      allow create: if isManager() || (isActiveStaff() && request.resource.data.staffUid == request.auth.uid);
+      allow update: if signedIn()
+        && resource.data.staffUid == request.auth.uid
+        && resource.data.reason == ''
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() >= 3
+        && changedOnly(['reason', 'answeredAt']);
+      allow delete: if false;
+    }
+
+    // ٢٤ کاتژمێری دوای سڕینەوەی ئەکاونت: تەنها خاوەنی ژمارە/ئیمەیڵەکە دەینووسێت
+    match /cooldowns/{key} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if hasUserDoc()
+        && (key == 'p_' + me().phone || key == 'e_' + me().get('email', ''))
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.until is timestamp
+        && request.resource.data.until <= request.time + duration.value(25, 'h');
+      allow delete: if isManager();
+    }
+
     match /auditLogs/{id} {
       allow read, create: if isManager();
       allow create: if staffRoleIn(['role_admin']) && request.resource.data.managerUid == request.auth.uid

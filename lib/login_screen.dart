@@ -17,6 +17,8 @@ String authMessage(AuthOutcome outcome) {
       return AppLocalization.get('phone_exists');
     case AuthResult.emailExists:
       return AppLocalization.get('email_exists');
+    case AuthResult.cooldown:
+      return '${AppLocalization.get('cooldown_error')}\n${outcome.message ?? ''}';
     case AuthResult.emailNotVerified:
       return AppLocalization.get('email_not_verified');
     case AuthResult.phoneNotVerified:

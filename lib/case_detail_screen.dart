@@ -481,6 +481,16 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
     return _row('تێبینییەکان', lines.join('\n'));
   }
 
+  Widget _lateNoteView(String visitId) => FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        future: FirebaseService.lateNotes.doc(visitId).get(),
+        builder: (context, snap) {
+          final d = snap.data?.data();
+          if (d == null) return const SizedBox.shrink();
+          final reason = (d['reason'] ?? '').toString();
+          return _row('هۆکاری ستاف', reason.isEmpty ? '⏳ ${d['staffName'] ?? ''} هێشتا هۆکاری نەنووسیوە' : '${d['staffName'] ?? ''}: $reason');
+        },
+      );
+
   Widget _billingView(String visitId) => FutureBuilder<Map<String, dynamic>?>(
         future: FirebaseService.loadBilling(widget.caseId, visitId),
         builder: (context, snap) {
@@ -558,7 +568,8 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
             // حسابات: تەنها بەڕێوەبەر و ئادمین (نەخۆش هەرگیز)
             if (showMoney && visitId.isNotEmpty) _billingView(visitId),
             if (!_isPatient) _sectionNotesView(v['sectionNotes']),
-            if (v['autoClosed'] == true && !_isPatient) _row('داخستن', '⏱ بە خۆکار داخرا (${FirebaseService.closeMinutes} خولەک)'),
+            if (v['autoClosed'] == true && !_isPatient) _row('داخستن', '⏱ بە خۆکار داخرا (${FirebaseService.closeMinutes} خولەک دوای واسڵ)'),
+            if (v['autoClosed'] == true && (_isManager || _isAdmin) && visitId.isNotEmpty) _lateNoteView(visitId),
             if (v['lateClose'] == true && !_isPatient)
               _row('دواکەوتن', 'دوای ${FirebaseService.closeMinutes} خولەک داخرا: ${v['lateReason'] ?? ''}'),
             if (!_isPatient) _photos(v['photos']),
