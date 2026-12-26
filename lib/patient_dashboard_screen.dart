@@ -9,6 +9,7 @@ import 'file_screen.dart'; // پێشتر ناوی فایلەکە File_Screen.dar
 import 'treatment_screen.dart';
 import 'laboratory_screen.dart';
 import 'patient_cases_screen.dart';
+import 'emergency_screens.dart';
 
 class PatientDashboardScreen extends StatefulWidget {
   final UserAccount account;
@@ -71,6 +72,8 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
       textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         body: IndexedStack(index: _currentIndex, children: screens),
+        // دوگمەی سووری فریاکەوتن لە هەموو تابەکاندا دیارە
+        floatingActionButton: EmergencyFab(account: user),
         bottomNavigationBar: BottomNavigationBar(
           currentIndex: _currentIndex,
           selectedItemColor: const Color(0xFF2C7A7B),

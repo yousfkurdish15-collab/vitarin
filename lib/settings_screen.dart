@@ -4,6 +4,8 @@ import 'app_store.dart';
 import 'location_helper.dart';
 import 'firebase_service.dart';
 import 'catalog.dart';
+import 'tr.dart';
+import 'contact_screens.dart';
 
 class SettingsScreen extends StatefulWidget {
   final UserAccount account;
@@ -698,6 +700,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: _showLanguageDialog,
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 25),
+          // پەیوەندی بە بەڕێوەبەرەوە: ڕەخنە و چات
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 2))],
+            ),
+            child: ListTile(
+              leading: const Icon(Icons.support_agent, color: Color(0xFF2C7A7B)),
+              title: Text(tr('پەیوەندی بە بەڕێوەبەر'), style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text(tr('ڕەخنە و گلەیی، یان قسەکردنی ڕاستەوخۆ'), style: const TextStyle(color: Colors.grey)),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ContactManagerScreen(account: widget.account))),
             ),
           ),
           const SizedBox(height: 25),

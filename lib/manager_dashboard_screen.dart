@@ -15,6 +15,9 @@ import 'reports_screen.dart';
 import 'language_button.dart';
 import 'confirm_delete.dart';
 import 'tr.dart';
+import 'emergency_screens.dart';
+import 'contact_service.dart';
+import 'contact_screens.dart';
 
 // داشبۆردی بەڕێوەبەر — هەموو داتاکان ڕاستەوخۆ لە Firestore دێن و خۆکارانە نوێ دەبنەوە.
 // هەر تابێک ویجێتی خۆی هەیە و stream ـی خۆی دروست دەکات، بۆ ئەوەی کاتێک لە نێوان
@@ -118,6 +121,13 @@ class ManagerDashboardScreen extends StatelessWidget {
           title: Text(tr('داشبۆردی بەڕێوەبەر - ڤیتارین')),
           centerTitle: true,
           actions: [
+            IconButton(
+              icon: const Icon(Icons.emergency, color: Color(0xFFFFCDD2)),
+              tooltip: tr('🚨 فریاکەوتنەکان'),
+              onPressed: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => EmergencyListScreen(byName: tr('بەڕێوەبەر'), manager: true))),
+            ),
+            const ChatInboxButton(),
             NotificationBell(create: FirebaseService.streamManagerNotifications, viewer: CaseViewer.manager),
             const LanguageButton(),
             IconButton(
@@ -156,16 +166,21 @@ class ManagerDashboardScreen extends StatelessWidget {
             ],
           ),
         ),
-        body: TabBarView(
-          children: [
-            _UsersTab(),
-            _StaffRequestsTab(),
-            _CasesTab(),
-            _PatientFilesTab(),
-            _LabTestsTab(),
-            CatalogEditorTab(),
-          ],
-        ),
+        body: Column(children: [
+          EmergencyBanner(create: ContactService.streamActiveEmergencies, byName: tr('بەڕێوەبەر'), manager: true),
+          Expanded(
+            child: TabBarView(
+              children: [
+                _UsersTab(),
+                _StaffRequestsTab(),
+                _CasesTab(),
+                _PatientFilesTab(),
+                _LabTestsTab(),
+                CatalogEditorTab(),
+              ],
+            ),
+          ),
+        ]),
       ),
     );
   }

@@ -376,6 +376,61 @@ service cloud.firestore {
       allow delete: if isManager();
     }
 
+    // ================================================================ پەیوەندی نەخۆش بە بەڕێوەبەرەوە (ڕەخنە و چات)
+    match /conversations/{cid} {
+      allow read: if isManager() || (signedIn() && resource.data.patientUid == request.auth.uid);
+      allow create: if isActivePatient()
+        && request.resource.data.patientUid == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.type in ['chat', 'complaint'];
+      allow update: if isManager()
+        || (signedIn() && resource.data.patientUid == request.auth.uid
+            && resource.data.status == 'open'
+            && changedOnly(['lastText', 'lastAt', 'unreadManager', 'unreadPatient']));
+      allow delete: if isManager();
+
+      match /messages/{mid} {
+        function conv() {
+          return get(/databases/$(database)/documents/conversations/$(cid)).data;
+        }
+        allow read: if isManager() || (signedIn() && conv().patientUid == request.auth.uid);
+        allow create: if request.resource.data.senderUid == request.auth.uid
+          && ((isManager() && request.resource.data.fromManager == true)
+              || (signedIn() && request.resource.data.fromManager == false
+                  && (!exists(/databases/$(database)/documents/conversations/$(cid))
+                      ? getAfter(/databases/$(database)/documents/conversations/$(cid)).data.patientUid == request.auth.uid
+                      : (conv().patientUid == request.auth.uid && conv().status == 'open'))));
+        allow update: if false;
+        allow delete: if isManager();
+      }
+    }
+
+    // ================================================================ فریاکەوتنی خێرا
+    function canHandleEmergency() {
+      return isManager() || (staffRoleIn(['role_admin']) && adminSessionValid());
+    }
+    match /emergencies/{id} {
+      allow create: if isActivePatient()
+        && request.resource.data.patientUid == request.auth.uid
+        && request.resource.data.status == 'new'
+        && request.resource.data.alertedUids.size() == 0;
+      allow read: if canHandleEmergency()
+        || (signedIn() && resource.data.patientUid == request.auth.uid)
+        || (isActiveStaff() && request.auth.uid in resource.data.alertedUids);
+      allow update: if canHandleEmergency()
+        || (isActiveStaff() && request.auth.uid in resource.data.alertedUids
+            && changedOnly(['readyUids', 'readyNames', 'updatedAt'])
+            && request.resource.data.readyUids.hasAll(resource.data.readyUids)
+            && request.resource.data.readyUids.removeAll(resource.data.readyUids).hasOnly([request.auth.uid]));
+      allow delete: if isManager();
+    }
+
+    // ستافی خەفەر: بەڕێوەبەر دیاری دەکات، ئادمین دەیبینێت
+    match /onDuty/{uid} {
+      allow read: if canHandleEmergency() || isSelf(uid);
+      allow write: if isManager();
+    }
+
     match /auditLogs/{id} {
       allow read, create: if isManager();
       allow create: if staffRoleIn(['role_admin']) && request.resource.data.managerUid == request.auth.uid

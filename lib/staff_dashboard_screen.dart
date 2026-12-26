@@ -16,6 +16,8 @@ import 'live_query.dart';
 import 'notifications_screen.dart';
 import 'patient_record_screen.dart';
 import 'tr.dart';
+import 'emergency_screens.dart';
+import 'contact_service.dart';
 
 const Color _teal = Color(0xFF2C7A7B);
 
@@ -297,6 +299,13 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                   viewer: CaseViewer.staff,
                   staffAccount: widget.account,
                 ),
+                if (_isAdminRole)
+                  IconButton(
+                    icon: const Icon(Icons.emergency, color: Color(0xFFFFCDD2)),
+                    tooltip: tr('🚨 فریاکەوتنەکان'),
+                    onPressed: () => Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => EmergencyListScreen(byName: widget.account.name, manager: false))),
+                  ),
                 const LanguageButton(),
                 IconButton(icon: const Icon(Icons.logout), tooltip: tr('دەرچوون'), onPressed: _logout),
               ],
@@ -312,6 +321,8 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             ),
             body: Column(
               children: [
+                if (_isAdminRole) EmergencyBanner(create: ContactService.streamActiveEmergencies, byName: widget.account.name),
+                EmergencyBanner(create: () => ContactService.streamStaffEmergencies(widget.account.uid), staff: widget.account),
                 _lateNotesBanner(),
                 Expanded(child: tabs.length > 1 ? TabBarView(children: views) : views.first),
               ],
