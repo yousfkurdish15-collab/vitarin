@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart'; // ئەم فایلە بە فەرمانی `flutterfire configure` دروست دەبێت
 import 'splash_screen.dart';
@@ -13,7 +14,18 @@ class AppLocalization {
   // ValueNotifier بۆ ئەوەی کاتێک زمان دەگۆڕێت، ئاراستەی هەموو ئەپەکە (RTL/LTR) خۆکارانە بگۆڕێت
   static final ValueNotifier<String> language = ValueNotifier<String>('ku');
   static String get currentLang => language.value;
-  static set currentLang(String value) => language.value = value;
+  static set currentLang(String value) {
+    language.value = value;
+    // زمانەکە بیر دەمێنێت بۆ جاری داهاتوو
+    SharedPreferences.getInstance().then((p) => p.setString('lang', value)).catchError((_) => true);
+  }
+
+  static Future<void> loadSaved() async {
+    try {
+      final saved = (await SharedPreferences.getInstance()).getString('lang');
+      if (saved == 'ku' || saved == 'ar' || saved == 'en') language.value = saved!;
+    } catch (_) {}
+  }
 
   static final Map<String, Map<String, String>> translations = {
     'ku': {
@@ -756,6 +768,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   Catalog.start(); // گوێگرتن لە لیستە گۆڕاوەکان (چارەسەر، نەخۆشی، ...)
+  await AppLocalization.loadSaved();
   runApp(const MyApp());
 }
 

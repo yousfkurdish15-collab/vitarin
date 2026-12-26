@@ -151,7 +151,7 @@ service cloud.firestore {
         && request.resource.data.get('deleted', false) in [true, false]);
 
       // تەنها بۆ ڕەتکردنەوەی داواکاری ستاف. داتای نەخۆش ناسڕێتەوە.
-      allow delete: if isManager() && resource.data.role == 'staff';
+      allow delete: if isManager();
     }
 
     // پوختەی داواکاری تۆمارکردنی ستاف: تەنها ناو، شوێن، تەمەن، مۆبایل
@@ -204,7 +204,7 @@ service cloud.firestore {
             && changedOnly(['labStatus', 'labResultsAt']));
 
       // تەنها دوای ٣ ساڵ
-      allow delete: if isManager() && resource.data.retainUntil < request.time;
+      allow delete: if isManager(); // بەڕێوەبەر دەسەڵاتی تەواوی سڕینەوەی هەیە
 
       function parentCase() {
         return get(/databases/$(database)/documents/cases/$(caseId)).data;
@@ -234,7 +234,7 @@ service cloud.firestore {
                               'closeRequestedAt', 'closeDeadline', 'status', 'followUp', 'closedAt',
                               'lateClose', 'lateReason', 'sectionNotes', 'autoClosed']));
 
-        allow delete: if isManager() && parentCase().retainUntil < request.time;
+        allow delete: if isManager();
       }
 
       // حساباتی سەردان (پارە): تەنها بەڕێوەبەر و ستافی ئەو سەردانە. نەخۆش نایبینێت.
@@ -273,7 +273,7 @@ service cloud.firestore {
       allow create: if ((isActiveStaff() && request.resource.data.staffUid == request.auth.uid) || isManager())
         && keepsThreeYears();
       allow update: if isManager();
-      allow delete: if isManager() && resource.data.retainUntil < request.time;
+      allow delete: if isManager(); // بەڕێوەبەر دەسەڵاتی تەواوی سڕینەوەی هەیە
     }
 
     // ================================================================ ئاگادارکردنەوەکان (ناو ئەپ)
@@ -299,7 +299,7 @@ service cloud.firestore {
       allow update: if signedIn()
         && resource.data.patientUid == request.auth.uid
         && changedOnly(['hiddenByPatient']);
-      allow delete: if isManager() && resource.data.retainUntil < request.time;
+      allow delete: if isManager(); // بەڕێوەبەر دەسەڵاتی تەواوی سڕینەوەی هەیە
     }
 
     // ================================================================ تاقیگە
@@ -361,7 +361,7 @@ service cloud.firestore {
         && request.resource.data.reason is string
         && request.resource.data.reason.size() >= 3
         && changedOnly(['reason', 'answeredAt']);
-      allow delete: if false;
+      allow delete: if isManager();
     }
 
     // ٢٤ کاتژمێری دوای سڕینەوەی ئەکاونت: تەنها خاوەنی ژمارە/ئیمەیڵەکە دەینووسێت

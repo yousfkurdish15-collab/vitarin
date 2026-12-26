@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'catalog.dart';
 import 'app_store.dart';
 import 'firebase_service.dart';
+import 'confirm_delete.dart';
 
 const Color _teal = Color(0xFF2C7A7B);
 
@@ -258,6 +259,16 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                                 IconButton(
                                   icon: const Icon(Icons.arrow_downward, size: 20),
                                   onPressed: index == items.length - 1 ? null : () => _run(() => Catalog.move(item, 1)),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.delete_forever, color: Colors.red),
+                                  tooltip: 'سڕینەوەی تەواو',
+                                  onPressed: () async {
+                                    final ok = await confirmDelete(context,
+                                        title: 'سڕینەوەی «${item.nameKu}»',
+                                        body: 'ئەم خاڵە بە تەواوی لە لیستەکە دەسڕدرێتەوە. (بۆ هێشتنەوەی ناوی لە فایلە کۆنەکان، دەتوانیت لە جیاتی ئەوە بیشاریتەوە.)');
+                                    if (ok) _run(() => Catalog.delete(item), success: 'خاڵەکە سڕایەوە');
+                                  },
                                 ),
                                 IconButton(
                                   icon: Icon(item.active ? Icons.visibility_off : Icons.visibility,

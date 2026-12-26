@@ -15,6 +15,7 @@ import 'app_store.dart';
 import 'catalog.dart';
 import 'firebase_service.dart';
 import 'visit_work_screen.dart';
+import 'confirm_delete.dart';
 
 enum CaseViewer { patient, manager, admin, staff, lab }
 
@@ -587,6 +588,27 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
         backgroundColor: _teal,
         title: Text(AppLocalization.get('case_file_title')),
         centerTitle: true,
+        actions: [
+          if (_isManager)
+            IconButton(
+              icon: const Icon(Icons.delete_forever),
+              tooltip: 'سڕینەوەی ئەم فایلە',
+              onPressed: () async {
+                final ok = await confirmDelete(context,
+                    title: 'سڕینەوەی فایلی سەردان', body: 'ئەم فایلە لەگەڵ هەموو سەردان، حسابات، تاقیگە و پارەدانەکانی دەسڕدرێتەوە.');
+                if (!ok || !mounted) return;
+                final messenger = ScaffoldMessenger.of(context);
+                final nav = Navigator.of(context);
+                try {
+                  await FirebaseService.deleteCaseCompletely(widget.caseId, '');
+                  messenger.showSnackBar(const SnackBar(content: Text('فایلەکە سڕایەوە'), backgroundColor: Colors.green));
+                  nav.pop();
+                } catch (e) {
+                  messenger.showSnackBar(SnackBar(content: Text('هەڵە: $e'), backgroundColor: Colors.red));
+                }
+              },
+            ),
+        ],
       ),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: _caseStream,

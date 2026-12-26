@@ -7,6 +7,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'main.dart';
+import 'language_button.dart';
 import 'app_store.dart';
 import 'catalog.dart';
 import 'case_detail_screen.dart';
@@ -296,6 +297,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                   viewer: CaseViewer.staff,
                   staffAccount: widget.account,
                 ),
+                const LanguageButton(),
                 IconButton(icon: const Icon(Icons.logout), tooltip: 'دەرچوون', onPressed: _logout),
               ],
               bottom: tabs.length > 1

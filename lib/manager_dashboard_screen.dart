@@ -12,6 +12,8 @@ import 'case_detail_screen.dart';
 import 'patient_record_screen.dart';
 import 'notifications_screen.dart';
 import 'reports_screen.dart';
+import 'language_button.dart';
+import 'confirm_delete.dart';
 
 // داشبۆردی بەڕێوەبەر — هەموو داتاکان ڕاستەوخۆ لە Firestore دێن و خۆکارانە نوێ دەبنەوە.
 // هەر تابێک ویجێتی خۆی هەیە و stream ـی خۆی دروست دەکات، بۆ ئەوەی کاتێک لە نێوان
@@ -116,6 +118,7 @@ class ManagerDashboardScreen extends StatelessWidget {
           centerTitle: true,
           actions: [
             NotificationBell(create: FirebaseService.streamManagerNotifications, viewer: CaseViewer.manager),
+            const LanguageButton(),
             IconButton(
               icon: const Icon(Icons.history_edu),
               tooltip: 'تۆماری کارەکان (کێ چی کرد)',
@@ -306,6 +309,19 @@ class _UsersTabState extends State<_UsersTab> {
                                     tooltip: u.blocked ? 'لابردنی بلۆک' : 'بلۆککردن',
                                     onPressed: () => _confirmBlock(u),
                                   ),
+                                IconButton(
+                                  icon: const Icon(Icons.delete_forever, color: Colors.red),
+                                  tooltip: 'سڕینەوە',
+                                  onPressed: () async {
+                                    final ok = await confirmDelete(context,
+                                        title: 'سڕینەوەی ${u.name}',
+                                        body: isPatient
+                                            ? 'ئەکاونتی ئەم نەخۆشە لەگەڵ هەموو فایلی سەردان، حسابات و فایلە کەسییەکانی دەسڕدرێتەوە.'
+                                            : 'ئەکاونتی ئەم ستافە دەسڕدرێتەوە (ئەو فایلانەی کاری تێدا کردووە دەمێنن).');
+                                    if (!ok || !context.mounted) return;
+                                    _run(context, () => FirebaseService.deleteUserCompletely(u, withData: isPatient), success: '${u.name} سڕایەوە');
+                                  },
+                                ),
                               ],
                             ),
                           ),
@@ -549,15 +565,29 @@ class _PatientFilesTabState extends State<_PatientFilesTab> {
                   '${f['hiddenByPatient'] == true ? '\n(نەخۆش لە لیستی خۆی لایبردووە)' : ''}',
                 ),
                 isThreeLine: true,
-                trailing: bytes == null
-                    ? const Icon(Icons.folder_shared, color: _teal)
-                    : GestureDetector(
-                        onTap: () => _showImage(bytes),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: Image.memory(bytes, width: 48, height: 48, fit: BoxFit.cover),
-                        ),
-                      ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    bytes == null
+                        ? const Icon(Icons.folder_shared, color: _teal)
+                        : GestureDetector(
+                            onTap: () => _showImage(bytes),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: Image.memory(bytes, width: 48, height: 48, fit: BoxFit.cover),
+                            ),
+                          ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_forever, color: Colors.red),
+                      tooltip: 'سڕینەوە',
+                      onPressed: () async {
+                        final ok = await confirmDelete(context, title: 'سڕینەوەی فایل', body: 'فایلی ${f['patientName']} دەسڕدرێتەوە.');
+                        if (!ok || !context.mounted) return;
+                        _run(context, () => FirebaseService.deletePatientFile(docs[index].id, (f['patientName'] ?? '').toString()), success: 'فایلەکە سڕایەوە');
+                      },
+                    ),
+                  ],
+                ),
               ),
             );
           },

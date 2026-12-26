@@ -183,6 +183,15 @@ class Catalog {
     await _col.doc(item.id).set(item.toMap());
   }
 
+  // سڕینەوەی تەواو (بەڕێوەبەر)
+  static Future<void> delete(CatalogItem item) async {
+    await _ensureSeeded(item.list);
+    await _col.doc(item.id).delete();
+    try {
+      await FirebaseFirestore.instance.collection('servicePrices').doc(item.id).delete();
+    } catch (_) {}
+  }
+
   // شاردنەوە (نەک سڕینەوە)، بۆ ئەوەی داتای کۆن ناوەکەی بمێنێت
   static Future<void> setActive(CatalogItem item, bool active) async {
     await _ensureSeeded(item.list);

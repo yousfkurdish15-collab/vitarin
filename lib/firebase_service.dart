@@ -701,6 +701,50 @@ class FirebaseService {
     }
   }
 
+  // ---------------------------------------------------------------- بەڕێوەبەر: سڕینەوەی تەواو
+  static Future<void> _deleteRefs(List<DocumentReference> refs) async {
+    for (var i = 0; i < refs.length; i += 400) {
+      final batch = _db.batch();
+      for (final r in refs.skip(i).take(400)) {
+        batch.delete(r);
+      }
+      await batch.commit();
+    }
+  }
+
+  // فایلی سەردان لەگەڵ هەموو سەردان، حسابات، تاقیگە، پارەدان و هۆکارەکانی
+  static Future<void> deleteCaseCompletely(String caseId, String patientName, {bool log = true}) async {
+    final refs = <DocumentReference>[];
+    for (final sub in ['visits', 'billing', 'lab']) {
+      refs.addAll((await cases.doc(caseId).collection(sub).get()).docs.map((d) => d.reference));
+    }
+    refs.addAll((await payments.where('caseId', isEqualTo: caseId).get()).docs.map((d) => d.reference));
+    refs.addAll((await lateNotes.where('caseId', isEqualTo: caseId).get()).docs.map((d) => d.reference));
+    refs.add(cases.doc(caseId));
+    await _deleteRefs(refs);
+    if (log) await audit('سڕینەوەی فایلی سەردان', patientName, targetId: caseId);
+  }
+
+  static Future<void> deletePatientFile(String fileId, String patientName) async {
+    await files.doc(fileId).delete();
+    await audit('سڕینەوەی فایلی کەسی', patientName, targetId: fileId);
+  }
+
+  // بەکارهێنەر (نەخۆش یان ستاف). withData: هەموو فایل و سەردانەکانی نەخۆشیش دەسڕدرێنەوە.
+  static Future<void> deleteUserCompletely(UserAccount u, {bool withData = false}) async {
+    if (withData) {
+      for (final c in (await cases.where('patientUid', isEqualTo: u.uid).get()).docs) {
+        await deleteCaseCompletely(c.id, u.name, log: false);
+      }
+      await _deleteRefs((await files.where('patientUid', isEqualTo: u.uid).get()).docs.map((d) => d.reference).toList());
+    }
+    final refs = <DocumentReference>[users.doc(u.uid)];
+    if (u.email.isNotEmpty) refs.add(emailLogins.doc(u.email.toLowerCase()));
+    if (u.role == 'staff') refs.add(reviews.doc(u.uid));
+    await _deleteRefs(refs);
+    await audit(withData ? 'سڕینەوەی بەکارهێنەر لەگەڵ هەموو داتاکەی' : 'سڕینەوەی بەکارهێنەر', '${u.name} (${u.phone})', targetId: u.uid);
+  }
+
   static Future<void> blockUser(UserAccount u) async {
     final batch = _db.batch();
     batch.set(blocked.doc(AppStore.canonicalPhone(u.phone)), {'name': u.name, 'uid': u.uid, 'createdAt': FieldValue.serverTimestamp()});
