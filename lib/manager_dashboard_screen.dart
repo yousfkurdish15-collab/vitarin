@@ -338,7 +338,7 @@ class _UsersTabState extends State<_UsersTab> {
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                if (!isPatient)
+                                if (!isPatient && !u.archived)
                                   IconButton(
                                     icon: const Icon(Icons.swap_horiz, color: Colors.blueGrey),
                                     tooltip: tr('گۆڕینی ڕۆڵ'),
@@ -348,7 +348,7 @@ class _UsersTabState extends State<_UsersTab> {
                                       _run(context, () => FirebaseService.changeStaffRole(u.uid, role, u.name), success: tr('ڕۆڵ گۆڕدرا ✓'));
                                     },
                                   ),
-                                if (!isPatient)
+                                if (!isPatient && !u.archived)
                                   IconButton(
                                     icon: const Icon(Icons.admin_panel_settings, color: _teal),
                                     tooltip: tr('بەڕێوەبردنی دەسەڵاتەکان'),
@@ -357,7 +357,7 @@ class _UsersTabState extends State<_UsersTab> {
                                       MaterialPageRoute(builder: (_) => AdminPermissionsScreen(staffUid: u.uid, adminName: u.name)),
                                     ),
                                   ),
-                                if (isPatient)
+                                if (isPatient && !u.archived) // لە ئەرشیفدا دەست لە ناوەکە بدە بۆ کردنەوەی
                                   IconButton(
                                     icon: const Icon(Icons.folder_open, color: Colors.green),
                                     tooltip: tr('ئەرشیفی نەخۆش'),
@@ -377,8 +377,7 @@ class _UsersTabState extends State<_UsersTab> {
                                     onPressed: () => _confirmBlock(u),
                                   ),
                                 // بلۆککراو سەتڵی نییە: لە بەشی بلۆک دەمێنێتەوە تا بلۆکەکەی لادەبرێت
-                                if (!u.blocked)
-                                IconButton(
+                                if (!u.blocked) IconButton(
                                   icon: const Icon(Icons.delete_forever, color: Colors.red),
                                   tooltip: tr('سڕینەوە'),
                                   onPressed: () async {
