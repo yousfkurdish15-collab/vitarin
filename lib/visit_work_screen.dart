@@ -21,6 +21,8 @@ import 'app_store.dart';
 import 'catalog.dart';
 import 'firebase_service.dart';
 import 'tr.dart';
+import 'care_service.dart';
+import 'care_screens.dart';
 
 Color _teal = Color(0xFF2C7A7B);
 
@@ -355,7 +357,9 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
       _visit['closeDeadline'] = await FirebaseService.issueReceipt(widget.caseId, widget.visitId, _billingMap(), _visit);
       if (mounted) {
         _snack(tr('واسڵ تۆمار کرا ✓ تکایە لە ماوەی {0} خولەکدا فایلەکە دابخە', [FirebaseService.closeMinutes]), Colors.green);
-        _showReceipt();
+        await _showReceipt();
+        // دوای واسڵ پانێڵی داخستن / هێشتنەوەی فایل بە خۆکار دەکرێتەوە
+        if (mounted) _closeDialog();
       }
     } catch (e) {
       if (mounted) _snack(tr('هەڵە: {0}', [e]), Colors.red);
@@ -363,12 +367,12 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
     if (mounted) setState(() => _saving = false);
   }
 
-  void _showReceipt() {
+  Future<void> _showReceipt() {
     final total = _billTotal;
     final received = _num(_receivedController.text);
     final remaining = total - received;
     String money(num v) => tr('{0} د.ع', [v.toStringAsFixed(0)]);
-    showDialog(
+    return showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Row(children: [Icon(Icons.receipt_long, color: _teal), SizedBox(width: 6), Text(tr('واسڵی پارەدان'))]),
@@ -420,177 +424,151 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
         ),
       );
 
-  // داخستن + بەدواداچوون
-  void _closeDialog() {
+  // داخستن: دوای واسڵ پانێڵێک دەکرێتەوە — داخستنی فایل یان هێشتنەوەی بە چالاکی.
+  // ئەگەر فایلەکە چالاکە و ڕۆژی کۆتایی نییە، پرسیار ناکرێت و تەنها سەردانەکە دادەخرێت.
+  Future<void> _closeDialog() async {
+    final c = widget.caseData;
+    final active = c['activeCare'] == true;
+    if (active && !CareService.isLastVisitOfPlan(c)) {
+      await _finishVisit(keepActive: true);
+      return;
+    }
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(active ? tr('دوایین سەردانی پلانەکەیە') : tr('کاری ئەم سەردانە تەواو بوو')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.green, minimumSize: const Size(double.infinity, 52)),
+              onPressed: () => Navigator.pop(dialogContext, 'close'),
+              icon: const Icon(Icons.task_alt, color: Colors.white),
+              label: Text(tr('١. داخستنی فایلی نەخۆش'), style: const TextStyle(color: Colors.white, fontSize: 15)),
+            ),
+            const SizedBox(height: 10),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(backgroundColor: _teal, minimumSize: const Size(double.infinity, 52)),
+              onPressed: () => Navigator.pop(dialogContext, 'keep'),
+              icon: const Icon(Icons.monitor_heart, color: Colors.white),
+              label: Text(active ? tr('٢. درێژکردنەوەی فایلی چالاک') : tr('٢. هێشتنەوەی فایلی نەخۆش (چالاک)'), style: const TextStyle(color: Colors.white, fontSize: 15)),
+            ),
+            if (active && (c['careDoctorAccessUid'] ?? '').toString().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(tr('ئەگەر دابخرێت، دکتۆری پسپۆڕ {0} کاتژمێری تر فایلەکە دەبینێت، پاشان دەچێتە ئەرشیف.', [CareService.doctorHoursAfterClose]),
+                    style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              ),
+          ],
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە')))],
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'close') {
+      await _finishVisit(closeFile: true);
+      return;
+    }
+    final result = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(builder: (_) => CarePlanScreen(caseData: c, staffName: (_visit['staffName'] ?? widget.staff?.name ?? '').toString())),
+    );
+    if (result == null || !mounted) return;
+    await _finishVisit(plan: Map<String, dynamic>.from(result['plan'] as Map), photos: List<Map<String, dynamic>>.from(result['photos'] as List));
+  }
+
+  Future<void> _finishVisit({bool keepActive = false, bool closeFile = false, Map<String, dynamic>? plan, List<Map<String, dynamic>> photos = const []}) async {
     final dayNumber = (_visit['dayNumber'] as num?)?.toInt() ?? 1;
-    final current = widget.caseData['followUp'] is Map ? Map<String, dynamic>.from(widget.caseData['followUp'] as Map) : null;
-    String selectedType = (current?['typeId'] ?? '').toString();
-    final daysController = TextEditingController(text: ((current?['days'] as num?)?.toInt() ?? 0) > 0 ? current!['days'].toString() : '');
-    final doctorController = TextEditingController(text: (current?['doctor'] ?? '').toString());
-    final fuNoteController = TextEditingController(text: (current?['note'] ?? '').toString());
-    final lateController = TextEditingController();
     final deadline = _visit['closeDeadline'];
     final isLate = deadline is Timestamp && DateTime.now().isAfter(deadline.toDate());
-    bool saving = false;
-    String? error;
+    String lateReason = '';
+    if (isLate) {
+      final reason = await _askLateReason();
+      if (reason == null || !mounted) return;
+      lateReason = reason;
+    }
+    Map<String, dynamic>? fu;
+    if (keepActive) {
+      fu = widget.caseData['followUp'] is Map ? Map<String, dynamic>.from(widget.caseData['followUp'] as Map) : {'typeId': 'fu_daily_treatment', 'nameKu': 'چارەسەری ڕۆژانە', 'days': 0, 'fromVisit': dayNumber};
+    } else if (plan != null) {
+      final onlyDoctor = plan['useTreatment'] != true;
+      final typeId = onlyDoctor ? 'fu_specialist' : (plan['kind'] == 'cannula' ? 'fu_iv_cannula' : 'fu_daily_treatment');
+      fu = {
+        'typeId': typeId,
+        'nameKu': Catalog.find(Catalog.followUps, typeId)?.nameKu ?? '',
+        'days': (plan['days'] as num?)?.toInt() ?? 0,
+        'doctor': (plan['doctorName'] ?? '').toString(),
+        'note': (plan['generalNote'] ?? '').toString(),
+        'fromVisit': dayNumber,
+      };
+    }
+    setState(() => _saving = true);
+    try {
+      final work = _collectWork();
+      final bill = _billingMap();
+      await FirebaseService.saveVisitWork(widget.caseId, widget.visitId, work);
+      await FirebaseService.saveBilling(widget.caseId, widget.visitId, bill, _visit);
+      _deadlineTimer?.cancel();
+      // وێنەکانی تێبینی پێش داخستن (دوای داخستن فایلەکە لای ستاف دادەخرێت)
+      if (photos.isNotEmpty) await CareService.addPhotos(widget.caseId, photos, byName: (_visit['staffName'] ?? '').toString());
+      await FirebaseService.closeVisit(
+        caseId: widget.caseId,
+        visitId: widget.visitId,
+        caseData: widget.caseData,
+        visitData: {..._visit, ...work},
+        billing: bill,
+        note: _noteController.text.trim(),
+        followUp: fu,
+        lateReason: lateReason,
+        carePlan: plan,
+        closeActiveFile: closeFile,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(plan != null
+            ? tr('سەردانەکە داخرا ✓ داواکاری چالاکی فایل نێردرا بۆ بەڕێوەبەر')
+            : (keepActive ? tr('سەردانەکە داخرا ✓ فایلەکە چالاک دەمێنێتەوە') : tr('سەردانەکە داخرا ✓ فایلەکە لای تۆ دادەخرێت'))),
+        backgroundColor: Colors.green,
+      ));
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        _snack(tr('هەڵە: {0}', [e]), Colors.red);
+      }
+    }
+  }
 
-    showDialog(
+  Future<String?> _askLateReason() {
+    final c = TextEditingController();
+    String? error;
+    return showDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          final types = Catalog.active(Catalog.followUps);
-          final currentItem = Catalog.find(Catalog.followUps, selectedType);
-          if (currentItem != null && !types.any((t) => t.id == currentItem.id)) types.add(currentItem);
-          final selectedItem = Catalog.find(Catalog.followUps, selectedType);
-
-          Future<void> save() async {
-            Map<String, dynamic>? fu;
-            if (selectedType.isNotEmpty) {
-              int days = 0;
-              if (selectedItem?.needsDays == true) {
-                days = int.tryParse(AppStore.normalizeDigits(daysController.text)) ?? 0;
-                if (days < 1 || days > 365) {
-                  setDialogState(() => error = tr('ژمارەی ڕۆژ دەبێت لە نێوان ١ و ٣٦٥ بێت'));
+        builder: (context, setD) => AlertDialog(
+          title: Text(tr('⚠️ زیاتر لە {0} خولەک تێپەڕی. ئەم سەردانە وەک «داخستنی دواکەوتوو» تۆمار دەکرێت.', [FirebaseService.closeMinutes])),
+          content: TextField(
+            controller: c,
+            maxLines: 2,
+            decoration: InputDecoration(labelText: tr('هۆکاری دواکەوتن (پێویستە)'), errorText: error, border: const OutlineInputBorder()),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: _teal),
+              onPressed: () {
+                if (c.text.trim().isEmpty) {
+                  setD(() => error = tr('تکایە ڕوونی بکەرەوە بۆچی لە ماوەی {0} خولەکدا دانەخرا', [FirebaseService.closeMinutes]));
                   return;
                 }
-              }
-              final doctor = doctorController.text.trim();
-              if (selectedItem?.needsDoctor == true && doctor.isEmpty) {
-                setDialogState(() => error = tr('تکایە ناوی دکتۆری پسپۆڕ بنووسە'));
-                return;
-              }
-              final samePlan = current != null && current['typeId'] == selectedType && ((current['days'] as num?)?.toInt() ?? 0) == days;
-              fu = {
-                'typeId': selectedType,
-                'nameKu': selectedItem?.nameKu ?? selectedType,
-                'days': days,
-                'doctor': doctor,
-                'note': fuNoteController.text.trim(),
-                'fromVisit': samePlan ? ((current['fromVisit'] as num?)?.toInt() ?? dayNumber) : dayNumber,
-              };
-            }
-            // یاسای ١٥ خولەک: ڕوونکردنەوە پێویستە
-            if (isLate && lateController.text.trim().isEmpty) {
-              setDialogState(() => error = tr('تکایە ڕوونی بکەرەوە بۆچی لە ماوەی {0} خولەکدا دانەخرا', [FirebaseService.closeMinutes]));
-              return;
-            }
-            setDialogState(() {
-              saving = true;
-              error = null;
-            });
-            try {
-              // دوایین گۆڕانکارییەکان (لەوانە پارەدان) پاشەکەوت دەکرێن پێش داخستن
-              final work = _collectWork();
-              final bill = _billingMap();
-              await FirebaseService.saveVisitWork(widget.caseId, widget.visitId, work);
-              await FirebaseService.saveBilling(widget.caseId, widget.visitId, bill, _visit);
-              _deadlineTimer?.cancel();
-              final visitData = {..._visit, ...work};
-              await FirebaseService.closeVisit(
-                caseId: widget.caseId,
-                visitId: widget.visitId,
-                caseData: widget.caseData,
-                visitData: visitData,
-                billing: bill,
-                note: _noteController.text.trim(),
-                followUp: fu,
-                lateReason: isLate ? lateController.text.trim() : '',
-              );
-              if (!dialogContext.mounted) return;
-              Navigator.pop(dialogContext);
-              if (mounted) {
-                ScaffoldMessenger.of(this.context).showSnackBar(
-                  SnackBar(content: Text(tr('سەردانەکە داخرا ✓ فایلەکە لای تۆ دادەخرێت')), backgroundColor: Colors.green),
-                );
-                Navigator.pop(this.context, true);
-              }
-            } catch (e) {
-              setDialogState(() {
-                saving = false;
-                error = tr('هەڵە: {0}', [e]);
-              });
-            }
-          }
-
-          return AlertDialog(
-            title: Text(tr('داخستنی سەردانی ژمارە {0}', [dayNumber])),
-            content: SizedBox(
-              width: double.maxFinite,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (isLate) ...[
-                      Text(tr('⚠️ زیاتر لە {0} خولەک تێپەڕی. ئەم سەردانە وەک «داخستنی دواکەوتوو» تۆمار دەکرێت.', [FirebaseService.closeMinutes]),
-                          style: const TextStyle(color: Colors.red)),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: lateController,
-                        maxLines: 2,
-                        decoration: InputDecoration(labelText: tr('هۆکاری دواکەوتن (پێویستە)'), border: OutlineInputBorder()),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    Text(tr('ئایا نەخۆش پێویستی بە بەدواداچوون هەیە؟'), style: TextStyle(fontWeight: FontWeight.bold)),
-                    RadioListTile<String>(
-                      value: '',
-                      groupValue: selectedType,
-                      activeColor: _teal,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(tr('نەخێر - فایلەکە دابخە')),
-                      onChanged: (v) => setDialogState(() => selectedType = v ?? ''),
-                    ),
-                    for (final t in types)
-                      RadioListTile<String>(
-                        value: t.id,
-                        groupValue: selectedType,
-                        activeColor: _teal,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(t.name()),
-                        onChanged: (v) => setDialogState(() => selectedType = v ?? ''),
-                      ),
-                    if (selectedItem?.needsDays == true)
-                      TextField(
-                        controller: daysController,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(labelText: tr('بۆ چەند ڕۆژی تر؟'), border: OutlineInputBorder()),
-                      ),
-                    if (selectedItem?.needsDoctor == true) ...[
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: doctorController,
-                        decoration: InputDecoration(labelText: tr('ناوی دکتۆری پسپۆڕ'), border: OutlineInputBorder()),
-                      ),
-                    ],
-                    if (selectedType.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: fuNoteController,
-                        decoration: InputDecoration(labelText: tr('ڕێنمایی بەدواداچوون (ئارەزوومەندانە)'), border: OutlineInputBorder()),
-                      ),
-                    ],
-                    if (error != null) ...[
-                      const SizedBox(height: 8),
-                      Text(error!, style: const TextStyle(color: Colors.red)),
-                    ],
-                  ],
-                ),
-              ),
+                Navigator.pop(dialogContext, c.text.trim());
+              },
+              child: Text(tr('داخستن'), style: const TextStyle(color: Colors.white)),
             ),
-            actions: [
-              TextButton(onPressed: saving ? null : () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: _teal),
-                onPressed: saving ? null : save,
-                child: saving
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                    : Text(tr('داخستن'), style: TextStyle(color: Colors.white)),
-              ),
-            ],
-          );
-        },
+          ],
+        ),
       ),
     );
   }
@@ -621,6 +599,24 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
               padding: const EdgeInsets.all(14),
               children: [
                 Text('${widget.caseData['service']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                // فایلی چالاک: پلان و چارەسەرەکان؛ هەر ژەمێک کە دەدرێت بە کات تۆمار دەکرێت
+                if (widget.caseData['activeCare'] == true) ...[
+                  const SizedBox(height: 8),
+                  if (widget.caseData['carePlan'] is Map)
+                    Card(
+                      color: const Color(0xFFE6FFFA),
+                      child: Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: Text(planSummary(Map<String, dynamic>.from(widget.caseData['carePlan'] as Map))),
+                      ),
+                    ),
+                  CareTreatmentSection(
+                    caseId: widget.caseId,
+                    c: widget.caseData,
+                    myName: (_visit['staffName'] ?? widget.staff?.name ?? '').toString(),
+                    visitId: widget.visitId,
+                  ),
+                ],
 
                 _title(tr('پێوانە بنەڕەتییەکانی جەستە'), Icons.monitor_heart),
                 for (final e in _vitals.entries)

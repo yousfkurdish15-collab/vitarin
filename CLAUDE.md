@@ -30,11 +30,20 @@ Reply to the owner (Ahmed, the manager) in **Sorani Kurdish**. He works mostly f
 - Emergency (2026-12-26): big red «فریاکەوتنی خێرا» card at the top of the patient services-request tab (the tab the patient app opens on; owner asked: not on every tab) → `emergencies/{id}` with note, voice, photo, GPS. Manager (and admin with a valid code session) get a red banner + popup, alert on-duty staff (`onDuty/{uid}`, set by the manager), staff tap «ئامادەم», then manager/admin dispatch a staff member with an ETA the patient sees. Later: add rotating resident doctors to the same flow (they are just staff to alert).
 - Patient privacy (2026-12-27): the patient never sees nurse procedures, notes, vitals or photos. In «سەردانەکانم» the patient sees only request status plus `patientTimeline` (time, service, medicines), added at each visit close. Rules: patients read `visits` only when the case has `patientCanView: true`.
 - Profile has two password-locked sections (account password via `reauthenticate`): «ئەنجامی فەحسەکانم» (released lab results) and «ڕەچەتە و فەحسەکانی خۆم» (`files` the patient uploads, `kind`: prescription / result / note). The old Files tab is gone; the patient app opens on the services tab.
-- Active care file: when the nurse closes with a follow-up, `followUpRequested: true` and the manager approves (`activeCare: true`) or rejects (close). The active file shows locked in the patient's files section; the manager toggles `patientCanView`.
+- Active care file (owner spec 2026-12-27, `care_service.dart`, `care_screens.dart`): after the receipt, the visit screen opens a panel: «داخستنی فایل» or «هێشتنەوەی فایل». Keep → `CarePlanScreen`:
+  - (a) several-day treatment: kind (cannula / injection / dressing), medicines, daily times, days, start day, note + photos;
+  - (b) surgery: connect a registered specialist (`role_specialist`, nurses may query those user docs), note + photos;
+  - (c) general note + photos (`carePhotos`).
+  It is saved as `carePlan` (status requested) + `followUpRequested`. The manager approves (`CareService.approvePlan`): `activeCare`, the doctor gets `careDoctorAccessUid`, and the plan medicines become the first `treatments` doc.
+  - While active, the panel is not shown again until the last plan slot (`isLastVisitOfPlan`); then the same panel (close or extend).
+  - Closing an active file with a doctor sets `doctorUntil` = +12 h. The manager dashboard then archives it, and the doctor's access is removed.
+  - The doctor sees the file like the manager (no money), proposes `treatments` (pending), and requests `labRequests` with a time. The manager approves; a lab request becomes a new lab case (manager may create cases) that the manager dispatches.
+  - Staff record each dose in `doses` (time + name). The manager has the «⚡ چالاک» filter and a schedule button (`ActiveCareScheduleScreen`: today/tomorrow slots not yet dispatched; `careDispatched` keys).
+  - The active file shows locked in the patient's files section; the manager toggles `patientCanView`.
 - 2-hour rule (decided 2026-12-27): when dispatching, the manager can set a visit time (`appointmentAt`). The file opens for that staff member 2 h before (`staffViewFrom`); until then they only see their own visit (rules enforce it on `visits`).
 - Lab flow: requested → manager_review → approved_for_lab → results_received → result_approved → released. The patient sees results only after `released`.
 - Editable lists live in `catalogItems`: treatments, chronic diseases, follow-up types, staff roles, nurse procedures.
-- Unresolved, don't decide: the doctor section, exact admin permissions, lab role separation, the retention law.
+- Unresolved, don't decide: exact admin permissions, lab role separation, the retention law.
 - Keep costs minimal. Put no secrets in the code. The Firebase web config is fine to include.
 
 ## Where it lives

@@ -24,6 +24,7 @@ import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'app_store.dart';
+import 'care_service.dart';
 import 'catalog.dart';
 
 enum AuthResult {
@@ -743,7 +744,7 @@ class FirebaseService {
   // فایلی سەردان لەگەڵ هەموو سەردان، حسابات، تاقیگە، پارەدان و هۆکارەکانی
   static Future<void> deleteCaseCompletely(String caseId, String patientName, {bool log = true}) async {
     final refs = <DocumentReference>[];
-    for (final sub in ['visits', 'billing', 'lab']) {
+    for (final sub in ['visits', 'billing', 'lab', 'treatments', 'doses', 'labRequests', 'carePhotos']) {
       refs.addAll((await cases.doc(caseId).collection(sub).get()).docs.map((d) => d.reference));
     }
     refs.addAll((await payments.where('caseId', isEqualTo: caseId).get()).docs.map((d) => d.reference));
@@ -1025,6 +1026,8 @@ class FirebaseService {
       'history': history, // ئەو مێژووەی بەڕێوەبەر ڕێگەی داوە ستاف ببینێت
       // یاسای ٢ کاتژمێر: فایلەکە ٢ کاتژمێر پێش کاتی سەردان بۆ ستاف دەکرێتەوە
       'appointmentAt': appointmentAt != null ? Timestamp.fromDate(appointmentAt) : FieldValue.delete(),
+      // خشتەی فایلی چالاک: ئەم کاتە نێردرا
+      if (appointmentAt != null) 'careDispatched': FieldValue.arrayUnion([CareService.slotKey(appointmentAt)]),
       'staffViewFrom': appointmentAt != null
           ? Timestamp.fromDate(appointmentAt.subtract(const Duration(hours: staffOpenHoursBefore)))
           : FieldValue.delete(),
@@ -1279,6 +1282,8 @@ class FirebaseService {
     Map<String, dynamic>? followUp,
     String lateReason = '',
     bool autoClosed = false,
+    Map<String, dynamic>? carePlan, // داواکاری هێشتنەوەی فایل بە چالاکی
+    bool closeActiveFile = false, // دوایین ڕۆژ: فایلی چالاک دادەخرێت
   }) async {
     final payment = billing ?? (visitData['payment'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
     final total = billing != null ? billingTotal(billing) : ((payment['total'] as num?) ?? 0);
@@ -1304,6 +1309,13 @@ class FirebaseService {
     batch.update(cases.doc(caseId), {
       'status': followUp == null ? CaseStatus.closed : CaseStatus.followUp,
       'followUp': followUp,
+      if (carePlan != null) 'carePlan': carePlan,
+      if (closeActiveFile && caseData['activeCare'] == true) ...{
+        'activeCare': false,
+        'careClosedAt': FieldValue.serverTimestamp(),
+        if ((caseData['careDoctorAccessUid'] ?? '').toString().isNotEmpty)
+          'doctorUntil': Timestamp.fromDate(DateTime.now().add(const Duration(hours: CareService.doctorHoursAfterClose))),
+      },
       'assignedStaffUid': '',
       'assignedStaffName': '',
       'currentVisitId': '',
@@ -1322,7 +1334,7 @@ class FirebaseService {
         }
       ]),
       // پەرستار داوا دەکات فایلەکە چالاک بمێنێت؛ بەڕێوەبەر ڕەزامەندی دەدات
-      if (followUp != null && caseData['activeCare'] != true) 'followUpRequested': true,
+      if (carePlan != null) 'followUpRequested': true,
       // تاقیگە: دوای وەرگرتنی خوێن، چاوەڕێی پەسەندی بەڕێوەبەر دەبێت
       if (isLab) 'labStatus': LabStatus.managerReview,
       if (isLab && visitData['labTests'] != null) 'labTests': visitData['labTests'],
@@ -1352,7 +1364,7 @@ class FirebaseService {
     }
     await notify(
       audience: 'managers',
-      title: followUp != null && caseData['activeCare'] != true
+      title: carePlan != null
           ? 'داواکاری هێشتنەوەی فایل بە چالاکی'
           : (lateReason.isNotEmpty ? 'سەردان بە دواکەوتن داخرا' : 'سەردان داخرا'),
       body: '${visitData['staffName']} — ${caseData['patientName']}${isLab ? ' · خوێن وەرگیرا، چاوەڕێی پەسەندکردنی تاقیگە' : ''}',
@@ -1386,11 +1398,14 @@ class FirebaseService {
     await activity(canView ? 'ڕێگەدان بە نەخۆش بۆ بینینی فایل' : 'قوفڵکردنی فایل لە نەخۆش', patientName, caseId: caseId);
   }
 
-  static Future<void> closeCase(String caseId) async {
+  static Future<void> closeCase(String caseId, {bool activeCare = false, bool hasDoctor = false}) async {
     await cases.doc(caseId).update({
       'status': CaseStatus.closed,
       'activeCare': false,
       'followUpRequested': false,
+      if (activeCare) 'careClosedAt': FieldValue.serverTimestamp(),
+      if (activeCare && hasDoctor)
+        'doctorUntil': Timestamp.fromDate(DateTime.now().add(const Duration(hours: CareService.doctorHoursAfterClose))),
       'updatedAt': FieldValue.serverTimestamp(),
     });
     await audit('داخستنی کۆتایی فایل', caseId, targetId: caseId);

@@ -131,7 +131,11 @@ service cloud.firestore {
     match /users/{uid} {
       // ئادمینی ڕێگەپێدراو تەنها پرۆفایلی نەخۆش دەبینێت (بۆ ئەرشیف)، نەک وێنەی ناسنامەی ستاف
       allow read: if isSelf(uid) || isManager()
-        || (resource.data.role == 'patient' && adminHas('canViewArchive'));
+        || (resource.data.role == 'patient' && adminHas('canViewArchive'))
+        // ستاف: گەڕان بە ناوی دکتۆری پسپۆڕ بۆ کۆنێکتکردنی فایل
+        || (isActiveStaff() && resource.data.role == 'staff'
+            && resource.data.get('staffRole', '') == 'role_specialist'
+            && resource.data.get('status', '') == 'approved');
 
       // تۆمارکردن: نەخۆش یەکسەر چالاکە؛ ستاف دەبێت «pending» بێت؛ ڕۆڵی بەڕێوەبەر نییە
       allow create: if isSelf(uid)
@@ -168,6 +172,10 @@ service cloud.firestore {
       function isAssigned() {
         return isActiveStaff() && resource.data.assignedStaffUid == request.auth.uid;
       }
+      // دکتۆری پسپۆڕی پەیوەستکراو (دوای ڕەزامەندی بەڕێوەبەر)
+      function isCareDoctor() {
+        return isActiveStaff() && resource.data.get('careDoctorAccessUid', '') == request.auth.uid;
+      }
       function isLabStaff() {
         return isActiveStaff() && resource.data.get('labStaffUid', '') == request.auth.uid;
       }
@@ -177,9 +185,11 @@ service cloud.firestore {
         || (signedIn() && resource.data.patientUid == request.auth.uid)
         || isAssigned()
         || isLabStaff()
+        || isCareDoctor()
         || adminHas('canViewArchive');
 
-      allow create: if isActivePatient()
+      // بەڕێوەبەر: فایلی تاقیگە بۆ داواکاری فەحسی دکتۆر دروست دەکات
+      allow create: if (isManager() && keepsThreeYears()) || isActivePatient()
         && request.resource.data.patientUid == request.auth.uid
         && request.resource.data.status == 'new'
         && request.resource.data.assignedStaffUid == ''
@@ -199,7 +209,17 @@ service cloud.firestore {
             && changedOnly(['status', 'followUp', 'assignedStaffUid', 'assignedStaffName', 'currentVisitId',
                             'visitCount', 'lastVisitAt', 'updatedAt', 'medications', 'lastVitals',
                             'labStatus', 'paymentsTotal', 'paymentsReceived', 'labTests',
-                            'patientTimeline', 'followUpRequested']))
+                            'patientTimeline', 'followUpRequested',
+                            'carePlan', 'careClosedAt', 'doctorUntil', 'activeCare'])
+            // ستاف ناتوانێت فایل چالاک بکات (تەنها بەڕێوەبەر)؛ پلان تەنها وەک داواکاری
+            && (request.resource.data.get('activeCare', false) == resource.data.get('activeCare', false)
+                || request.resource.data.activeCare == false)
+            && (request.resource.data.get('carePlan', null) == resource.data.get('carePlan', null)
+                || request.resource.data.carePlan.status == 'requested'))
+        // دکتۆر دەسەڵاتی خۆی لادەبات (دوای ١٢ کاتژمێر لە داخستن)
+        || (isCareDoctor()
+            && request.resource.data.careDoctorAccessUid == ''
+            && changedOnly(['careDoctorAccessUid']))
         // ستافی تاقیگە: تەنها approved_for_lab ← results_received
         || (isLabStaff()
             && resource.data.labStatus == 'approved_for_lab'
@@ -223,6 +243,7 @@ service cloud.firestore {
               && (resource.data.staffUid == request.auth.uid
                   || request.time >= parentCase().get('staffViewFrom', request.time)))
           || (isActiveStaff() && parentCase().get('labStaffUid', '') == request.auth.uid)
+          || (isActiveStaff() && parentCase().get('careDoctorAccessUid', '') == request.auth.uid)
           || adminHas('canViewArchive');
 
         allow create: if isManager();
@@ -261,11 +282,51 @@ service cloud.firestore {
               && request.resource.data.staffUid == request.auth.uid);
       }
 
+      // ---------------- فایلی چالاک: چارەسەر، ژەمە دراوەکان، داواکاری فەحس، وێنەی تێبینی
+      function isCaseDoctor() {
+        return isActiveStaff() && parentCase().get('careDoctorAccessUid', '') == request.auth.uid;
+      }
+      function isCaseStaffNow() {
+        return isActiveStaff() && parentCase().assignedStaffUid == request.auth.uid
+          && request.time >= parentCase().get('staffViewFrom', request.time);
+      }
+      function canSeeCare() {
+        return isManager() || adminHas('canViewArchive') || isCaseDoctor() || isCaseStaffNow();
+      }
+      match /treatments/{tid} {
+        allow read: if canSeeCare();
+        allow create: if isManager()
+          || (isCaseDoctor() && request.resource.data.status == 'pending'
+              && request.resource.data.byRole == 'doctor'
+              && request.resource.data.byUid == request.auth.uid);
+        allow update, delete: if isManager();
+      }
+      match /doses/{did} {
+        allow read: if canSeeCare();
+        allow create: if isManager()
+          || (isCaseStaffNow() && request.resource.data.staffUid == request.auth.uid);
+        allow update, delete: if isManager();
+      }
+      match /labRequests/{rid} {
+        allow read: if canSeeCare();
+        allow create: if isManager()
+          || (isCaseDoctor() && request.resource.data.status == 'pending'
+              && request.resource.data.byUid == request.auth.uid);
+        allow update, delete: if isManager();
+      }
+      match /carePhotos/{pid} {
+        allow read: if canSeeCare();
+        allow create: if (isManager() || isCaseDoctor() || isCaseStaffNow())
+          && request.resource.data.byUid == request.auth.uid;
+        allow delete: if isManager();
+      }
+
       // ئەنجامی تاقیگە: نەخۆش تەنها دوای «released» دەیبینێت
       match /lab/{docId} {
         allow read: if isManager()
           || (isActiveStaff() && parentCase().get('labStaffUid', '') == request.auth.uid)
           || (signedIn() && parentCase().patientUid == request.auth.uid && parentCase().get('labStatus', '') == 'released')
+          || (isActiveStaff() && parentCase().get('careDoctorAccessUid', '') == request.auth.uid)
           || adminHas('canViewArchive');
         allow write: if isManager()
           || (isActiveStaff()

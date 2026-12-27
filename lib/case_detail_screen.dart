@@ -18,8 +18,9 @@ import 'firebase_service.dart';
 import 'visit_work_screen.dart';
 import 'confirm_delete.dart';
 import 'tr.dart';
+import 'care_screens.dart';
 
-enum CaseViewer { patient, manager, admin, staff, lab }
+enum CaseViewer { patient, manager, admin, staff, lab, doctor }
 
 const Color _teal = Color(0xFF2C7A7B);
 
@@ -100,9 +101,10 @@ class CaseDetailScreen extends StatefulWidget {
   final CaseViewer viewer;
   final UserAccount? staffAccount; // بۆ ستاف و تاقیگە
 
+  final DateTime? suggestedAppointment; // لە خشتەی فایلە چالاکەکانەوە
   final bool unlocked; // نەخۆش: لە بەشی تایبەتی پرۆفایلەوە (بە پاسۆرد) کراوەتەوە
 
-  const CaseDetailScreen({super.key, required this.caseId, required this.viewer, this.staffAccount, this.unlocked = false});
+  const CaseDetailScreen({super.key, required this.caseId, required this.viewer, this.staffAccount, this.unlocked = false, this.suggestedAppointment});
 
   @override
   State<CaseDetailScreen> createState() => _CaseDetailScreenState();
@@ -138,6 +140,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
   bool get _isAdmin => widget.viewer == CaseViewer.admin;
   bool get _isStaff => widget.viewer == CaseViewer.staff;
   bool get _isLab => widget.viewer == CaseViewer.lab;
+  bool get _isDoctor => widget.viewer == CaseViewer.doctor;
   bool get _isPatient => widget.viewer == CaseViewer.patient;
 
   // نرخی فەحس: بەڕێوەبەر، ئادمین، تاقیگە و ئەو پەرستارەی دەچێت بۆ سەردان (بڕیاری خاوەن پڕۆژە)
@@ -239,7 +242,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
     final history = await FirebaseService.recentHistoryOf((c['patientUid'] ?? '').toString(), widget.caseId);
     if (!mounted) return;
     bool includeHistory = true;
-    DateTime? appointment;
+    DateTime? appointment = widget.suggestedAppointment;
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -798,41 +801,37 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                       ),
                     ),
 
-                  // فایلی چالاک: داواکاری پەرستار و ڕەزامەندی بەڕێوەبەر
-                  if (_isManager && c['followUpRequested'] == true && c['activeCare'] != true && status != CaseStatus.closed)
-                    Card(
-                      color: const Color(0xFFFFF3CD),
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(tr('📩 پەرستار داوای کردووە ئەم فایلە بە چالاکی بمێنێتەوە (چاودێری چەند ڕۆژە).'),
-                                style: const TextStyle(fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 8),
-                            Wrap(spacing: 8, runSpacing: 8, children: [
-                              ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
-                                onPressed: () => _run(() => FirebaseService.setActiveCare(widget.caseId, true, patientName: (c['patientName'] ?? '').toString()),
-                                    success: tr('فایلەکە بە چالاکی دەمێنێتەوە ✓')),
-                                icon: const Icon(Icons.check, color: Colors.white),
-                                label: Text(tr('ڕەزامەندی'), style: const TextStyle(color: Colors.white)),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: () => _confirm(
-                                  tr('ڕەتکردنەوە'),
-                                  tr('داواکارییەکە ڕەتبکرێتەوە و فایلەکە دابخرێت؟'),
-                                  Colors.red,
-                                  () => FirebaseService.closeCase(widget.caseId),
-                                  tr('فایلەکە داخرا ✓'),
-                                ),
-                                icon: const Icon(Icons.close, color: Colors.red),
-                                label: Text(tr('ڕەتکردنەوە'), style: const TextStyle(color: Colors.red)),
-                              ),
-                            ]),
-                          ],
-                        ),
+                  // پلانی فایلی چالاک (داواکاری پەرستار ← ڕەزامەندی بەڕێوەبەر)
+                  if ((_isManager || _isAdmin || _isDoctor || (_isStaff && !staffLocked)) && c['carePlan'] is Map && status != CaseStatus.closed)
+                    CarePlanCard(
+                      caseId: widget.caseId,
+                      c: c,
+                      isManager: _isManager,
+                      run: (action, success) => _run(action, success: success),
+                      onReject: () => _confirm(
+                        tr('ڕەتکردنەوە'),
+                        tr('داواکارییەکە ڕەتبکرێتەوە و فایلەکە دابخرێت؟'),
+                        Colors.red,
+                        () => FirebaseService.closeCase(widget.caseId),
+                        tr('فایلەکە داخرا ✓'),
                       ),
+                    ),
+                  // چارەسەرەکان و ژەمە دراوەکان؛ دکتۆر دەتوانێت بیگۆڕێت (بە ڕەزامەندی بەڕێوەبەر)
+                  if (_isManager || _isAdmin || _isDoctor || (_isStaff && !staffLocked))
+                    CareTreatmentSection(
+                      caseId: widget.caseId,
+                      c: c,
+                      isManager: _isManager,
+                      isDoctor: _isDoctor && c['careDoctorAccessUid'] == myId && c['type'] != 'lab',
+                      myName: widget.staffAccount?.name ?? '',
+                    ),
+                  if ((_isManager || _isDoctor) && c['type'] != 'lab')
+                    CareLabRequestsSection(
+                      caseId: widget.caseId,
+                      c: c,
+                      isManager: _isManager,
+                      isDoctor: _isDoctor && c['careDoctorAccessUid'] == myId && status != CaseStatus.closed,
+                      myName: widget.staffAccount?.name ?? '',
                     ),
                   if (_isManager && c['activeCare'] == true && status != CaseStatus.closed)
                     Card(
@@ -844,6 +843,12 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                             title: Text(tr('فایلی چاودێری چالاک'), style: const TextStyle(fontWeight: FontWeight.bold)),
                             subtitle: Text(tr('لە بەشی فایلەکانی نەخۆشدا دەردەکەوێت.')),
                           ),
+                          if ((c['careDoctorName'] ?? '').toString().isNotEmpty)
+                            ListTile(
+                              dense: true,
+                              leading: const Icon(Icons.medical_information, color: _teal),
+                              title: Text(tr('🩺 پەیوەست بە د. {0}', [c['careDoctorName']])),
+                            ),
                           SwitchListTile(
                             activeThumbColor: _teal,
                             value: c['patientCanView'] == true,
@@ -989,7 +994,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                               tr('داخستنی کۆتایی فایل'),
                               tr('ئەم فایلە وەک تەواوبوو دابخرێت؟ فایلەکە بۆ نەخۆش و بەڕێوەبەر دەمێنێتەوە.'),
                               Colors.green,
-                              () => FirebaseService.closeCase(widget.caseId),
+                              () => FirebaseService.closeCase(widget.caseId, activeCare: c['activeCare'] == true, hasDoctor: (c['careDoctorAccessUid'] ?? '').toString().isNotEmpty),
                               tr('فایلەکە داخرا ✓'),
                             ),
                             icon: const Icon(Icons.task_alt, color: Colors.green),

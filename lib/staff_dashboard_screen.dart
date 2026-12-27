@@ -18,6 +18,8 @@ import 'patient_record_screen.dart';
 import 'tr.dart';
 import 'emergency_screens.dart';
 import 'contact_service.dart';
+import 'care_service.dart';
+import 'care_screens.dart';
 
 const Color _teal = Color(0xFF2C7A7B);
 
@@ -271,6 +273,10 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         final perms = permSnap.data?.data() ?? const <String, dynamic>{};
         final tabs = <Tab>[Tab(icon: Icon(Icons.assignment_ind), text: tr('داواکارییەکانم'))];
         final views = <Widget>[_caseList(() => FirebaseService.streamCasesAssignedTo(widget.account.uid), lab: false)];
+        if (widget.account.staffRole == CareService.roleSpecialist) {
+          tabs.add(Tab(icon: Icon(Icons.medical_information), text: tr('فایلە پەیوەستەکانم')));
+          views.add(DoctorCasesList(account: widget.account));
+        }
         if (_isLabRole) {
           tabs.add(Tab(icon: Icon(Icons.science), text: tr('تاقیگە')));
           views.add(_caseList(() => FirebaseService.streamLabCasesOf(widget.account.uid), lab: true));

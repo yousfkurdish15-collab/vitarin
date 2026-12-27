@@ -16,6 +16,8 @@ import 'reports_screen.dart';
 import 'language_button.dart';
 import 'confirm_delete.dart';
 import 'tr.dart';
+import 'care_service.dart';
+import 'care_screens.dart';
 import 'emergency_screens.dart';
 import 'contact_service.dart';
 import 'contact_screens.dart';
@@ -123,6 +125,7 @@ class ManagerDashboardScreen extends StatelessWidget {
         onPressed: () => Navigator.push(
             context, MaterialPageRoute(builder: (_) => EmergencyListScreen(byName: tr('بەڕێوەبەر'), manager: true))),
       ),
+      const ActiveCareButton(),
       const ChatInboxButton(),
       NotificationBell(create: FirebaseService.streamManagerNotifications, viewer: CaseViewer.manager),
       const LanguageButton(),
@@ -509,9 +512,12 @@ class _CasesTabState extends State<_CasesTab> {
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream = FirebaseService.streamAllCases();
   String _filter = CaseStatus.newCase;
   static const String _archive = 'archive';
+  static const String _active = 'active';
+  final Set<String> _swept = {};
 
   static Map<String, String> get _filters => {
     CaseStatus.newCase: tr('نوێ'),
+    _active: tr('⚡ چالاک'),
     CaseStatus.assigned: tr('لە سەرداندا'),
     CaseStatus.followUp: tr('بەدواداچوون'),
     CaseStatus.closed: tr('داخراو'),
@@ -526,7 +532,21 @@ class _CasesTabState extends State<_CasesTab> {
         final status = _streamStatus(snapshot);
         if (status != null) return status;
         final all = snapshot.data!.docs;
-        String sectionOf(Map<String, dynamic> c) => c['archived'] == true ? _archive : (c['status'] ?? CaseStatus.newCase).toString();
+        // فایلی چالاکی داخراو: دوای ١٢ کاتژمێر (ئەگەر دکتۆری لەسەر بوو) دەچێتە ئەرشیف
+        for (final d in all) {
+          if (d.data()['careClosedAt'] != null && d.data()['archived'] != true && !_swept.contains(d.id)) {
+            final until = d.data()['doctorUntil'];
+            if (until is! Timestamp || DateTime.now().isAfter(until.toDate())) {
+              _swept.add(d.id);
+              CareService.archiveClosedCareIfDue(d.id, d.data());
+            }
+          }
+        }
+        String sectionOf(Map<String, dynamic> c) => c['archived'] == true
+            ? _archive
+            : ((c['activeCare'] == true || c['followUpRequested'] == true) && c['status'] != CaseStatus.assigned
+                ? _active
+                : (c['status'] ?? CaseStatus.newCase).toString());
         final counts = <String, int>{};
         for (final d in all) {
           final st = sectionOf(d.data());
@@ -579,7 +599,8 @@ class _CasesTabState extends State<_CasesTab> {
                               '${c['service']}\n'
                               '${AppStore.formatTimestamp(c['createdAt'])}'
                               '${(c['assignedStaffName'] ?? '').toString().isNotEmpty ? ' · ${c['assignedStaffName']}' : ''}'
-                              '${fu != null ? '\n${followUpText(fu, visitCount)}' : ''}',
+                              '${fu != null ? '\n${followUpText(fu, visitCount)}' : ''}'
+                              '${c['followUpRequested'] == true ? '\n${tr('📩 چاوەڕێی ڕەزامەندی تۆیە')}' : (c['activeCare'] == true ? '\n${tr('⚡ فایلی چالاک')}${(c['careDoctorName'] ?? '').toString().isNotEmpty ? ' · ${tr('د. {0}', [c['careDoctorName']])}' : ''}' : '')}',
                             ),
                             isThreeLine: true,
                             trailing: Row(

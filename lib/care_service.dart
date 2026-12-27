@@ -1,0 +1,315 @@
+// care_service.dart
+// فایلی چاودێری چالاک (بڕیاری خاوەن پڕۆژە 2026-12-27):
+//   پەرستار دوای واسڵ: داخستنی فایل یان هێشتنەوە بە چالاکی (پلان: چارەسەری چەند ڕۆژە + کۆنێکت بە دکتۆری پسپۆڕ + تێبینی)
+//   بەڕێوەبەر ڕەزامەندی دەدات ← فایل چالاک دەبێت، دکتۆرەکە دەتوانێت فایلەکە ببینێت
+//   دکتۆر: گۆڕینی چارەسەر و داواکردنی فەحس ← ڕیکوێست بۆ بەڕێوەبەر
+//   هەر ژەمێک کە ستاف دەیدات، بە کات و بەروار تۆمار دەکرێت (doses)
+
+import 'dart:typed_data';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'app_store.dart';
+import 'firebase_service.dart';
+
+class CareService {
+  static const String roleSpecialist = 'role_specialist';
+  static const int doctorHoursAfterClose = 12; // دکتۆری پسپۆڕ ١٢ کاتژمێر دوای داخستن فایلەکە دەبینێت
+
+  static FirebaseFirestore get _db => FirebaseFirestore.instance;
+  static DocumentReference<Map<String, dynamic>> _case(String id) => FirebaseService.cases.doc(id);
+  static CollectionReference<Map<String, dynamic>> treatmentsOf(String caseId) => _case(caseId).collection('treatments');
+  static CollectionReference<Map<String, dynamic>> dosesOf(String caseId) => _case(caseId).collection('doses');
+  static CollectionReference<Map<String, dynamic>> labRequestsOf(String caseId) => _case(caseId).collection('labRequests');
+  static CollectionReference<Map<String, dynamic>> photosOf(String caseId) => _case(caseId).collection('carePhotos');
+
+  // ---------------------------------------------------------------- کاتەکانی پلان
+  // plan: {startDay: Timestamp (سەرەتای ڕۆژ), days: int, times: ['08:00', '20:00']}
+  static List<DateTime> slotsOf(Map<String, dynamic>? plan) {
+    if (plan == null) return const [];
+    final start = plan['startDay'];
+    final days = (plan['days'] as num?)?.toInt() ?? 0;
+    final times = ((plan['times'] as List?) ?? const []).map((e) => e.toString()).toList();
+    if (start is! Timestamp || days <= 0 || times.isEmpty) return const [];
+    final s = start.toDate();
+    final result = <DateTime>[];
+    for (var d = 0; d < days; d++) {
+      for (final t in times) {
+        final p = t.split(':');
+        final h = int.tryParse(p.first) ?? 0;
+        final m = p.length > 1 ? (int.tryParse(p[1]) ?? 0) : 0;
+        result.add(DateTime(s.year, s.month, s.day + d, h, m));
+      }
+    }
+    result.sort();
+    return result;
+  }
+
+  static String slotKey(DateTime d) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${d.year}-${two(d.month)}-${two(d.day)}T${two(d.hour)}:${two(d.minute)}';
+  }
+
+  // ئایا ئەمە دوایین سەردانی پلانەکەیە؟ (هیچ کاتێکی تر لە داهاتوودا نەماوە)
+  static bool isLastVisitOfPlan(Map<String, dynamic> caseData) {
+    if (caseData['activeCare'] != true) return true;
+    final slots = slotsOf(caseData['carePlan'] is Map ? Map<String, dynamic>.from(caseData['carePlan'] as Map) : null);
+    final now = DateTime.now().add(const Duration(minutes: 30));
+    return !slots.any((s) => s.isAfter(now));
+  }
+
+  // ---------------------------------------------------------------- دکتۆرە پسپۆڕەکان (بۆ گەڕان بە ناو)
+  static Future<List<Map<String, dynamic>>> specialists() async {
+    final snap = await FirebaseService.users
+        .where('role', isEqualTo: 'staff')
+        .where('staffRole', isEqualTo: roleSpecialist)
+        .where('status', isEqualTo: 'approved')
+        .get();
+    return snap.docs
+        .where((d) => d.data()['blocked'] != true && d.data()['deleted'] != true)
+        .map((d) => {'uid': d.id, 'name': (d.data()['name'] ?? '').toString()})
+        .toList()
+      ..sort((a, b) => a['name'].toString().compareTo(b['name'].toString()));
+  }
+
+  // ---------------------------------------------------------------- وێنەی تێبینییەکان
+  static Future<void> addPhotos(String caseId, List<Map<String, dynamic>> photos, {String byName = ''}) async {
+    for (final p in photos) {
+      final bytes = p['bytes'];
+      if (bytes is! Uint8List) continue;
+      await photosOf(caseId).add({
+        'section': p['section'] ?? '',
+        'image': Blob(bytes),
+        'byUid': FirebaseService.currentUid ?? '',
+        'byName': byName,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------- بەڕێوەبەر: ڕەزامەندی بۆ پلان
+  static Future<void> approvePlan(String caseId, Map<String, dynamic> c) async {
+    final plan = c['carePlan'] is Map ? Map<String, dynamic>.from(c['carePlan'] as Map) : <String, dynamic>{};
+    final doctorUid = (plan['doctorUid'] ?? '').toString();
+    final doctorName = (plan['doctorName'] ?? '').toString();
+    final items = (plan['items'] as List?) ?? const [];
+    final batch = _db.batch();
+    batch.update(_case(caseId), {
+      'activeCare': true,
+      'followUpRequested': false,
+      'carePlan': {...plan, 'status': 'approved', 'approvedAt': Timestamp.now()},
+      if (doctorUid.isNotEmpty) 'careDoctorUid': doctorUid,
+      if (doctorUid.isNotEmpty) 'careDoctorName': doctorName,
+      if (doctorUid.isNotEmpty) 'careDoctorAccessUid': doctorUid,
+      if (doctorUid.isNotEmpty) 'doctorUntil': FieldValue.delete(),
+      'careClosedAt': FieldValue.delete(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    if (items.isNotEmpty) {
+      // چارەسەرە کۆنەکان دەگۆڕدرێن بە پلانی نوێ
+      final old = await treatmentsOf(caseId).where('status', isEqualTo: 'approved').get();
+      for (final d in old.docs) {
+        batch.update(d.reference, {'status': 'replaced', 'replacedAt': FieldValue.serverTimestamp()});
+      }
+      batch.set(treatmentsOf(caseId).doc(), {
+        'items': items,
+        'kind': plan['kind'] ?? '',
+        'note': plan['treatmentNote'] ?? '',
+        'byUid': plan['byUid'] ?? '',
+        'byName': plan['byName'] ?? '',
+        'byRole': 'nurse',
+        'status': 'approved',
+        'createdAt': plan['createdAt'] ?? Timestamp.now(),
+        'approvedAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await batch.commit();
+    final patientName = (c['patientName'] ?? '').toString();
+    await FirebaseService.activity('ڕەزامەندی بۆ فایلی چالاک', '$patientName${doctorName.isNotEmpty ? ' · د. $doctorName' : ''}', caseId: caseId);
+    if (doctorUid.isNotEmpty) {
+      await FirebaseService.notify(
+        recipientUid: doctorUid,
+        title: 'فایلی نەخۆشێک بە تۆوە پەیوەست کرا',
+        body: '$patientName — دەتوانیت کردار و چارەسەرەکانی ببینیت',
+        caseId: caseId,
+      );
+    }
+    final staffUid = (plan['byUid'] ?? '').toString();
+    if (staffUid.isNotEmpty) {
+      await FirebaseService.notify(recipientUid: staffUid, title: 'پلانی چاودێری پەسەند کرا', body: patientName, caseId: caseId);
+    }
+  }
+
+  // ---------------------------------------------------------------- چارەسەر (دکتۆر پێشنیار دەکات، بەڕێوەبەر پەسەندی دەکات)
+  static Future<void> proposeTreatment({
+    required String caseId,
+    required String patientName,
+    required List<Map<String, dynamic>> items,
+    required String note,
+    required String byName,
+  }) async {
+    await treatmentsOf(caseId).add({
+      'items': items,
+      'note': note,
+      'byUid': FirebaseService.currentUid ?? '',
+      'byName': byName,
+      'byRole': 'doctor',
+      'status': 'pending',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    await FirebaseService.activity('پێشنیاری چارەسەری نوێ (دکتۆر)', '$patientName · $byName', caseId: caseId);
+    await FirebaseService.notify(audience: 'managers', title: 'ڕیکوێستی چارەسەری نوێ لە دکتۆر', body: '$byName — $patientName', caseId: caseId);
+  }
+
+  static Future<void> decideTreatment(String caseId, String treatmentId, bool approve, {String patientName = '', String doctorUid = ''}) async {
+    final batch = _db.batch();
+    if (approve) {
+      final old = await treatmentsOf(caseId).where('status', isEqualTo: 'approved').get();
+      for (final d in old.docs) {
+        batch.update(d.reference, {'status': 'replaced', 'replacedAt': FieldValue.serverTimestamp()});
+      }
+    }
+    batch.update(treatmentsOf(caseId).doc(treatmentId), {
+      'status': approve ? 'approved' : 'rejected',
+      'approvedAt': FieldValue.serverTimestamp(),
+    });
+    await batch.commit();
+    await FirebaseService.activity(approve ? 'پەسەندکردنی چارەسەری دکتۆر' : 'ڕەتکردنەوەی چارەسەری دکتۆر', patientName, caseId: caseId);
+    if (doctorUid.isNotEmpty) {
+      await FirebaseService.notify(
+        recipientUid: doctorUid,
+        title: approve ? 'چارەسەرەکەت پەسەند کرا' : 'چارەسەرەکەت ڕەتکرایەوە',
+        body: patientName,
+        caseId: caseId,
+      );
+    }
+  }
+
+  // ستاف: ژەمێک درا (بە کات و بەروار)
+  static Future<void> recordDose({
+    required String caseId,
+    required String visitId,
+    required String treatmentId,
+    required Map<String, dynamic> item,
+    required String staffName,
+  }) async {
+    await dosesOf(caseId).add({
+      'treatmentId': treatmentId,
+      'visitId': visitId,
+      'name': item['name'] ?? '',
+      'dose': item['dose'] ?? '',
+      'staffUid': FirebaseService.currentUid ?? '',
+      'staffName': staffName,
+      'givenAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  // ---------------------------------------------------------------- فەحس (دکتۆر داوا دەکات)
+  static Future<void> requestLab({
+    required String caseId,
+    required String patientName,
+    required List<String> tests,
+    required DateTime at,
+    required String note,
+    required String byName,
+  }) async {
+    await labRequestsOf(caseId).add({
+      'tests': tests,
+      'at': Timestamp.fromDate(at),
+      'note': note,
+      'byUid': FirebaseService.currentUid ?? '',
+      'byName': byName,
+      'status': 'pending',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    await FirebaseService.activity('داواکاری فەحس (دکتۆر)', '$patientName · ${tests.join('، ')}', caseId: caseId);
+    await FirebaseService.notify(audience: 'managers', title: 'داواکاری فەحس لە دکتۆر', body: '$byName — $patientName', caseId: caseId);
+  }
+
+  // بەڕێوەبەر: پەسەندکردن ← فایلێکی تاقیگە بۆ نەخۆشەکە دروست دەکرێت (دواتر بۆ ستافی خەفەر دەینێریت)
+  static Future<void> decideLab(String caseId, String requestId, Map<String, dynamic> req, Map<String, dynamic> c, bool approve) async {
+    if (!approve) {
+      await labRequestsOf(caseId).doc(requestId).update({'status': 'rejected', 'decidedAt': FieldValue.serverTimestamp()});
+      await FirebaseService.activity('ڕەتکردنەوەی داواکاری فەحس', (c['patientName'] ?? '').toString(), caseId: caseId);
+      return;
+    }
+    final tests = ((req['tests'] as List?) ?? const []).map((e) => e.toString()).toList();
+    final at = req['at'] is Timestamp ? (req['at'] as Timestamp).toDate() : DateTime.now();
+    final labRef = FirebaseService.cases.doc();
+    final batch = _db.batch();
+    batch.set(labRef, {
+      'patientUid': c['patientUid'],
+      'patientName': c['patientName'] ?? '',
+      'phone': c['phone'] ?? '',
+      'age': c['age'] ?? '',
+      'gender': c['gender'] ?? '',
+      'bloodGroup': c['bloodGroup'] ?? '',
+      'chronicDiseases': c['chronicDiseases'] ?? const [],
+      'address': c['address'] ?? '',
+      'location': c['location'] ?? '',
+      'type': 'lab',
+      'service': '🧪 ${tests.join('، ')}',
+      'services': tests,
+      'labTests': tests,
+      'labTestIds': const [],
+      'labStatus': LabStatus.requested,
+      'requestedDate': Timestamp.fromDate(DateTime(at.year, at.month, at.day)),
+      'requestedHour': at.hour,
+      'status': CaseStatus.newCase,
+      'assignedStaffUid': '',
+      'assignedStaffName': '',
+      'currentVisitId': '',
+      'labStaffUid': '',
+      'visitCount': 0,
+      'parentCaseId': caseId,
+      'requestedByDoctor': req['byName'] ?? '',
+      'careDoctorUid': req['byUid'] ?? '',
+      'careDoctorName': req['byName'] ?? '',
+      'careDoctorAccessUid': req['byUid'] ?? '',
+      'createdAt': FieldValue.serverTimestamp(),
+      'retainUntil': AppStore.retainUntilFromNow(),
+    });
+    batch.update(labRequestsOf(caseId).doc(requestId), {'status': 'approved', 'labCaseId': labRef.id, 'decidedAt': FieldValue.serverTimestamp()});
+    await batch.commit();
+    await FirebaseService.activity('پەسەندکردنی داواکاری فەحس', '${c['patientName'] ?? ''} · ${tests.join('، ')}', caseId: labRef.id);
+  }
+
+  // ---------------------------------------------------------------- خشتەی ڕۆژانە
+  static Stream<QuerySnapshot<Map<String, dynamic>>> streamActiveCare() =>
+      FirebaseService.cases.where('activeCare', isEqualTo: true).snapshots();
+
+  // ئەو کاتانەی ئەمڕۆ و سبەی هێشتا ستافیان بۆ نەنێردراوە
+  static List<DateTime> pendingSlots(Map<String, dynamic> c, {int daysAhead = 1}) {
+    final plan = c['carePlan'] is Map ? Map<String, dynamic>.from(c['carePlan'] as Map) : null;
+    if (plan == null || plan['status'] != 'approved') return const [];
+    final done = ((c['careDispatched'] as List?) ?? const []).map((e) => e.toString()).toSet();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final limit = today.add(Duration(days: daysAhead + 1));
+    return slotsOf(plan)
+        .where((s) => s.isAfter(now.subtract(const Duration(hours: 1))) && s.isBefore(limit) && !done.contains(slotKey(s)))
+        .toList();
+  }
+
+  // ---------------------------------------------------------------- دکتۆر: فایلە پەیوەستەکان
+  static Stream<QuerySnapshot<Map<String, dynamic>>> streamDoctorCases(String uid) =>
+      FirebaseService.cases.where('careDoctorAccessUid', isEqualTo: uid).snapshots();
+
+  // دوای ١٢ کاتژمێر لە داخستن: دەسەڵاتی دکتۆر لادەبرێت (لەلایەن دکتۆر یان بەڕێوەبەرەوە)
+  static Future<void> endDoctorAccessIfExpired(String caseId, Map<String, dynamic> c) async {
+    final until = c['doctorUntil'];
+    if (until is! Timestamp || DateTime.now().isBefore(until.toDate())) return;
+    if ((c['careDoctorAccessUid'] ?? '').toString().isEmpty) return;
+    try {
+      await _case(caseId).update({'careDoctorAccessUid': ''});
+    } catch (_) {}
+  }
+
+  // بەڕێوەبەر: فایلی چالاکی داخراو دەچێتە ئەرشیف (دوای ١٢ کاتژمێر ئەگەر دکتۆری لەسەر بوو)
+  static Future<void> archiveClosedCareIfDue(String caseId, Map<String, dynamic> c) async {
+    if (c['careClosedAt'] == null || c['archived'] == true) return;
+    final until = c['doctorUntil'];
+    if (until is Timestamp && DateTime.now().isBefore(until.toDate())) return;
+    try {
+      await _case(caseId).update({'archived': true, 'archivedAt': FieldValue.serverTimestamp(), 'careDoctorAccessUid': ''});
+    } catch (_) {}
+  }
+}
