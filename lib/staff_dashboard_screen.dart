@@ -188,7 +188,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                 title: Text('${c['patientName']}', style: const TextStyle(fontWeight: FontWeight.bold)),
                 subtitle: Text(
                   '${c['service']}\n'
-                  '${lab ? labStatusLabel((c['labStatus'] ?? '').toString()) : 'سەردانی ژمارە ${visitCount + 1}${when.isNotEmpty ? ' · $when' : ''}'}'
+                  '${lab ? labStatusLabel((c['labStatus'] ?? '').toString()) : '${tr('سەردانی ژمارە {0}', [visitCount + 1])}${when.isNotEmpty ? ' · $when' : ''}'}'
                   '${!lab && fu != null ? '\n${followUpText(fu, visitCount)}' : ''}',
                 ),
                 isThreeLine: true,
@@ -249,7 +249,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                 child: ListTile(
                   leading: const Icon(Icons.folder_shared, color: _teal),
                   title: Text(p.name),
-                  subtitle: Text('${p.phone}${p.deleted ? ' · سڕاوە' : ''}${p.blocked ? ' · بلۆک' : ''}'),
+                  subtitle: Text('${p.phone}${p.deleted ? ' · ${tr('ئەکاونتی سڕیوەتەوە')}' : ''}${p.blocked ? ' · ${tr('بلۆک کراوە')}' : ''}'),
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => PatientRecordScreen(patient: p, viewer: CaseViewer.admin)),

@@ -792,11 +792,42 @@ class MyApp extends StatelessWidget {
         // کوردی و عەرەبی لە ڕاستەوە بۆ چەپ، ئینگلیزی لە چەپەوە بۆ ڕاست - بۆ هەموو شاشە و دیالۆگەکان
         builder: (context, child) => Directionality(
           textDirection: lang == 'en' ? TextDirection.ltr : TextDirection.rtl,
-          child: child ?? const SizedBox(),
+          child: LanguageRefresher(lang: lang, child: child ?? const SizedBox()),
         ),
       ),
     );
   }
+}
+
+// کاتێک زمان دەگۆڕێت، ئەو پەڕانەی پێشتر کراونەتەوە خۆیان نوێ نابنەوە (Navigator هەمان پەڕە دەهێڵێتەوە)
+// و تەنها ئاراستەکە دەگۆڕێت. لێرەدا هەموو پەڕە کراوەکان نوێ دەکرێنەوە، بێ ئەوەی شوێن یان نووسراوەکان ون ببن.
+class LanguageRefresher extends StatefulWidget {
+  final String lang;
+  final Widget child;
+  const LanguageRefresher({super.key, required this.lang, required this.child});
+
+  @override
+  State<LanguageRefresher> createState() => _LanguageRefresherState();
+}
+
+class _LanguageRefresherState extends State<LanguageRefresher> {
+  @override
+  void didUpdateWidget(LanguageRefresher oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.lang == widget.lang) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      void refresh(Element e) {
+        e.markNeedsBuild();
+        e.visitChildren(refresh);
+      }
+
+      (context as Element).visitChildren(refresh);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class HomeScreen extends StatefulWidget {

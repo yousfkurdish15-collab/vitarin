@@ -446,4 +446,6 @@ const Map<String, List<String>> _tr = {
   '✅ ئامادەیت': ['✅ أنت جاهز', '✅ You are ready'],
   'ئامادەم': ['أنا جاهز', 'I\'m ready'],
   'ڕەخنە و گلەیی، یان قسەکردنی ڕاستەوخۆ': ['النقد والشكوى، أو التحدث المباشر', 'Feedback and complaints, or live chat'],
+  '(نەخۆش لە لیستی خۆی لایبردووە)': ['(أزاله المريض من قائمته)', '(Removed from the patient\'s own list)'],
+  'سەردانی ژمارە {0}': ['الزيارة رقم {0}', 'Visit number {0}'],
 };

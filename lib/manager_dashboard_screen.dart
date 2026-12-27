@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' show PointerDeviceKind;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'admin_permissions_screen.dart';
@@ -113,44 +114,48 @@ class ManagerDashboardScreen extends StatelessWidget {
       _swept = true;
       FirebaseService.sweepExpiredVisits();
     }
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+    final icons = <Widget>[
+      IconButton(
+        icon: const Icon(Icons.emergency, color: Color(0xFFFFCDD2)),
+        tooltip: tr('🚨 فریاکەوتنەکان'),
+        onPressed: () => Navigator.push(
+            context, MaterialPageRoute(builder: (_) => EmergencyListScreen(byName: tr('بەڕێوەبەر'), manager: true))),
+      ),
+      const ChatInboxButton(),
+      NotificationBell(create: FirebaseService.streamManagerNotifications, viewer: CaseViewer.manager),
+      const LanguageButton(),
+      IconButton(
+        icon: const Icon(Icons.history_edu),
+        tooltip: tr('تۆماری کارەکان (کێ چی کرد)'),
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AuditLogScreen())),
+      ),
+      IconButton(
+        icon: const Icon(Icons.bar_chart),
+        tooltip: tr('ڕاپۆرتەکان'),
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen())),
+      ),
+      IconButton(
+        icon: const Icon(Icons.account_balance),
+        tooltip: tr('حسابات'),
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ManagerAccountScreen())),
+      ),
+      IconButton(
+        icon: const Icon(Icons.settings),
+        tooltip: tr('ڕێکخستنەکان'),
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ManagerSettingsScreen())),
+      ),
+    ];
     return DefaultTabController(
       length: 6,
       child: Scaffold(
         appBar: AppBar(
           backgroundColor: _teal,
-          title: Text(tr('داشبۆردی بەڕێوەبەر - ڤیتارین')),
-          centerTitle: true,
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.emergency, color: Color(0xFFFFCDD2)),
-              tooltip: tr('🚨 فریاکەوتنەکان'),
-              onPressed: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => EmergencyListScreen(byName: tr('بەڕێوەبەر'), manager: true))),
-            ),
-            const ChatInboxButton(),
-            NotificationBell(create: FirebaseService.streamManagerNotifications, viewer: CaseViewer.manager),
-            const LanguageButton(),
-            IconButton(
-              icon: const Icon(Icons.history_edu),
-              tooltip: tr('تۆماری کارەکان (کێ چی کرد)'),
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AuditLogScreen())),
-            ),
-            IconButton(
-              icon: const Icon(Icons.bar_chart),
-              tooltip: tr('ڕاپۆرتەکان'),
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen())),
-            ),
-            IconButton(
-              icon: const Icon(Icons.account_balance),
-              tooltip: tr('حسابات'),
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ManagerAccountScreen())),
-            ),
-            IconButton(
-              icon: const Icon(Icons.settings),
-              tooltip: tr('ڕێکخستنەکان'),
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ManagerSettingsScreen())),
-            ),
-          ],
+          // لە مۆبایلدا ٨ ئایکۆنەکە جێیان نابێتەوە: ڕیزەکە بە پەنجە ڕادەکێشرێت. لە شاشەی گەورەدا ناونیشانیش دیارە.
+          title: wide ? Text(tr('داشبۆردی بەڕێوەبەر - ڤیتارین')) : _ScrollableIcons(children: icons),
+          titleSpacing: wide ? null : 0,
+          centerTitle: wide,
+          actions: wide ? icons : null,
           bottom: TabBar(
             isScrollable: true,
             indicatorColor: Colors.white,
@@ -181,6 +186,27 @@ class ManagerDashboardScreen extends StatelessWidget {
             ),
           ),
         ]),
+      ),
+    );
+  }
+}
+
+// ڕیزی ئایکۆنەکانی سەرەوە: بە پەنجە (یان ماوس) بۆ ڕاست و چەپ دەجوڵێت
+class _ScrollableIcons extends StatelessWidget {
+  final List<Widget> children;
+  const _ScrollableIcons({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(
+        scrollbars: false,
+        dragDevices: PointerDeviceKind.values.toSet(),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        child: Row(mainAxisSize: MainAxisSize.min, children: children),
       ),
     );
   }
@@ -280,7 +306,7 @@ class _UsersTabState extends State<_UsersTab> {
                             leading: Icon(isPatient ? Icons.person : Icons.badge, color: _teal),
                             title: Text(u.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                             subtitle: Text(
-                              tr('جۆر: {0}\nمۆبایل: {1}{2}', [isPatient ? 'نەخۆش' : Catalog.nameOf(Catalog.staffRoles, u.staffRole), u.phone, tags.isEmpty ? '' : '\n${tags.join(' · ')}']),
+                              tr('جۆر: {0}\nمۆبایل: {1}{2}', [isPatient ? tr('نەخۆش') : Catalog.nameOf(Catalog.staffRoles, u.staffRole), u.phone, tags.isEmpty ? '' : '\n${tags.join(' · ')}']),
                             ),
                             isThreeLine: true,
                             // نەخۆش: کردنەوەی ئەرشیفی تەواو (سەردانەکان و فایلەکان)
@@ -573,7 +599,7 @@ class _PatientFilesTabState extends State<_PatientFilesTab> {
               child: ListTile(
                 title: Text(tr('نەخۆش: {0}', [f['patientName']])),
                 subtitle: Text(
-                  tr('مۆبایل: {0}\nفایل: {1}\nکات: {2}{3}', [f['phone'], note.isEmpty ? '📷' : note, AppStore.formatTimestamp(f['createdAt']), f['hiddenByPatient'] == true ? '\n(نەخۆش لە لیستی خۆی لایبردووە)' : '']),
+                  tr('مۆبایل: {0}\nفایل: {1}\nکات: {2}{3}', [f['phone'], note.isEmpty ? '📷' : note, AppStore.formatTimestamp(f['createdAt']), f['hiddenByPatient'] == true ? '\n${tr('(نەخۆش لە لیستی خۆی لایبردووە)')}' : '']),
                 ),
                 isThreeLine: true,
                 trailing: Row(

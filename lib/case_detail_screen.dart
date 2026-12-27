@@ -503,7 +503,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
           final received = (b['received'] as num?) ?? 0;
           final text = [
             for (final i in items) '${i['name']}: ${((i['amount'] as num?) ?? 0).toStringAsFixed(0)}',
-            tr('کۆی گشتی: {0} · وەرگیراو: {1}{2}', [total.toStringAsFixed(0), received.toStringAsFixed(0), total - received > 0 ? ' · ماوە: ${(total - received).toStringAsFixed(0)}' : '']),
+            tr('کۆی گشتی: {0} · وەرگیراو: {1}{2}', [total.toStringAsFixed(0), received.toStringAsFixed(0), total - received > 0 ? ' · ${tr('ماوە: {0} دینار', [(total - received).toStringAsFixed(0)])}' : '']),
             if ((b['receiptNo'] ?? '').toString().isNotEmpty) tr('واسڵ: {0}', [b['receiptNo']]),
             if ((b['note'] ?? '').toString().isNotEmpty) tr('تێبینی: {0}', [b['note']]),
           ].join('\n');
