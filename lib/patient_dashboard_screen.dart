@@ -5,7 +5,6 @@ import 'main.dart';
 import 'app_store.dart';
 import 'profile_screen.dart';
 import 'settings_screen.dart';
-import 'file_screen.dart'; // پێشتر ناوی فایلەکە File_Screen.dart بوو و import شکست دەهێنا
 import 'treatment_screen.dart';
 import 'laboratory_screen.dart';
 import 'patient_cases_screen.dart';
@@ -20,7 +19,7 @@ class PatientDashboardScreen extends StatefulWidget {
 }
 
 class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
-  int _currentIndex = 3; // سەرەتا لەسەر داواکاری خزمەتگوزارییەکان (دوگمەی فریاکەوتنی لە سەرەوەیە)
+  int _currentIndex = 2; // سەرەتا لەسەر داواکاری خزمەتگوزارییەکان (دوگمەی فریاکەوتنی لە سەرەوەیە)
 
   // پێشتر زمان هەمیشە 'ku' بوو و ئەو زمانەی لە شاشەی سەرەکی هەڵبژێردرابوو پشتگوێ دەخرا
   late String currentLanguage = AppLocalization.currentLang;
@@ -46,15 +45,13 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
         currentLanguage: currentLanguage,
         onUpdated: _onSettingsChanged,
       ),
-      // 1: فایلەکان
-      FileScreen(account: user),
-      // 2: تاقیگە
+      // 1: تاقیگە (فایلە کەسییەکان و ئەنجامی فەحس چوونە ناو پرۆفایل، بە پاسۆرد)
       LaboratoryScreen(account: user),
-      // 3: چارەسەرەکان
+      // 2: چارەسەرەکان
       TreatmentScreen(account: user),
-      // 4: سەردانەکانم (فایلی سەردانەکان، لەگەڵ بەدواداچوون)
+      // 3: سەردانەکانم (فایلی سەردانەکان، لەگەڵ بەدواداچوون)
       PatientCasesScreen(account: user),
-      // 5: پڕۆفایل
+      // 4: پڕۆفایل
       ProfileScreen(
         name: user.name,
         phone: user.phone,
@@ -64,6 +61,7 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
         address: user.address,
         chronicDiseases: user.chronicDiseases,
         currentLanguage: currentLanguage,
+        account: user,
       ),
     ];
 
@@ -87,11 +85,6 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
               icon: const Icon(Icons.settings_outlined),
               activeIcon: const Icon(Icons.settings),
               label: currentLanguage == 'ku' ? 'ڕێکخستنەکان' : (currentLanguage == 'ar' ? 'الإعدادات' : 'Settings'),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.folder_open_outlined),
-              activeIcon: const Icon(Icons.folder),
-              label: AppLocalization.get('files_title'),
             ),
             BottomNavigationBarItem(
               icon: const Icon(Icons.science_outlined),

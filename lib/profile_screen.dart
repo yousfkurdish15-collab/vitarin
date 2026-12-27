@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'main.dart';
 import 'catalog.dart'; // لیستی گۆڕاوی نەخۆشییەکان
+import 'app_store.dart';
+import 'tr.dart';
+import 'file_screen.dart';
+import 'patient_private_screens.dart';
 
 class ProfileScreen extends StatefulWidget {
   final String name;
@@ -10,6 +14,7 @@ class ProfileScreen extends StatefulWidget {
   final String bloodGroup;
   final String address;
   final List<String> chronicDiseases;
+  final UserAccount? account; // بۆ بەشە تایبەتەکان (ئەنجامی فەحس، ڕەچەتەکان)
   final String currentLanguage; // زیادکردنی وەرگرتنی زمان بۆ ڕێکخستنی ئاراستە
 
   const ProfileScreen({
@@ -22,6 +27,7 @@ class ProfileScreen extends StatefulWidget {
     required this.address,
     required this.chronicDiseases,
     required this.currentLanguage,
+    this.account,
   });
 
   @override
@@ -112,6 +118,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
           const SizedBox(height: 25),
+
+          // بەشە تایبەتەکان: بە پاسۆردی ئەکاونت دەکرێنەوە
+          if (widget.account != null) ...[
+            PrivateSectionTile(
+              icon: Icons.biotech,
+              title: tr('ئەنجامی فەحسەکانم'),
+              subtitle: tr('ئەنجامی ئەو فەحسانەی لە ڤیتارین کراون'),
+              onOpen: () async {
+                final nav = Navigator.of(context);
+                if (await askAccountPassword(context)) {
+                  nav.push(MaterialPageRoute(builder: (_) => PatientLabResultsScreen(account: widget.account!)));
+                }
+              },
+            ),
+            PrivateSectionTile(
+              icon: Icons.receipt_long,
+              title: tr('ڕەچەتە و فەحسەکانی خۆم'),
+              subtitle: tr('وێنەی ڕەچەتەی پزیشک، ئەنجامی فەحسی دەرەوە و تێبینی'),
+              onOpen: () async {
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => FileScreen(account: widget.account!)));
+              },
+            ),
+            const SizedBox(height: 15),
+          ],
 
           // کارتی زانیارییەکان
           Container(

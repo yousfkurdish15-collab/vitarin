@@ -94,6 +94,7 @@ class FirebaseService {
   static const int responseMinutes = 20; // یاسای ٢٠ خولەک
   static const int closeMinutes = 15; // یاسای ١٥ خولەک
   static const int staffHistoryHours = 48; // پەرستار مێژووی ٢ ڕۆژ دەبینێت
+  static const int staffOpenHoursBefore = 2; // فایل ٢ کاتژمێر پێش کاتی سەردان بۆ ستاف دەکرێتەوە
 
   static FirebaseAuth get _auth => FirebaseAuth.instance;
   static FirebaseFirestore get _db => FirebaseFirestore.instance;
@@ -894,8 +895,9 @@ class FirebaseService {
   static Stream<QuerySnapshot<Map<String, dynamic>>> streamAllFiles() =>
       files.orderBy('createdAt', descending: true).snapshots();
 
-  static Future<void> addFile(UserAccount patient, String note, Uint8List? image) => files.add({
+  static Future<void> addFile(UserAccount patient, String note, Uint8List? image, {String kind = 'note'}) => files.add({
         'patientUid': patient.uid,
+        'kind': kind, // prescription | result | note
         'patientName': patient.name,
         'phone': patient.phone,
         'note': note,
@@ -997,6 +999,7 @@ class FirebaseService {
     required String staffRoleName,
     required List<Map<String, dynamic>> history,
     required String patientName,
+    DateTime? appointmentAt,
   }) async {
     final visitRef = visitsOf(caseId).doc();
     final batch = _db.batch();
@@ -1012,6 +1015,7 @@ class FirebaseService {
       'respondBy': _inMinutes(responseMinutes),
       'note': '',
       'dispatchedAt': FieldValue.serverTimestamp(),
+      if (appointmentAt != null) 'appointmentAt': Timestamp.fromDate(appointmentAt),
     });
     batch.update(cases.doc(caseId), {
       'status': CaseStatus.assigned,
@@ -1019,6 +1023,11 @@ class FirebaseService {
       'assignedStaffName': staff.name,
       'currentVisitId': visitRef.id,
       'history': history, // ئەو مێژووەی بەڕێوەبەر ڕێگەی داوە ستاف ببینێت
+      // یاسای ٢ کاتژمێر: فایلەکە ٢ کاتژمێر پێش کاتی سەردان بۆ ستاف دەکرێتەوە
+      'appointmentAt': appointmentAt != null ? Timestamp.fromDate(appointmentAt) : FieldValue.delete(),
+      'staffViewFrom': appointmentAt != null
+          ? Timestamp.fromDate(appointmentAt.subtract(const Duration(hours: staffOpenHoursBefore)))
+          : FieldValue.delete(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
     await batch.commit();
@@ -1026,7 +1035,8 @@ class FirebaseService {
     await notify(
       recipientUid: staff.uid,
       title: 'داواکاری نوێ بۆ تۆ',
-      body: '$patientName — تکایە لە ماوەی $responseMinutes خولەکدا وەڵام بدەرەوە',
+      body: '$patientName — تکایە لە ماوەی $responseMinutes خولەکدا وەڵام بدەرەوە'
+          '${appointmentAt != null ? ' · کاتی سەردان: ${AppStore.formatDate(appointmentAt)}' : ''}',
       caseId: caseId,
     );
   }
@@ -1302,6 +1312,17 @@ class FirebaseService {
       'updatedAt': FieldValue.serverTimestamp(),
       if (visitData['vitals'] != null) 'lastVitals': visitData['vitals'],
       if (meds.isNotEmpty) 'medications': FieldValue.arrayUnion(meds),
+      // ئەوەی نەخۆش دەیبینێت: تەنها کات، چارەسەر و دەرمان (نەک کردار و تێبینی)
+      'patientTimeline': FieldValue.arrayUnion([
+        {
+          'at': Timestamp.now(),
+          'service': caseData['service'] ?? '',
+          'staffName': visitData['staffName'] ?? '',
+          if (meds.isNotEmpty) 'medications': meds,
+        }
+      ]),
+      // پەرستار داوا دەکات فایلەکە چالاک بمێنێت؛ بەڕێوەبەر ڕەزامەندی دەدات
+      if (followUp != null && caseData['activeCare'] != true) 'followUpRequested': true,
       // تاقیگە: دوای وەرگرتنی خوێن، چاوەڕێی پەسەندی بەڕێوەبەر دەبێت
       if (isLab) 'labStatus': LabStatus.managerReview,
       if (isLab && visitData['labTests'] != null) 'labTests': visitData['labTests'],
@@ -1331,7 +1352,9 @@ class FirebaseService {
     }
     await notify(
       audience: 'managers',
-      title: lateReason.isNotEmpty ? 'سەردان بە دواکەوتن داخرا' : 'سەردان داخرا',
+      title: followUp != null && caseData['activeCare'] != true
+          ? 'داواکاری هێشتنەوەی فایل بە چالاکی'
+          : (lateReason.isNotEmpty ? 'سەردان بە دواکەوتن داخرا' : 'سەردان داخرا'),
       body: '${visitData['staffName']} — ${caseData['patientName']}${isLab ? ' · خوێن وەرگیرا، چاوەڕێی پەسەندکردنی تاقیگە' : ''}',
       caseId: caseId,
     );
@@ -1346,8 +1369,30 @@ class FirebaseService {
     await audit('هەڵوەشاندنەوەی سەردان', caseId, targetId: caseId);
   }
 
+  // بەڕێوەبەر: ڕەزامەندی بۆ هێشتنەوەی فایل بە چالاکی (چاودێری چەند ڕۆژە، وەک دوای عەمەلیات)
+  static Future<void> setActiveCare(String caseId, bool active, {String patientName = ''}) async {
+    await cases.doc(caseId).update({
+      'activeCare': active,
+      'followUpRequested': false,
+      if (!active) 'patientCanView': false,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    await activity(active ? 'فایل بە چالاکی هێڵرایەوە' : 'فایل لە چالاکی لابرا', patientName, caseId: caseId);
+  }
+
+  // بەڕێوەبەر: ئایا نەخۆش دەتوانێت ناوەڕۆکی فایلە چالاکەکەی ببینێت
+  static Future<void> setPatientCanView(String caseId, bool canView, {String patientName = ''}) async {
+    await cases.doc(caseId).update({'patientCanView': canView, 'updatedAt': FieldValue.serverTimestamp()});
+    await activity(canView ? 'ڕێگەدان بە نەخۆش بۆ بینینی فایل' : 'قوفڵکردنی فایل لە نەخۆش', patientName, caseId: caseId);
+  }
+
   static Future<void> closeCase(String caseId) async {
-    await cases.doc(caseId).update({'status': CaseStatus.closed, 'updatedAt': FieldValue.serverTimestamp()});
+    await cases.doc(caseId).update({
+      'status': CaseStatus.closed,
+      'activeCare': false,
+      'followUpRequested': false,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
     await audit('داخستنی کۆتایی فایل', caseId, targetId: caseId);
   }
 

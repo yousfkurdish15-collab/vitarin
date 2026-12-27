@@ -5,6 +5,16 @@ import 'package:image_picker/image_picker.dart';
 import 'main.dart';
 import 'app_store.dart';
 import 'firebase_service.dart';
+import 'tr.dart';
+import 'patient_private_screens.dart';
+
+// جۆری فایل کە نەخۆش خۆی دایدەنێت
+Map<String, String> get fileKinds => {
+      'prescription': tr('ڕەچەتەی پزیشک'),
+      'result': tr('ئەنجامی فەحس'),
+      'note': tr('تێبینی / زانیاری'),
+    };
+IconData fileKindIcon(String k) => k == 'prescription' ? Icons.receipt_long : (k == 'result' ? Icons.biotech : Icons.sticky_note_2);
 
 class FileScreen extends StatefulWidget {
   final UserAccount account;
@@ -25,6 +35,15 @@ class _FileScreenState extends State<FileScreen> {
   }
 
   // پاسۆرد لە Firebase دەپشکنرێت (هەمان پاسۆردی ئەکاونت)
+  @override
+  void initState() {
+    super.initState();
+    // لە پرۆفایلەوە دەکرێتەوە: یەکسەر پاسۆرد دەپرسێت
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_isAuthenticated) _showPasswordDialog();
+    });
+  }
+
   void _showPasswordDialog() {
     final controller = TextEditingController();
     bool checking = false;
@@ -105,6 +124,7 @@ class _FileScreenState extends State<FileScreen> {
     final noteController = TextEditingController();
     Uint8List? imageBytes;
     bool saving = false;
+    String kind = 'prescription';
     final picker = ImagePicker();
 
     showDialog(
@@ -122,7 +142,7 @@ class _FileScreenState extends State<FileScreen> {
               }
               setStateDialog(() => saving = true);
               try {
-                await FirebaseService.addFile(widget.account, note, imageBytes);
+                await FirebaseService.addFile(widget.account, note, imageBytes, kind: kind);
                 if (dialogContext.mounted) Navigator.pop(dialogContext);
               } catch (e) {
                 setStateDialog(() => saving = false);
@@ -132,11 +152,26 @@ class _FileScreenState extends State<FileScreen> {
 
             return AlertDialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-              title: Text(AppLocalization.get('create_new_file')),
+              title: Text(tr('زیادکردنی ڕەچەتە، فەحس یان تێبینی')),
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final e in fileKinds.entries)
+                          ChoiceChip(
+                            avatar: Icon(fileKindIcon(e.key), size: 18),
+                            label: Text(e.value),
+                            selected: kind == e.key,
+                            selectedColor: const Color(0xFFB2F5EA),
+                            onSelected: saving ? null : (_) => setStateDialog(() => kind = e.key),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: noteController,
                       maxLines: 6,
@@ -246,7 +281,7 @@ class _FileScreenState extends State<FileScreen> {
   Widget build(BuildContext context) {
     final appBar = AppBar(
       backgroundColor: const Color(0xFF2C7A7B),
-      title: Text(AppLocalization.get('patient_files')),
+      title: Text(tr('ڕەچەتە و فەحسەکانی خۆم')),
       centerTitle: true,
       actions: _isAuthenticated
           ? [
@@ -316,16 +351,25 @@ class _FileScreenState extends State<FileScreen> {
               return tb.compareTo(ta);
             });
 
-          if (docs.isEmpty) {
-            return Center(
-              child: Text(AppLocalization.get('no_files_yet'), style: const TextStyle(color: Colors.grey, fontSize: 15)),
-            );
-          }
-
           return ListView.builder(
-            itemCount: docs.length,
-            itemBuilder: (context, index) {
+            itemCount: docs.length + 2,
+            itemBuilder: (context, i) {
+              if (i == 0) return ActiveCareFilesSection(account: widget.account);
+              if (i == 1) {
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: docs.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 30),
+                          child: Text(tr('هێشتا هیچت دانەناوە. بە دوگمەی + لە سەرەوە وێنەی ڕەچەتە یان ئەنجامی فەحس زیاد بکە.'),
+                              textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, fontSize: 15)),
+                        )
+                      : Text(tr('ئەوەی خۆت داتناوە'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF2C7A7B))),
+                );
+              }
+              final index = i - 2;
               final data = docs[index].data();
+              final kind = (data['kind'] ?? 'note').toString();
               final image = data['image'];
               final Uint8List? imageBytes = image is Blob ? image.bytes : null;
               final String note = (data['note'] ?? '').toString();
@@ -341,9 +385,11 @@ class _FileScreenState extends State<FileScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Flexible(
+                          Icon(fileKindIcon(kind), color: const Color(0xFF2C7A7B)),
+                          const SizedBox(width: 6),
+                          Expanded(
                             child: Text(
-                              "${AppLocalization.get('date_time_label')}: ${AppStore.formatTimestamp(data['createdAt'])}",
+                              "${fileKinds[kind] ?? fileKinds['note']} · ${AppStore.formatTimestamp(data['createdAt'])}",
                               style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey[700], fontSize: 13),
                             ),
                           ),

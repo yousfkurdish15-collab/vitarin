@@ -7,6 +7,7 @@
 //              دوای قبوڵکردن و تا داخستنی سەردان پیشان دەدرێت. دوای داخستن فایلەکە لای دادەخرێت.
 //   تاقیگە:    تۆمارکردنی ئەنجامی پشکنینەکان.
 
+import 'dart:async';
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -99,7 +100,9 @@ class CaseDetailScreen extends StatefulWidget {
   final CaseViewer viewer;
   final UserAccount? staffAccount; // بۆ ستاف و تاقیگە
 
-  const CaseDetailScreen({super.key, required this.caseId, required this.viewer, this.staffAccount});
+  final bool unlocked; // نەخۆش: لە بەشی تایبەتی پرۆفایلەوە (بە پاسۆرد) کراوەتەوە
+
+  const CaseDetailScreen({super.key, required this.caseId, required this.viewer, this.staffAccount, this.unlocked = false});
 
   @override
   State<CaseDetailScreen> createState() => _CaseDetailScreenState();
@@ -107,7 +110,26 @@ class CaseDetailScreen extends StatefulWidget {
 
 class _CaseDetailScreenState extends State<CaseDetailScreen> {
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _caseStream = FirebaseService.streamCase(widget.caseId);
-  late final Stream<QuerySnapshot<Map<String, dynamic>>> _visitsStream = FirebaseService.streamVisits(widget.caseId);
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _allVisits;
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _ownVisits;
+  Timer? _clock;
+
+  // یاسای ٢ کاتژمێر: پێش کاتی کردنەوە ستاف تەنها سەردانی خۆی دەبینێت
+  bool _staffLocked(Map<String, dynamic> c) {
+    final f = c['staffViewFrom'];
+    return _isStaff && f is Timestamp && DateTime.now().isBefore(f.toDate());
+  }
+
+  // نەخۆش: سەردانەکان (کردار، تێبینی، پێوانە) تەنها ئەگەر بەڕێوەبەر ڕێگەی دابێت
+  bool _patientMayViewVisits(Map<String, dynamic> c) => widget.unlocked && c['patientCanView'] == true;
+
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _visitsFor(Map<String, dynamic> c) {
+    if (_isPatient && !_patientMayViewVisits(c)) return null;
+    if (_staffLocked(c)) {
+      return _ownVisits ??= FirebaseService.visitsOf(widget.caseId).where('staffUid', isEqualTo: FirebaseService.currentUid).snapshots();
+    }
+    return _allVisits ??= FirebaseService.streamVisits(widget.caseId);
+  }
   Stream<DocumentSnapshot<Map<String, dynamic>>>? _resultsStream;
   Stream<QuerySnapshot<Map<String, dynamic>>>? _pricesStream;
   final Set<String> _expiryChecked = {};
@@ -129,6 +151,13 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
   void initState() {
     super.initState();
     if (_canSeePrices) _pricesStream = FirebaseService.streamLabPrices();
+    if (_isStaff) _clock = Timer.periodic(const Duration(minutes: 1), (_) { if (mounted) setState(() {}); });
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    super.dispose();
   }
 
   void _snack(String text, {Color? color}) {
@@ -210,12 +239,13 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
     final history = await FirebaseService.recentHistoryOf((c['patientUid'] ?? '').toString(), widget.caseId);
     if (!mounted) return;
     bool includeHistory = true;
+    DateTime? appointment;
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: Text(tr('ناردن بۆ {0}', [staff.name])),
-          content: Column(
+          content: SingleChildScrollView(child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -229,8 +259,32 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                 subtitle: Text(tr('پێوانەکان، دەرمان و بەدواداچوون')),
                 onChanged: history.isEmpty ? null : (v) => setDialogState(() => includeHistory = v ?? false),
               ),
+              // کاتی سەردان (بۆ بەدواداچوون): فایلەکە ٢ کاتژمێر پێشتر بۆ ستاف دەکرێتەوە
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.schedule, color: _teal),
+                title: Text(appointment == null ? tr('کاتی سەردان (ئارەزوومەندانە)') : AppStore.formatDate(appointment!)),
+                subtitle: Text(tr('ئەگەر دیاری بکەیت، فایلەکە {0} کاتژمێر پێش ئەو کاتە بۆ ستاف دەکرێتەوە.', [FirebaseService.staffOpenHoursBefore]),
+                    style: const TextStyle(fontSize: 12)),
+                trailing: appointment == null
+                    ? null
+                    : IconButton(icon: const Icon(Icons.clear), onPressed: () => setDialogState(() => appointment = null)),
+                onTap: () async {
+                  final now = DateTime.now();
+                  final d = await showDatePicker(
+                    context: context,
+                    initialDate: now.add(const Duration(days: 1)),
+                    firstDate: now,
+                    lastDate: now.add(const Duration(days: 60)),
+                  );
+                  if (d == null || !context.mounted) return;
+                  final t = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 10, minute: 0));
+                  if (t == null) return;
+                  setDialogState(() => appointment = DateTime(d.year, d.month, d.day, t.hour, t.minute));
+                },
+              ),
             ],
-          ),
+          )),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(tr('پاشگەزبوونەوە'))),
             ElevatedButton(
@@ -251,6 +305,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
         staffRoleName: Catalog.nameOf(Catalog.staffRoles, staff.staffRole, 'ku'),
         history: includeHistory ? history : const [],
         patientName: (c['patientName'] ?? '').toString(),
+        appointmentAt: appointment,
       ),
       success: tr('نێردرا بۆ {0} ✓', [staff.name]),
     );
@@ -648,13 +703,16 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
           final iAmAssigned = _isStaff && c['assignedStaffUid'] == myId && (c['currentVisitId'] ?? '').toString().isNotEmpty;
 
           if (isLabCase && (labStatus == LabStatus.resultsReceived || labStatus == LabStatus.resultApproved || labStatus == LabStatus.released)) {
-            if (!_isStaff && (!_isPatient || labStatus == LabStatus.released)) {
+            if (!_isStaff && (!_isPatient || (labStatus == LabStatus.released && widget.unlocked))) {
               _resultsStream ??= FirebaseService.streamLabResults(widget.caseId);
             }
           }
 
+          final staffLocked = _staffLocked(c);
+          final visitsStream = _visitsFor(c);
+          final timeline = asMapList(c['patientTimeline']);
           return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: _visitsStream,
+            stream: visitsStream,
             builder: (context, vs) {
               final visits = vs.hasData ? vs.data!.docs : <QueryDocumentSnapshot<Map<String, dynamic>>>[];
               QueryDocumentSnapshot<Map<String, dynamic>>? currentVisit;
@@ -716,6 +774,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                             _row(AppLocalization.get('requested_time_label'),
                                 '${AppStore.formatDay(c['requestedDate'])} · ${(c['requestedHour'] ?? '').toString().padLeft(2, '0')}:00'),
                           _row(AppLocalization.get('created_label'), AppStore.formatTimestamp(c['createdAt'])),
+                          if (!_isPatient && c['appointmentAt'] is Timestamp) _row(tr('کاتی سەردان'), AppStore.formatTimestamp(c['appointmentAt'])),
                           if (_isManager) _row(tr('هەڵدەگیرێت تا'), AppStore.formatDay(c['retainUntil'])),
                           if (status == CaseStatus.assigned && !_isPatient) _row(AppLocalization.get('staff_label'), (c['assignedStaffName'] ?? '').toString()),
                           if (_isStaff && !accepted)
@@ -728,7 +787,100 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                     ),
                   ),
 
-                  if (fu != null)
+                  if (staffLocked)
+                    Card(
+                      color: const Color(0xFFFFF7E6),
+                      child: ListTile(
+                        leading: const Icon(Icons.lock_clock, color: Colors.orange),
+                        title: Text(tr('فایلی نەخۆش لە {0} بۆت دەکرێتەوە', [AppStore.formatTimestamp(c['staffViewFrom'])]),
+                            style: const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text(tr('{0} کاتژمێر پێش کاتی سەردان. ئێستا دەتوانیت وەڵامی داواکارییەکە بدەیتەوە.', [FirebaseService.staffOpenHoursBefore])),
+                      ),
+                    ),
+
+                  // فایلی چالاک: داواکاری پەرستار و ڕەزامەندی بەڕێوەبەر
+                  if (_isManager && c['followUpRequested'] == true && c['activeCare'] != true && status != CaseStatus.closed)
+                    Card(
+                      color: const Color(0xFFFFF3CD),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(tr('📩 پەرستار داوای کردووە ئەم فایلە بە چالاکی بمێنێتەوە (چاودێری چەند ڕۆژە).'),
+                                style: const TextStyle(fontWeight: FontWeight.bold)),
+                            const SizedBox(height: 8),
+                            Wrap(spacing: 8, runSpacing: 8, children: [
+                              ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                                onPressed: () => _run(() => FirebaseService.setActiveCare(widget.caseId, true, patientName: (c['patientName'] ?? '').toString()),
+                                    success: tr('فایلەکە بە چالاکی دەمێنێتەوە ✓')),
+                                icon: const Icon(Icons.check, color: Colors.white),
+                                label: Text(tr('ڕەزامەندی'), style: const TextStyle(color: Colors.white)),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () => _confirm(
+                                  tr('ڕەتکردنەوە'),
+                                  tr('داواکارییەکە ڕەتبکرێتەوە و فایلەکە دابخرێت؟'),
+                                  Colors.red,
+                                  () => FirebaseService.closeCase(widget.caseId),
+                                  tr('فایلەکە داخرا ✓'),
+                                ),
+                                icon: const Icon(Icons.close, color: Colors.red),
+                                label: Text(tr('ڕەتکردنەوە'), style: const TextStyle(color: Colors.red)),
+                              ),
+                            ]),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (_isManager && c['activeCare'] == true && status != CaseStatus.closed)
+                    Card(
+                      color: const Color(0xFFE6FFFA),
+                      child: Column(
+                        children: [
+                          ListTile(
+                            leading: const Icon(Icons.monitor_heart, color: _teal),
+                            title: Text(tr('فایلی چاودێری چالاک'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                            subtitle: Text(tr('لە بەشی فایلەکانی نەخۆشدا دەردەکەوێت.')),
+                          ),
+                          SwitchListTile(
+                            activeThumbColor: _teal,
+                            value: c['patientCanView'] == true,
+                            title: Text(tr('نەخۆش بتوانێت ناوەڕۆکی فایلەکە ببینێت')),
+                            subtitle: Text(tr('بە بێ ڕەزامەندی تۆ، لای نەخۆش قوفڵ دەمێنێتەوە.')),
+                            onChanged: (v) => _run(() => FirebaseService.setPatientCanView(widget.caseId, v, patientName: (c['patientName'] ?? '').toString()),
+                                success: v ? tr('نەخۆش دەتوانێت ببینێت ✓') : tr('لای نەخۆش قوفڵ کرا ✓')),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                  // نەخۆش: تەنها کات، چارەسەر و دەرمان (کردار و تێبینی لای ئەرشیفی بەڕێوەبەرە)
+                  if (_isPatient && !isLabCase)
+                    _section(tr('چارەسەر و دەرمانەکانم'), Icons.event_note, _teal, [
+                      if (timeline.isEmpty)
+                        Text(tr('هێشتا هیچ سەردانێک تەواو نەبووە.'), style: const TextStyle(color: Colors.grey))
+                      else
+                        for (final t in timeline.reversed)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Text(
+                              '🕒 ${AppStore.formatTimestamp(t['at'])} · ${t['service'] ?? ''}'
+                              '${asMapList(t['medications']).isNotEmpty ? '\n💊 ${medicationsText(asMapList(t['medications']))}' : ''}',
+                            ),
+                          ),
+                    ]),
+                  if (_isPatient && isLabCase && labStatus == LabStatus.released && !widget.unlocked)
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.lock, color: _teal),
+                        title: Text(tr('ئەنجامەکان ئامادەن')),
+                        subtitle: Text(tr('لە پرۆفایل ← «ئەنجامی فەحسەکانم» بە پاسۆردەکەت دەیانبینیت.')),
+                      ),
+                    ),
+
+                  if (fu != null && !staffLocked)
                     Card(
                       color: const Color(0xFFF3E8FF),
                       child: ListTile(
@@ -739,13 +891,13 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                     ),
 
                   // دەرمانەکان (لەلایەن دکتۆری پسپۆڕەوە) و دوایین پێوانەکان
-                  if (asMapList(c['medications']).isNotEmpty && !_isLab)
+                  if (asMapList(c['medications']).isNotEmpty && !_isLab && !_isPatient && !staffLocked)
                     _section(AppLocalization.get('medications_label'), Icons.medication, Colors.teal, [Text(medicationsText(asMapList(c['medications'])))]),
-                  if (vitalsText(asStringMap(c['lastVitals'])).isNotEmpty && !_isLab)
+                  if (vitalsText(asStringMap(c['lastVitals'])).isNotEmpty && !_isLab && !_isPatient && !staffLocked)
                     _section(AppLocalization.get('last_vitals_label'), Icons.monitor_heart, Colors.redAccent, [Text(vitalsText(asStringMap(c['lastVitals'])))]),
 
                   // مێژووی ٢ ڕۆژ کە بەڕێوەبەر ڕێگەی داوە ستاف ببینێت
-                  if ((_isStaff) && asMapList(c['history']).isNotEmpty)
+                  if (_isStaff && !staffLocked && asMapList(c['history']).isNotEmpty)
                     _section(tr('مێژووی ٢ ڕۆژی کۆتایی'), Icons.history, Colors.blueGrey, [
                       for (final h in asMapList(c['history']))
                         Padding(
@@ -916,7 +1068,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                   ],
 
                   const SizedBox(height: 16),
-                  if (!_isLab) ...[
+                  if (!_isLab && visitsStream != null) ...[
                     Text(AppLocalization.get('visits_label'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
                     if (!vs.hasData)

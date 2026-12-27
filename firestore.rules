@@ -198,7 +198,8 @@ service cloud.firestore {
             && request.resource.data.get('labStatus', '') in [resource.data.get('labStatus', ''), 'manager_review']
             && changedOnly(['status', 'followUp', 'assignedStaffUid', 'assignedStaffName', 'currentVisitId',
                             'visitCount', 'lastVisitAt', 'updatedAt', 'medications', 'lastVitals',
-                            'labStatus', 'paymentsTotal', 'paymentsReceived', 'labTests']))
+                            'labStatus', 'paymentsTotal', 'paymentsReceived', 'labTests',
+                            'patientTimeline', 'followUpRequested']))
         // ستافی تاقیگە: تەنها approved_for_lab ← results_received
         || (isLabStaff()
             && resource.data.labStatus == 'approved_for_lab'
@@ -213,9 +214,14 @@ service cloud.firestore {
       }
 
       match /visits/{visitId} {
+        // نەخۆش: کردار و تێبینی تەنها ئەگەر بەڕێوەبەر ڕێگەی دابێت (patientCanView)
+        // ستاف: یاسای ٢ کاتژمێر — پێش staffViewFrom تەنها سەردانی خۆی
         allow read: if isManager()
-          || (signedIn() && parentCase().patientUid == request.auth.uid)
-          || (isActiveStaff() && parentCase().assignedStaffUid == request.auth.uid)
+          || (signedIn() && parentCase().patientUid == request.auth.uid
+              && parentCase().get('patientCanView', false) == true)
+          || (isActiveStaff() && parentCase().assignedStaffUid == request.auth.uid
+              && (resource.data.staffUid == request.auth.uid
+                  || request.time >= parentCase().get('staffViewFrom', request.time)))
           || (isActiveStaff() && parentCase().get('labStaffUid', '') == request.auth.uid)
           || adminHas('canViewArchive');
 
