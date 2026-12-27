@@ -79,6 +79,7 @@ void main() {
     await b.takeScreenshot('trash');
     await t.tap(find.text('بۆ ئەرشیف')); await settle(t);
     expect((await load(a.uid)).archived, true);
+    await t.tap(find.text('ئەرشیف')); await settle(t, 10); await b.takeScreenshot('archive');
     await t.pumpWidget(const SizedBox());
     await FirebaseService.signOut();
     expect((await FirebaseService.signIn('07701111111', 'abc123')).result, AuthResult.ok);

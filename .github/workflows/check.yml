@@ -38,4 +38,10 @@ jobs:
           S
           firebase emulators:exec --project demo-vitarin 'bash run.sh'
       - if: always()
-        run: for f in app/shots/*.png; do [ -f "$f" ] && convert "$f" -resize 50% -quality 60 /tmp/x.jpg && echo "SHOT $(basename $f .png) $(base64 -w0 /tmp/x.jpg)"; done; true
+        run: |
+          pip install pillow --break-system-packages -q
+          python3 -c "
+          import glob,base64,io
+          from PIL import Image
+          for f in sorted(glob.glob('app/shots/*.png')):
+              i=Image.open(f).convert('RGB'); i.thumbnail((420,900)); b=io.BytesIO(); i.save(b,'JPEG',quality=60); print('SHOT',f.split('/')[-1][:-4],base64.b64encode(b.getvalue()).decode())"
