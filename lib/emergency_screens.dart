@@ -35,18 +35,36 @@ Color _statusColor(String s) => switch (s) {
     };
 
 // ================================================================ نەخۆش: دوگمەی سوور
-class EmergencyFab extends StatelessWidget {
+// دوگمەی گەورەی سوور لە سەرەوەی پەڕەی داواکاری خزمەتگوزارییەکان
+class EmergencyBigButton extends StatelessWidget {
   final UserAccount account;
-  const EmergencyFab({super.key, required this.account});
+  const EmergencyBigButton({super.key, required this.account});
 
   @override
   Widget build(BuildContext context) {
-    return FloatingActionButton.extended(
-      heroTag: 'sos',
-      backgroundColor: _red,
-      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PatientEmergencyScreen(account: account))),
-      icon: const Icon(Icons.emergency, color: Colors.white),
-      label: Text(tr('فریاکەوتن'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+    return Material(
+      color: _red,
+      elevation: 4,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PatientEmergencyScreen(account: account))),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
+          child: Row(children: [
+            const Icon(Icons.emergency, color: Colors.white, size: 46),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('🚨 فریاکەوتنی خێرا'), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                Text(tr('لە حاڵەتی بەپەلەدا لێرە دابگرە'), style: const TextStyle(color: Colors.white, fontSize: 14)),
+              ]),
+            ),
+            const Icon(Icons.arrow_forward_ios, color: Colors.white),
+          ]),
+        ),
+      ),
     );
   }
 }

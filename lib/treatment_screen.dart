@@ -4,6 +4,7 @@ import 'app_store.dart';
 import 'firebase_service.dart';
 import 'catalog.dart';
 import 'location_helper.dart';
+import 'emergency_screens.dart';
 
 // داواکاری خزمەتگوزاری: نەخۆش دەتوانێت چەند خزمەتگوزارییەک لە یەک داواکاریدا هەڵبژێرێت
 // و ڕۆژ و کات (بە کاتژمێر، نەک خولەک) دیاری بکات. لیستەکە لەلایەن بەڕێوەبەرەوە دەگۆڕدرێت.
@@ -138,6 +139,8 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
               return ListView(
                 padding: const EdgeInsets.all(14),
                 children: [
+                  EmergencyBigButton(account: widget.account),
+                  const SizedBox(height: 16),
                   Text(AppLocalization.get('choose_services_hint'), style: const TextStyle(color: Colors.grey)),
                   const SizedBox(height: 8),
                   for (final t in treatments)
