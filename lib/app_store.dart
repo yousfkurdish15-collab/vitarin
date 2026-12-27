@@ -20,6 +20,7 @@ class UserAccount {
   String address;
   List<String> chronicDiseases;
   bool blocked; // بلۆک کراوە لەلایەن بەڕێوەبەرەوە (داتاکەی دەمێنێتەوە)
+  bool archived; // بەڕێوەبەر خستوویەتییە ئەرشیف (تەنها لە لیستی چالاک لادەبرێت؛ دەتوانێت بچێتە ژوورەوە)
   bool deleted; // نەخۆش خۆی ئەکاونتەکەی سڕیوەتەوە (داتاکەی ٣ ساڵ دەمێنێتەوە)
 
   UserAccount({
@@ -37,6 +38,7 @@ class UserAccount {
     this.address = '',
     List<String>? chronicDiseases,
     this.blocked = false,
+    this.archived = false,
     this.deleted = false,
   }) : chronicDiseases = chronicDiseases ?? [];
 
@@ -56,6 +58,7 @@ class UserAccount {
       address: (m['address'] ?? '').toString(),
       chronicDiseases: (m['chronicDiseases'] as List?)?.map((e) => e.toString()).toList() ?? [],
       blocked: m['blocked'] == true,
+      archived: m['archived'] == true,
       deleted: m['deleted'] == true,
     );
   }

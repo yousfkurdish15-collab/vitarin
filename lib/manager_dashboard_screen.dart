@@ -113,6 +113,7 @@ class ManagerDashboardScreen extends StatelessWidget {
     if (!_swept) {
       _swept = true;
       FirebaseService.sweepExpiredVisits();
+      FirebaseService.freeOldDeletedPhones();
     }
     final wide = MediaQuery.sizeOf(context).width >= 700;
     final icons = <Widget>[
@@ -212,6 +213,23 @@ class _ScrollableIcons extends StatelessWidget {
   }
 }
 
+// چالاک / ئەرشیف
+class _ArchiveChips extends StatelessWidget {
+  final bool archived;
+  final ValueChanged<bool> onChanged;
+  const _ArchiveChips({required this.archived, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+        child: Row(children: [
+          ChoiceChip(label: Text(tr('چالاک')), selected: !archived, selectedColor: _teal.withValues(alpha: 0.2), onSelected: (_) => onChanged(false)),
+          const SizedBox(width: 8),
+          ChoiceChip(label: Text(tr('ئەرشیف')), selected: archived, selectedColor: _teal.withValues(alpha: 0.2), onSelected: (_) => onChanged(true)),
+        ]),
+      );
+}
+
 // =========================================================== ١. داخلکراوەکان
 class _UsersTab extends StatefulWidget {
   const _UsersTab();
@@ -221,7 +239,7 @@ class _UsersTab extends StatefulWidget {
 
 class _UsersTabState extends State<_UsersTab> {
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream = FirebaseService.streamUsers();
-  // 'active' = نەخۆش و ستافی چالاک، 'archive' = سڕاوە و بلۆککراو (فایلەکانیان هەڵگیراون)
+  // 'active' = چالاک، 'archive' = لە ئەرشیفدا یان خۆی ئەکاونتەکەی سڕیوەتەوە، 'blocked' = بلۆککراو (تا لابردنی بلۆک لێرە دەمێننەوە)
   String _filter = 'active';
 
   void _confirmBlock(UserAccount u) {
@@ -233,7 +251,7 @@ class _UsersTabState extends State<_UsersTab> {
         content: Text(
           unblock
               ? tr('بلۆکی ({0}) لاببرێت؟ دەتوانێت دووبارە بچێتە ژوورەوە.', [u.name])
-              : tr('ئایا دڵنیای لە بلۆککردنی ({0}) و ژمارە ({1})؟\n\nناتوانێت بچێتە ژوورەوە یان بەو ناو و ژمارەیە ئەکاونتی نوێ دروست بکات.\n📁 فایلەکانی بۆ ماوەی ٣ ساڵ لە ئەرشیفدا دەمێننەوە.', [u.name, u.phone]),
+              : tr('ئایا دڵنیای لە بلۆککردنی ({0})؟\n\n⛔ باند دەکرێت: {1}\nناتوانێت بچێتە ژوورەوە یان بەم ژمارە و ئیمەیڵە ئەکاونتی نوێ دروست بکات.\n📁 فایلەکانی دەمێننەوە و خۆی لە بەشی «بلۆک» دەمێنێتەوە تا خۆت بلۆکەکە لادەبەیت.', [u.name, [u.phone, if (u.email.isNotEmpty) u.email].join(' · ')]),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
@@ -263,7 +281,13 @@ class _UsersTabState extends State<_UsersTab> {
             .where((u) => u.role == 'patient' || (u.role == 'staff' && u.status == 'approved'))
             .toList()
           ..sort((a, b) => a.name.compareTo(b.name));
-        final users = all.where((u) => _filter == 'archive' ? (u.deleted || u.blocked) : !(u.deleted || u.blocked)).toList();
+        String sectionOf(UserAccount u) => u.blocked ? 'blocked' : (u.archived || u.deleted ? 'archive' : 'active');
+        final users = all.where((u) => sectionOf(u) == _filter).toList();
+        final emptyText = {
+          'active': tr('هیچ بەکارهێنەرێک تۆمار نەکراوە'),
+          'archive': tr('ئەرشیف بەتاڵە'),
+          'blocked': tr('کەس بلۆک نەکراوە'),
+        }[_filter]!;
 
         return Column(
           children: [
@@ -271,25 +295,22 @@ class _UsersTabState extends State<_UsersTab> {
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
               child: Row(
                 children: [
-                  ChoiceChip(
-                    label: Text(tr('چالاک')),
-                    selected: _filter == 'active',
-                    selectedColor: _teal.withValues(alpha: 0.2),
-                    onSelected: (_) => setState(() => _filter = 'active'),
-                  ),
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: Text(tr('ئەرشیف (سڕاوە/بلۆک)')),
-                    selected: _filter == 'archive',
-                    selectedColor: _teal.withValues(alpha: 0.2),
-                    onSelected: (_) => setState(() => _filter = 'archive'),
-                  ),
+                  for (final e in {'active': tr('چالاک'), 'archive': tr('ئەرشیف'), 'blocked': tr('بلۆک')}.entries)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: ChoiceChip(
+                        label: Text(e.value),
+                        selected: _filter == e.key,
+                        selectedColor: (e.key == 'blocked' ? Colors.red : _teal).withValues(alpha: 0.2),
+                        onSelected: (_) => setState(() => _filter = e.key),
+                      ),
+                    ),
                 ],
               ),
             ),
             Expanded(
               child: users.isEmpty
-                  ? _emptyText(_filter == 'archive' ? tr('ئەرشیف بەتاڵە') : tr('هیچ بەکارهێنەرێک تۆمار نەکراوە'))
+                  ? _emptyText(emptyText)
                   : ListView.builder(
                       padding: const EdgeInsets.all(12),
                       itemCount: users.length,
@@ -299,6 +320,7 @@ class _UsersTabState extends State<_UsersTab> {
                         final tags = <String>[
                           if (u.deleted) tr('ئەکاونتی سڕیوەتەوە'),
                           if (u.blocked) tr('بلۆک کراوە'),
+                          if (u.blocked && u.email.isNotEmpty) u.email,
                         ];
                         return Card(
                           margin: const EdgeInsets.only(bottom: 10),
@@ -342,22 +364,35 @@ class _UsersTabState extends State<_UsersTab> {
                                     onPressed: () => Navigator.push(
                                         context, MaterialPageRoute(builder: (_) => PatientRecordScreen(patient: u))),
                                   ),
-                                if (!u.deleted)
+                                if (u.archived && !u.blocked)
+                                  IconButton(
+                                    icon: const Icon(Icons.unarchive, color: _teal),
+                                    tooltip: tr('گەڕاندنەوە'),
+                                    onPressed: () => _run(context, () => FirebaseService.archiveUser(u, false), success: tr('لە ئەرشیف گەڕێنرایەوە ✓')),
+                                  ),
+                                if (!u.deleted || u.blocked)
                                   IconButton(
                                     icon: Icon(u.blocked ? Icons.lock_open : Icons.block, color: u.blocked ? Colors.green : Colors.red),
                                     tooltip: u.blocked ? tr('لابردنی بلۆک') : tr('بلۆککردن'),
                                     onPressed: () => _confirmBlock(u),
                                   ),
+                                // بلۆککراو سەتڵی نییە: لە بەشی بلۆک دەمێنێتەوە تا بلۆکەکەی لادەبرێت
+                                if (!u.blocked)
                                 IconButton(
                                   icon: const Icon(Icons.delete_forever, color: Colors.red),
                                   tooltip: tr('سڕینەوە'),
                                   onPressed: () async {
-                                    final ok = await confirmDelete(context,
-                                        title: tr('سڕینەوەی {0}', [u.name]),
-                                        body: isPatient
-                                            ? tr('ئەکاونتی ئەم نەخۆشە لەگەڵ هەموو فایلی سەردان، حسابات و فایلە کەسییەکانی دەسڕدرێتەوە.')
-                                            : tr('ئەکاونتی ئەم ستافە دەسڕدرێتەوە (ئەو فایلانەی کاری تێدا کردووە دەمێنن).'));
-                                    if (!ok || !context.mounted) return;
+                                    final choice = await askTrash(context,
+                                        title: u.name,
+                                        canArchive: !u.archived && !u.deleted,
+                                        deleteInfo: isPatient
+                                            ? tr('ئەکاونتەکە لەگەڵ هەموو سەردان، حسابات، فایل و چاتەکانی دەسڕدرێتەوە. دەتوانێت بە هەمان ژمارە دووبارە تۆمار بکات.')
+                                            : tr('ئەکاونتی ئەم ستافە دەسڕدرێتەوە (ئەو فایلانەی کاری تێدا کردووە دەمێنن). دەتوانێت بە هەمان ژمارە دووبارە تۆمار بکات.'));
+                                    if (choice == null || !context.mounted) return;
+                                    if (choice == TrashChoice.archive) {
+                                      _run(context, () => FirebaseService.archiveUser(u, true), success: tr('خرایە ئەرشیف ✓'));
+                                      return;
+                                    }
                                     _run(context, () => FirebaseService.deleteUserCompletely(u, withData: isPatient), success: tr('{0} سڕایەوە', [u.name]));
                                   },
                                 ),
@@ -474,12 +509,14 @@ class _CasesTab extends StatefulWidget {
 class _CasesTabState extends State<_CasesTab> {
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream = FirebaseService.streamAllCases();
   String _filter = CaseStatus.newCase;
+  static const String _archive = 'archive';
 
   static Map<String, String> get _filters => {
     CaseStatus.newCase: tr('نوێ'),
     CaseStatus.assigned: tr('لە سەرداندا'),
     CaseStatus.followUp: tr('بەدواداچوون'),
     CaseStatus.closed: tr('داخراو'),
+    _archive: tr('ئەرشیف'),
   };
 
   @override
@@ -490,12 +527,13 @@ class _CasesTabState extends State<_CasesTab> {
         final status = _streamStatus(snapshot);
         if (status != null) return status;
         final all = snapshot.data!.docs;
+        String sectionOf(Map<String, dynamic> c) => c['archived'] == true ? _archive : (c['status'] ?? CaseStatus.newCase).toString();
         final counts = <String, int>{};
         for (final d in all) {
-          final st = (d.data()['status'] ?? CaseStatus.newCase).toString();
+          final st = sectionOf(d.data());
           counts[st] = (counts[st] ?? 0) + 1;
         }
-        final docs = all.where((d) => (d.data()['status'] ?? CaseStatus.newCase) == _filter).toList();
+        final docs = all.where((d) => sectionOf(d.data()) == _filter).toList();
 
         return Column(
           children: [
@@ -545,7 +583,33 @@ class _CasesTabState extends State<_CasesTab> {
                               '${fu != null ? '\n${followUpText(fu, visitCount)}' : ''}',
                             ),
                             isThreeLine: true,
-                            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (c['archived'] == true)
+                                  IconButton(
+                                    icon: const Icon(Icons.unarchive, color: _teal),
+                                    tooltip: tr('گەڕاندنەوە'),
+                                    onPressed: () => _run(context, () => FirebaseService.archiveCase(d.id, '${c['patientName'] ?? ''}', false),
+                                        success: tr('لە ئەرشیف گەڕێنرایەوە ✓')),
+                                  ),
+                                IconButton(
+                                  icon: const Icon(Icons.delete_forever, color: Colors.red),
+                                  tooltip: tr('سڕینەوە'),
+                                  onPressed: () async {
+                                    final name = '${c['patientName'] ?? ''}';
+                                    final choice = await askTrash(context,
+                                        title: tr('فایلی {0}', [name]),
+                                        canArchive: c['archived'] != true,
+                                        deleteInfo: tr('ئەم فایلە لەگەڵ هەموو سەردان، حسابات، تاقیگە و پارەدانەکانی دەسڕدرێتەوە.'));
+                                    if (choice == null || !context.mounted) return;
+                                    choice == TrashChoice.archive
+                                        ? _run(context, () => FirebaseService.archiveCase(d.id, name, true), success: tr('خرایە ئەرشیف ✓'))
+                                        : _run(context, () => FirebaseService.deleteCaseCompletely(d.id, name), success: tr('فایلەکە سڕایەوە'));
+                                  },
+                                ),
+                              ],
+                            ),
                           ),
                         );
                       },
@@ -566,6 +630,7 @@ class _PatientFilesTab extends StatefulWidget {
 }
 
 class _PatientFilesTabState extends State<_PatientFilesTab> {
+  bool _archived = false;
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream = FirebaseService.streamAllFiles();
 
   void _showImage(Uint8List bytes) {
@@ -584,10 +649,13 @@ class _PatientFilesTabState extends State<_PatientFilesTab> {
       builder: (context, snapshot) {
         final status = _streamStatus(snapshot);
         if (status != null) return status;
-        final docs = snapshot.data!.docs;
-        if (docs.isEmpty) return _emptyText(tr('هێشتا هیچ فایلێک لەلایەن نەخۆشەوە نەسەیڤ کراوە.'));
+        final docs = snapshot.data!.docs.where((d) => (d.data()['archived'] == true) == _archived).toList();
 
-        return ListView.builder(
+        return Column(children: [
+          _ArchiveChips(archived: _archived, onChanged: (v) => setState(() => _archived = v)),
+          Expanded(child: docs.isEmpty
+            ? _emptyText(_archived ? tr('ئەرشیف بەتاڵە') : tr('هێشتا هیچ فایلێک لەلایەن نەخۆشەوە نەسەیڤ کراوە.'))
+            : ListView.builder(
           padding: const EdgeInsets.all(12),
           itemCount: docs.length,
           itemBuilder: (context, index) {
@@ -614,12 +682,26 @@ class _PatientFilesTabState extends State<_PatientFilesTab> {
                               child: Image.memory(bytes, width: 48, height: 48, fit: BoxFit.cover),
                             ),
                           ),
+                    if (_archived)
+                      IconButton(
+                        icon: const Icon(Icons.unarchive, color: _teal),
+                        tooltip: tr('گەڕاندنەوە'),
+                        onPressed: () => _run(context, () => FirebaseService.archiveFile(docs[index].id, (f['patientName'] ?? '').toString(), false),
+                            success: tr('لە ئەرشیف گەڕێنرایەوە ✓')),
+                      ),
                     IconButton(
                       icon: const Icon(Icons.delete_forever, color: Colors.red),
                       tooltip: tr('سڕینەوە'),
                       onPressed: () async {
-                        final ok = await confirmDelete(context, title: tr('سڕینەوەی فایل'), body: tr('فایلی {0} دەسڕدرێتەوە.', [f['patientName']]));
-                        if (!ok || !context.mounted) return;
+                        final choice = await askTrash(context,
+                            title: tr('فایلی {0}', [f['patientName']]),
+                            canArchive: !_archived,
+                            deleteInfo: tr('فایلی {0} دەسڕدرێتەوە.', [f['patientName']]));
+                        if (choice == null || !context.mounted) return;
+                        if (choice == TrashChoice.archive) {
+                          _run(context, () => FirebaseService.archiveFile(docs[index].id, (f['patientName'] ?? '').toString(), true), success: tr('خرایە ئەرشیف ✓'));
+                          return;
+                        }
                         _run(context, () => FirebaseService.deletePatientFile(docs[index].id, (f['patientName'] ?? '').toString()), success: tr('فایلەکە سڕایەوە'));
                       },
                     ),
@@ -628,7 +710,8 @@ class _PatientFilesTabState extends State<_PatientFilesTab> {
               ),
             );
           },
-        );
+          )),
+        ]);
       },
     );
   }
@@ -642,6 +725,7 @@ class _LabTestsTab extends StatefulWidget {
 }
 
 class _LabTestsTabState extends State<_LabTestsTab> {
+  bool _archived = false;
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _testsStream = FirebaseService.streamLabTests();
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _pricesStream = FirebaseService.streamLabPrices();
 
@@ -738,7 +822,8 @@ class _LabTestsTabState extends State<_LabTestsTab> {
             final prices = {
               for (final d in pricesSnap.data!.docs) d.id: (d.data()['price'] as num?) ?? 0,
             };
-            final tests = testsSnap.data!.docs;
+            final allNames = testsSnap.data!.docs.map((d) => (d.data()['name'] ?? '').toString()).toList();
+            final tests = testsSnap.data!.docs.where((d) => (d.data()['archived'] == true) == _archived).toList();
             final names = tests.map((d) => (d.data()['name'] ?? '').toString()).toList();
 
             return Column(
@@ -746,15 +831,16 @@ class _LabTestsTabState extends State<_LabTestsTab> {
                 Padding(
                   padding: const EdgeInsets.all(12.0),
                   child: ElevatedButton.icon(
-                    onPressed: () => _addDialog(names),
+                    onPressed: () => _addDialog(allNames),
                     icon: const Icon(Icons.add_chart, color: Colors.white),
                     label: Text(tr('زیادکردنی فەحسی نوێ و دیاریکردنی نرخ'), style: TextStyle(color: Colors.white)),
                     style: ElevatedButton.styleFrom(backgroundColor: _teal, minimumSize: const Size(double.infinity, 48)),
                   ),
                 ),
+                _ArchiveChips(archived: _archived, onChanged: (v) => setState(() => _archived = v)),
                 Expanded(
                   child: tests.isEmpty
-                      ? _emptyText(tr('هیچ فەحسێک لە تاقیگەدا نییە'))
+                      ? _emptyText(_archived ? tr('ئەرشیف بەتاڵە') : tr('هیچ فەحسێک لە تاقیگەدا نییە'))
                       : ListView.builder(
                           itemCount: tests.length,
                           itemBuilder: (context, index) {
@@ -766,9 +852,29 @@ class _LabTestsTabState extends State<_LabTestsTab> {
                                 title: Text(names[index], style: const TextStyle(fontWeight: FontWeight.bold)),
                                 subtitle: Text(tr('نرخ: {0} دینار', [(prices[t.id] ?? 0).toStringAsFixed(0)])),
                                 onTap: () => _editPrice(t.id, names[index], prices[t.id] ?? 0),
-                                trailing: IconButton(
-                                  icon: const Icon(Icons.delete_outline, color: Colors.red),
-                                  onPressed: () => _run(context, () => FirebaseService.deleteLabTest(t.id, names[index])),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (_archived)
+                                      IconButton(
+                                        icon: const Icon(Icons.unarchive, color: _teal),
+                                        tooltip: tr('گەڕاندنەوە'),
+                                        onPressed: () => _run(context, () => FirebaseService.archiveLabTest(t.id, names[index], false),
+                                            success: tr('لە ئەرشیف گەڕێنرایەوە ✓')),
+                                      ),
+                                    IconButton(
+                                      icon: const Icon(Icons.delete_forever, color: Colors.red),
+                                      tooltip: tr('سڕینەوە'),
+                                      onPressed: () async {
+                                        final choice = await askTrash(context,
+                                            title: names[index], canArchive: !_archived, deleteInfo: tr('ئەم فەحسە و نرخەکەی دەسڕدرێنەوە.'));
+                                        if (choice == null || !context.mounted) return;
+                                        choice == TrashChoice.archive
+                                            ? _run(context, () => FirebaseService.archiveLabTest(t.id, names[index], true), success: tr('خرایە ئەرشیف ✓'))
+                                            : _run(context, () => FirebaseService.deleteLabTest(t.id, names[index]), success: tr('{0} سڕایەوە', [names[index]]));
+                                      },
+                                    ),
+                                  ],
                                 ),
                               ),
                             );

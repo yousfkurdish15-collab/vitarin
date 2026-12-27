@@ -132,7 +132,8 @@ class _LaboratoryScreenState extends State<LaboratoryScreen> {
                         return const Center(child: CircularProgressIndicator(color: Color(0xFF2C7A7B)));
                       }
                       _idsByName = {
-                        for (final d in snapshot.data!.docs) (d.data()['name'] ?? '').toString(): d.id,
+                        for (final d in snapshot.data!.docs)
+                          if (d.data()['archived'] != true) (d.data()['name'] ?? '').toString(): d.id,
                       };
                       final tests = _idsByName.keys.where((n) => n.isNotEmpty).toList();
                       // ئەگەر بەڕێوەبەر فەحسێکی سڕییەوە، لە هەڵبژاردنەکانیش لادەبرێت

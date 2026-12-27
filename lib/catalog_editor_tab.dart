@@ -265,10 +265,15 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                                   icon: const Icon(Icons.delete_forever, color: Colors.red),
                                   tooltip: tr('سڕینەوەی تەواو'),
                                   onPressed: () async {
-                                    final ok = await confirmDelete(context,
-                                        title: tr('سڕینەوەی «{0}»', [item.nameKu]),
-                                        body: tr('ئەم خاڵە بە تەواوی لە لیستەکە دەسڕدرێتەوە. (بۆ هێشتنەوەی ناوی لە فایلە کۆنەکان، دەتوانیت لە جیاتی ئەوە بیشاریتەوە.)'));
-                                    if (ok) _run(() => Catalog.delete(item), success: tr('خاڵەکە سڕایەوە'));
+                                    final choice = await askTrash(context,
+                                        title: item.nameKu,
+                                        canArchive: item.active,
+                                        deleteInfo: tr('ئەم خاڵە بە تەواوی لە لیستەکە دەسڕدرێتەوە.'));
+                                    if (choice == TrashChoice.archive) {
+                                      _run(() => Catalog.setActive(item, false), success: tr('خرایە ئەرشیف ✓'));
+                                    } else if (choice == TrashChoice.delete) {
+                                      _run(() => Catalog.delete(item), success: tr('خاڵەکە سڕایەوە'));
+                                    }
                                   },
                                 ),
                                 IconButton(

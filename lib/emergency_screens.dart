@@ -307,7 +307,7 @@ class _EmergencyDetailScreenState extends State<EmergencyDetailScreen> {
     if (widget.manager) {
       final all = await FirebaseService.users.where('role', isEqualTo: 'staff').where('status', isEqualTo: 'approved').get();
       for (final d in all.docs) {
-        if (d.data()['blocked'] == true || d.data()['deleted'] == true) continue;
+        if (d.data()['blocked'] == true || d.data()['deleted'] == true || d.data()['archived'] == true) continue;
         list.putIfAbsent(d.id, () => {'uid': d.id, 'name': (d.data()['name'] ?? '').toString(), 'role': (d.data()['staffRole'] ?? '').toString(), 'duty': ''});
       }
     }
@@ -492,7 +492,7 @@ class _OnDutyScreenState extends State<OnDutyScreen> {
               if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: _teal));
               final staff = snap.data!.docs
                   .map((d) => UserAccount.fromMap(d.id, d.data()))
-                  .where((u) => u.status == 'approved' && !u.blocked && !u.deleted)
+                  .where((u) => u.status == 'approved' && !u.blocked && !u.deleted && !u.archived)
                   .toList();
               return ListView(padding: const EdgeInsets.all(12), children: [
                 Text(tr('ئەو ستافانەی ئەمڕۆ خەفەرن دیاری بکە. لە کاتی فریاکەوتندا، ئادمینیش دەتوانێت ئاگاداریان بکاتەوە.'),

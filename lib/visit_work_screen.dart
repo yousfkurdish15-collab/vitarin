@@ -727,7 +727,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                     stream: _labTestsStream,
                     builder: (context, snap) {
                       final names = snap.hasData
-                          ? snap.data!.docs.map((d) => (d.data()['name'] ?? '').toString()).where((n) => n.isNotEmpty).toList()
+                          ? snap.data!.docs.where((d) => d.data()['archived'] != true).map((d) => (d.data()['name'] ?? '').toString()).where((n) => n.isNotEmpty).toList()
                           : _labTests.toList();
                       for (final t in _labTests) {
                         if (!names.contains(t)) names.add(t);

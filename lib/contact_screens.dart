@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'app_store.dart';
 import 'contact_service.dart';
+import 'firebase_service.dart';
 import 'media_widgets.dart';
 import 'tr.dart';
 
@@ -210,7 +211,57 @@ class _ConversationScreenState extends State<ConversationScreen> {
     }
   }
 
-  Widget _bubble(Map<String, dynamic> m) {
+  Future<void> _editMessage(String id, String current) async {
+    final c = TextEditingController(text: current);
+    final text = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(tr('ڕاستکردنەوەی نامە')),
+        content: TextField(controller: c, autofocus: true, minLines: 1, maxLines: 6, decoration: const InputDecoration(border: OutlineInputBorder())),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('پاشگەزبوونەوە'))),
+          ElevatedButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: Text(tr('پاشەکەوتکردن'))),
+        ],
+      ),
+    );
+    if (text == null || text.isEmpty || text == current.trim()) return;
+    try {
+      await ContactService.editMessage(_id!, id, text);
+    } catch (e) {
+      if (mounted) _snack(tr('هەڵە: {0}', [e]), Colors.red);
+    }
+  }
+
+  Future<void> _deleteMessage(String id) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(tr('سڕینەوەی نامە')),
+        content: Text(tr('ئەم نامەیە لای هەردووکتان دەسڕدرێتەوە.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('پاشگەزبوونەوە'))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(d, true),
+            child: Text(tr('سڕینەوە'), style: const TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await ContactService.deleteMessage(_id!, id);
+    } catch (e) {
+      if (mounted) _snack(tr('هەڵە: {0}', [e]), Colors.red);
+    }
+  }
+
+  Widget _bubble(String id, Map<String, dynamic> m, {required bool open}) {
+    // ڕاستکردنەوە: تەنها نووسەری نامەکە. سڕینەوە: نووسەر یان بەڕێوەبەر. نەخۆش تەنها تا گفتوگۆکە کراوەیە.
+    final own = m['senderUid'] == FirebaseService.currentUid;
+    final text = (m['text'] ?? '').toString();
+    final canEdit = own && text.isNotEmpty && (widget.manager || open);
+    final canDelete = widget.manager || (own && open);
     final mine = (m['fromManager'] == true) == widget.manager;
     final img = m['image'] is Blob ? (m['image'] as Blob).bytes : null;
     final audio = m['audio'] is Blob ? (m['audio'] as Blob).bytes : null;
@@ -231,9 +282,25 @@ class _ConversationScreenState extends State<ConversationScreen> {
               child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.memory(img, width: 220, fit: BoxFit.cover)),
             ),
           if (audio != null) VoicePlayer(bytes: audio, mime: (m['audioMime'] ?? 'audio/webm').toString(), color: mine ? Colors.white : _teal),
-          if ((m['text'] ?? '').toString().isNotEmpty) Text(m['text'], style: TextStyle(color: fg, fontSize: 15)),
+          if (text.isNotEmpty) Text(text, style: TextStyle(color: fg, fontSize: 15)),
           const SizedBox(height: 2),
-          Text(AppStore.formatTimestamp(m['createdAt']), style: TextStyle(fontSize: 10, color: mine ? Colors.white70 : Colors.grey)),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(
+              child: Text('${AppStore.formatTimestamp(m['createdAt'])}${m['editedAt'] != null ? ' · ${tr('ڕاستکراوەتەوە')}' : ''}',
+                  style: TextStyle(fontSize: 10, color: mine ? Colors.white70 : Colors.grey)),
+            ),
+            if (canEdit || canDelete)
+              PopupMenuButton<String>(
+                tooltip: tr('هەڵبژاردەکان'),
+                padding: EdgeInsets.zero,
+                icon: Icon(Icons.more_vert, size: 18, color: mine ? Colors.white : Colors.grey),
+                onSelected: (v) => v == 'edit' ? _editMessage(id, text) : _deleteMessage(id),
+                itemBuilder: (_) => [
+                  if (canEdit) PopupMenuItem(value: 'edit', child: Row(children: [const Icon(Icons.edit, color: _teal), const SizedBox(width: 8), Text(tr('ڕاستکردنەوە'))])),
+                  if (canDelete) PopupMenuItem(value: 'delete', child: Row(children: [const Icon(Icons.delete, color: Colors.red), const SizedBox(width: 8), Text(tr('سڕینەوە'))])),
+                ],
+              ),
+          ]),
         ]),
       ),
     );
@@ -357,7 +424,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   return ListView(
                     reverse: true,
                     padding: const EdgeInsets.all(12),
-                    children: [for (final d in docs.reversed) _bubble(d.data())],
+                    children: [for (final d in docs.reversed) _bubble(d.id, d.data(), open: open)],
                   );
                 },
               ),

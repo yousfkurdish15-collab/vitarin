@@ -162,7 +162,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                 if (!snap.hasData) return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
                 final staff = snap.data!.docs
                     .map((d) => UserAccount.fromMap(d.id, d.data()))
-                    .where((u) => u.status == 'approved' && !u.blocked && (onlyRole == null || u.staffRole == onlyRole))
+                    .where((u) => u.status == 'approved' && !u.blocked && !u.deleted && !u.archived && (onlyRole == null || u.staffRole == onlyRole))
                     .toList()
                   ..sort((a, b) => a.staffRole.compareTo(b.staffRole));
                 if (staff.isEmpty) return Text(tr('هیچ ستافێکی گونجاو نییە.'));
@@ -594,14 +594,24 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
               icon: const Icon(Icons.delete_forever),
               tooltip: tr('سڕینەوەی ئەم فایلە'),
               onPressed: () async {
-                final ok = await confirmDelete(context,
-                    title: tr('سڕینەوەی فایلی سەردان'), body: tr('ئەم فایلە لەگەڵ هەموو سەردان، حسابات، تاقیگە و پارەدانەکانی دەسڕدرێتەوە.'));
-                if (!ok || !mounted) return;
                 final messenger = ScaffoldMessenger.of(context);
                 final nav = Navigator.of(context);
                 try {
-                  await FirebaseService.deleteCaseCompletely(widget.caseId, '');
-                  messenger.showSnackBar(SnackBar(content: Text(tr('فایلەکە سڕایەوە')), backgroundColor: Colors.green));
+                  final data = (await FirebaseService.cases.doc(widget.caseId).get()).data() ?? {};
+                  if (!context.mounted) return;
+                  final name = (data['patientName'] ?? '').toString();
+                  final choice = await askTrash(context,
+                      title: tr('فایلی {0}', [name]),
+                      canArchive: data['archived'] != true,
+                      deleteInfo: tr('ئەم فایلە لەگەڵ هەموو سەردان، حسابات، تاقیگە و پارەدانەکانی دەسڕدرێتەوە.'));
+                  if (choice == null) return;
+                  if (choice == TrashChoice.archive) {
+                    await FirebaseService.archiveCase(widget.caseId, name, true);
+                  } else {
+                    await FirebaseService.deleteCaseCompletely(widget.caseId, name);
+                  }
+                  messenger.showSnackBar(SnackBar(
+                      content: Text(choice == TrashChoice.archive ? tr('خرایە ئەرشیف ✓') : tr('فایلەکە سڕایەوە')), backgroundColor: Colors.green));
                   nav.pop();
                 } catch (e) {
                   messenger.showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));

@@ -1,41 +1,41 @@
 // confirm_delete.dart
-// پشتڕاستکردنەوەی سڕینەوە: بەڕێوەبەر دەبێت وشەی «سڕینەوە» بنووسێت (گەڕانەوەی نییە)
+// سەتڵ (تەنها بۆ بەڕێوەبەر): دوو هەڵبژاردە — «بۆ ئەرشیف» هەڵیدەگرێت، «سڕینەوە» بە تەواوی دەیسڕێتەوە.
 import 'package:flutter/material.dart';
 import 'tr.dart';
 
-Future<bool> confirmDelete(BuildContext context, {required String title, required String body}) async {
-  final c = TextEditingController();
-  final ok = await showDialog<bool>(
+enum TrashChoice { archive, delete }
+
+// null = پاشگەزبوونەوە. canArchive = false کاتێک شتەکە پێشتر لە ئەرشیفدایە.
+Future<TrashChoice?> askTrash(BuildContext context, {required String title, required String deleteInfo, bool canArchive = true}) {
+  Widget option(BuildContext c, TrashChoice choice, IconData icon, Color color, String label, String info) => Card(
+        color: color.withValues(alpha: 0.08),
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: color.withValues(alpha: 0.5))),
+        child: ListTile(
+          leading: Icon(icon, color: color, size: 30),
+          title: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.bold)),
+          subtitle: Text(info),
+          onTap: () => Navigator.pop(c, choice),
+        ),
+      );
+
+  return showDialog<TrashChoice>(
     context: context,
-    builder: (dialogContext) => StatefulBuilder(
-      builder: (context, setD) => AlertDialog(
-        title: Row(children: [const Icon(Icons.delete_forever, color: Colors.red), const SizedBox(width: 6), Expanded(child: Text(title))]),
-        content: Column(
+    builder: (c) => AlertDialog(
+      title: Text(title),
+      content: SingleChildScrollView(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(body),
-            const SizedBox(height: 8),
-            Text(tr('⚠️ ئەم کارە گەڕانەوەی نییە.'), style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 10),
-            TextField(
-              controller: c,
-              onChanged: (_) => setD(() {}),
-              decoration: InputDecoration(labelText: tr('بۆ دڵنیابوون بنووسە: سڕینەوە'), border: OutlineInputBorder()),
-            ),
+            if (canArchive) ...[
+              option(c, TrashChoice.archive, Icons.archive, const Color(0xFF2C7A7B), tr('بۆ ئەرشیف'), tr('هەڵدەگیرێت و هیچی ناسڕێتەوە. دەتوانیت دواتر بیگەڕێنیتەوە.')),
+              const SizedBox(height: 8),
+            ],
+            option(c, TrashChoice.delete, Icons.delete_forever, Colors.red, tr('سڕینەوە'), '$deleteInfo\n${tr('⚠️ ئەم کارە گەڕانەوەی نییە.')}'),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(tr('پاشگەزبوونەوە'))),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: (c.text.trim().toLowerCase() == tr('سڕینەوە').toLowerCase() || c.text.trim() == 'سڕینەوە') ? () => Navigator.pop(dialogContext, true) : null,
-            child: Text(tr('سڕینەوە'), style: TextStyle(color: Colors.white)),
-          ),
-        ],
       ),
+      actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('پاشگەزبوونەوە')))],
     ),
   );
-  c.dispose();
-  return ok == true;
 }

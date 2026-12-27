@@ -61,7 +61,7 @@ class ContactService {
     await FirebaseService.notify(
       audience: 'managers',
       title: type == typeChat ? '💬 چاتی نوێ: ${patient.name}' : '📝 ڕەخنە/گلەیی نوێ: ${patient.name}',
-      body: _preview(text, image, audio),
+      body: _openHint,
     );
     await FirebaseService.activity(type == typeChat ? 'دەستپێکردنی چات لەگەڵ بەڕێوەبەر' : 'ناردنی ڕەخنە/گلەیی', patient.name);
     return ref.id;
@@ -92,9 +92,37 @@ class ContactService {
       await FirebaseService.notify(
         recipientUid: (conv['patientUid'] ?? '').toString(),
         title: conv['type'] == typeChat ? '💬 وەڵامی بەڕێوەبەر' : '📝 وەڵامی ڕەخنەکەت',
-        body: _preview(text, image, audio),
+        body: _openHint,
       );
     }
+  }
+
+  // دەقی نامە لە ئاگادارکردنەوەکاندا نانووسرێت، بۆ ئەوەی دوای سڕینەوە یان ڕاستکردنەوە لەوێ نەمێنێت
+  static const String _openHint = 'نامەکە لە بەشی چاتدا ببینە';
+
+  // خاوەنی نامە دەقەکەی ڕاست دەکاتەوە
+  static Future<void> editMessage(String convId, String messageId, String text) async {
+    await messagesOf(convId).doc(messageId).update({'text': text.trim(), 'editedAt': FieldValue.serverTimestamp()});
+    await _refreshPreview(convId);
+  }
+
+  // نەخۆش تەنها نامەی خۆی، بەڕێوەبەر هەر نامەیەک
+  static Future<void> deleteMessage(String convId, String messageId) async {
+    await messagesOf(convId).doc(messageId).delete();
+    await _refreshPreview(convId);
+    await FirebaseService.activity('سڕینەوەی نامەیەکی چات', '', caseId: convId);
+  }
+
+  // دەقی لیستی چاتەکان لەگەڵ دوایین نامەدا یەک دەخرێتەوە
+  static Future<void> _refreshPreview(String convId) async {
+    try {
+      final q = await messagesOf(convId).orderBy('createdAt', descending: true).limit(1).get();
+      final m = q.docs.isEmpty ? const <String, dynamic>{} : q.docs.first.data();
+      await conversations.doc(convId).update({
+        'lastText': _preview((m['text'] ?? '').toString(), m['image'] is Blob ? (m['image'] as Blob).bytes : null,
+            m['audio'] is Blob ? (m['audio'] as Blob).bytes : null),
+      });
+    } catch (_) {}
   }
 
   static Future<void> markRead(String convId, {required bool byManager}) async {

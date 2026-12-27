@@ -13,7 +13,8 @@
 //   notifications/{id}            ئاگادارکردنەوەکانی ناو ئەپ
 //   labTests/{id}, labPrices/{id} فەحسەکان و نرخیان
 //   catalogItems/{id}             لیستە گۆڕاوەکان (catalog.dart)
-//   blocked, blockedNames         بلۆک
+//   blocked, blockedEmails        بلۆک (باندی ژمارە و ئیمەیڵ)
+//   phoneAccounts/{phone}         ژمارەی خولی ئەکاونت (دوای سڕینەوە لەلایەن بەڕێوەبەرەوە زیاد دەبێت)
 //   adminPermissions, auditLogs   دەسەڵات و تۆماری کردارەکانی بەڕێوەبەر
 //
 // ⚠️ یاسای ٢٠ خولەک و ١٥ خولەک لەم وەشانەدا وەک نموونە لە ناو ئەپ جێبەجێ دەکرێن
@@ -119,7 +120,11 @@ class FirebaseService {
   // حساباتی هەر سەردانێک: cases/{id}/billing/{visitId} (نەخۆش ناتوانێت بیخوێنێتەوە)
   static CollectionReference<Map<String, dynamic>> billingOf(String caseId) => cases.doc(caseId).collection('billing');
   static CollectionReference<Map<String, dynamic>> get blocked => _db.collection('blocked');
-  static CollectionReference<Map<String, dynamic>> get blockedNames => _db.collection('blockedNames');
+  static CollectionReference<Map<String, dynamic>> get blockedNames => _db.collection('blockedNames'); // کۆن: ناو چیتر باند ناکرێت
+  static CollectionReference<Map<String, dynamic>> get blockedEmails => _db.collection('blockedEmails');
+  // کە بەڕێوەبەر بەکارهێنەرێک دەسڕێتەوە، ئەکاونتە کۆنەکەی Firebase Auth دەمێنێت (سڕینەوەی پێویستی بە Functions ە).
+  // بۆ ئەوەی هەمان ژمارە بتوانێت دووبارە تۆمار بکات، gen زیاد دەکرێت و ئیمەیڵی ناوخۆیی نوێ بەکاردێت.
+  static CollectionReference<Map<String, dynamic>> get phoneAccounts => _db.collection('phoneAccounts');
   static CollectionReference<Map<String, dynamic>> get adminPermissions => _db.collection('adminPermissions');
   static CollectionReference<Map<String, dynamic>> get auditLogs => _db.collection('auditLogs');
   // تۆماری هەموو کارەکان: کێ، چی، کەی (تەنها بەڕێوەبەر دەیبینێت)
@@ -148,7 +153,21 @@ class FirebaseService {
 
   // نەخۆش و ستاف بە ژمارەی مۆبایل دەچنە ژوورەوە؛ Firebase ئیمەیڵ دەوێت، بۆیە ژمارەکە دەکرێتە ئیمەیڵ.
   // ئەم ئیمەیڵە بوونی نییە و هیچ نامەیەک بۆی نانێردرێت. (ئیمەیڵی ڕاستەقینەی نەخۆش جیا هەڵدەگیرێت.)
-  static String emailForPhone(String phone) => '${AppStore.toInternationalPhone(phone)}@vitarin.app';
+  static String emailForPhone(String phone, [int gen = 0]) =>
+      '${AppStore.toInternationalPhone(phone)}${gen > 0 ? '.r$gen' : ''}@vitarin.app';
+
+  static Future<String> authEmailForPhone(String phone) async {
+    final p = AppStore.canonicalPhone(phone);
+    if (p.isEmpty) return emailForPhone(phone);
+    try {
+      final gen = (await phoneAccounts.doc(p).get()).data()?['gen'];
+      return emailForPhone(phone, gen is num ? gen.toInt() : 0);
+    } on FirebaseException catch (e) {
+      // یاسا نوێیەکانی Firestore هێشتا بڵاو نەکراونەتەوە
+      if (e.code == 'permission-denied') return emailForPhone(phone);
+      rethrow;
+    }
+  }
 
   // ---------------------------------------------------------------- پشتڕاستکردنەوەی ئیمەیڵ
   // لینکێکی بەخۆڕایی دەنێردرێت بۆ ئیمەیڵە ڕاستەقینەکە؛ کردنەوەی لینکەکە ئیمەیڵەکە پشتڕاست دەکاتەوە
@@ -198,7 +217,7 @@ class FirebaseService {
   // پێش ناردنی SMS: بۆ ئەوەی کۆد بە فیڕۆ نەڕوات
   static Future<AuthOutcome?> precheckRegistration(UserAccount draft) async {
     try {
-      if (await isBlocked(AppStore.canonicalPhone(draft.phone), AppStore.normalizeName(draft.name))) {
+      if (await isBlocked(draft.phone, draft.email)) {
         return const AuthOutcome(AuthResult.blocked);
       }
       final left = await cooldownLeft(draft.phone, draft.email);
@@ -263,7 +282,7 @@ class FirebaseService {
 
   static String phoneFromEmail(String? email) {
     if (email == null || !email.contains('@')) return '';
-    return AppStore.canonicalPhone(email.split('@').first);
+    return AppStore.canonicalPhone(email.split('@').first.split('.').first);
   }
 
   static String nameKey(String name) => AppStore.normalizeName(name).replaceAll('/', '_');
@@ -355,12 +374,18 @@ class FirebaseService {
   static Future<void> markNotificationRead(String id) => notifications.doc(id).update({'read': true});
 
   // ---------------------------------------------------------------- بلۆک
-  static Future<bool> isBlocked(String phone, String name) async {
+  // باند تەنها بە ژمارەی مۆبایل و ئیمەیڵە (نەک بە ناو، چونکە خەڵکی تر هەمان ناویان هەیە)
+  static Future<bool> isBlocked(String phone, String email) async {
     final p = AppStore.canonicalPhone(phone);
     if (p.isNotEmpty && (await blocked.doc(p).get()).exists) return true;
-    final n = nameKey(name);
-    if (n.isNotEmpty && (await blockedNames.doc(n).get()).exists) return true;
-    return false;
+    final e = email.trim().toLowerCase();
+    if (e.isEmpty || e.contains('/')) return false;
+    try {
+      return (await blockedEmails.doc(e).get()).exists;
+    } on FirebaseException catch (err) {
+      if (err.code == 'permission-denied') return false; // یاسا نوێیەکان هێشتا بڵاو نەکراونەتەوە
+      rethrow;
+    }
   }
 
   // ---------------------------------------------------------------- تۆمارکردن
@@ -407,7 +432,7 @@ class FirebaseService {
     draft.name = AppStore.normalizeName(draft.name);
     draft.email = draft.email.trim().toLowerCase();
     try {
-      if (await isBlocked(draft.phone, draft.name)) {
+      if (await isBlocked(draft.phone, draft.email)) {
         await cancelSmsSession();
         return const AuthOutcome(AuthResult.blocked);
       }
@@ -429,7 +454,7 @@ class FirebaseService {
           return const AuthOutcome(AuthResult.phoneExists);
         }
         try {
-          await current.linkWithCredential(EmailAuthProvider.credential(email: emailForPhone(draft.phone), password: password));
+          await current.linkWithCredential(EmailAuthProvider.credential(email: await authEmailForPhone(draft.phone), password: password));
         } on FirebaseAuthException catch (e) {
           await _discardPhoneOnly(current);
           if (e.code == 'email-already-in-use' || e.code == 'credential-already-in-use') {
@@ -440,7 +465,7 @@ class FirebaseService {
         await current.getIdToken(true); // بۆ ئەوەی یاساکان ئیمەیڵەکە ببینن
         user = current;
       } else {
-        final cred = await _auth.createUserWithEmailAndPassword(email: emailForPhone(draft.phone), password: password);
+        final cred = await _auth.createUserWithEmailAndPassword(email: await authEmailForPhone(draft.phone), password: password);
         user = cred.user!;
       }
       draft.uid = user.uid;
@@ -490,7 +515,7 @@ class FirebaseService {
     try {
       final input = phoneOrEmail.trim();
       final byEmail = input.contains('@');
-      String authEmail = emailForPhone(input);
+      final String authEmail;
       if (byEmail) {
         final email = input.toLowerCase();
         final data = (await emailLogins.doc(email).get()).data();
@@ -502,6 +527,8 @@ class FirebaseService {
           return const AuthOutcome(AuthResult.emailNotVerified);
         }
         authEmail = mapped;
+      } else {
+        authEmail = await authEmailForPhone(input);
       }
       final cred = await _auth.signInWithEmailAndPassword(email: authEmail, password: password);
       final outcome = await _loadSignedInUser(cred.user!);
@@ -522,7 +549,7 @@ class FirebaseService {
   // چوونەژوورەوەی ئادمین: مۆبایل + پاسۆرد + کۆدی ئادمین کە بەڕێوەبەر دایناوە
   static Future<AuthOutcome> signInAdmin(String phone, String password, String code) async {
     try {
-      final cred = await _auth.signInWithEmailAndPassword(email: emailForPhone(phone), password: password);
+      final cred = await _auth.signInWithEmailAndPassword(email: await authEmailForPhone(phone), password: password);
       final outcome = await _loadSignedInUser(cred.user!);
       if (outcome.result != AuthResult.staff) return outcome;
       if (!_isAdminAccount(outcome)) {
@@ -730,27 +757,92 @@ class FirebaseService {
     await audit('سڕینەوەی فایلی کەسی', patientName, targetId: fileId);
   }
 
+  // ئایا ئەکاونتێکی تری چالاک بەم ژمارەیە هەیە؟ (بۆ نموونە خۆی سڕیویەتییەوە و دواتر دووبارە تۆماری کردووە)
+  static Future<bool> _phoneInUse(String phone, {String exceptUid = ''}) async {
+    final q = await users.where('phone', isEqualTo: phone).get();
+    return q.docs.any((d) => d.id != exceptUid && d.data()['deleted'] != true);
+  }
+
   // بەکارهێنەر (نەخۆش یان ستاف). withData: هەموو فایل و سەردانەکانی نەخۆشیش دەسڕدرێنەوە.
+  // سڕینەوە باند نییە: هەمان ژمارە و ئیمەیڵ دەتوانێت دووبارە تۆمار بکات. (باند = blockUser)
   static Future<void> deleteUserCompletely(UserAccount u, {bool withData = false}) async {
+    // یەکەم هەنگاو ژمارەکە ئازاد دەکات: ئەگەر یاساکان ڕێگە نەدەن، هیچ داتایەک نەسڕاوەتەوە
+    final phone = AppStore.canonicalPhone(u.phone);
+    if (phone.isNotEmpty && !await _phoneInUse(phone, exceptUid: u.uid)) {
+      await phoneAccounts.doc(phone).set({'gen': FieldValue.increment(1), 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+    }
     if (withData) {
       for (final c in (await cases.where('patientUid', isEqualTo: u.uid).get()).docs) {
         await deleteCaseCompletely(c.id, u.name, log: false);
       }
       await _deleteRefs((await files.where('patientUid', isEqualTo: u.uid).get()).docs.map((d) => d.reference).toList());
+      // چات، ڕەخنە و فریاکەوتنەکانی
+      for (final c in (await _db.collection('conversations').where('patientUid', isEqualTo: u.uid).get()).docs) {
+        final msgs = await c.reference.collection('messages').get();
+        await _deleteRefs([...msgs.docs.map((d) => d.reference), c.reference]);
+      }
+      await _deleteRefs((await _db.collection('emergencies').where('patientUid', isEqualTo: u.uid).get()).docs.map((d) => d.reference).toList());
     }
     final refs = <DocumentReference>[users.doc(u.uid)];
-    if (u.email.isNotEmpty) refs.add(emailLogins.doc(u.email.toLowerCase()));
-    if (u.role == 'staff') refs.add(reviews.doc(u.uid));
+    final email = u.email.trim().toLowerCase();
+    if (email.isNotEmpty && !email.contains('/')) {
+      final login = await emailLogins.doc(email).get();
+      if (login.data()?['uid'] == u.uid) refs.add(login.reference);
+    }
+    if (u.role == 'staff') {
+      refs.addAll([
+        reviews.doc(u.uid),
+        adminCodes.doc(u.uid),
+        adminSessions.doc(u.uid),
+        adminPermissions.doc(u.uid),
+        _db.collection('onDuty').doc(u.uid),
+      ]);
+    }
     await _deleteRefs(refs);
-    await audit(withData ? 'سڕینەوەی بەکارهێنەر لەگەڵ هەموو داتاکەی' : 'سڕینەوەی بەکارهێنەر', '${u.name} (${u.phone})', targetId: u.uid);
+    await audit(withData ? _logDeleteAll : _logDeleteUser, '${u.name} (${u.phone})', targetId: u.uid);
   }
 
+  static const String _logDeleteAll = 'سڕینەوەی بەکارهێنەر لەگەڵ هەموو داتاکەی';
+  static const String _logDeleteUser = 'سڕینەوەی بەکارهێنەر';
+
+  // ئەو ژمارانەی پێش ئەم گۆڕانکارییە سڕاونەتەوە هێشتا گیراون؛ یەک جار ئازاد دەکرێن
+  static Future<void> freeOldDeletedPhones() async {
+    try {
+      final logs = await auditLogs.where('action', whereIn: [_logDeleteAll, _logDeleteUser]).get();
+      final pattern = RegExp(r'\((07\d{9})\)\s*$');
+      final phones = logs.docs
+          .map((d) => pattern.firstMatch((d.data()['details'] ?? '').toString())?.group(1))
+          .whereType<String>()
+          .toSet();
+      for (final p in phones) {
+        if ((await phoneAccounts.doc(p).get()).exists || await _phoneInUse(p)) continue;
+        await phoneAccounts.doc(p).set({'gen': 1, 'updatedAt': FieldValue.serverTimestamp()});
+      }
+    } catch (_) {}
+  }
+
+  // ---------------------------------------------------------------- ئەرشیف (هیچ ناسڕێتەوە؛ دەتوانرێت بگەڕێنرێتەوە)
+  static Future<void> _setArchived(DocumentReference ref, bool on, String what, String name) async {
+    await ref.update({'archived': on, 'archivedAt': on ? FieldValue.serverTimestamp() : FieldValue.delete()});
+    await audit(on ? 'خستنە ئەرشیفی $what' : 'گەڕاندنەوەی $what لە ئەرشیف', name, targetId: ref.id);
+  }
+
+  static Future<void> archiveUser(UserAccount u, bool on) async {
+    await _setArchived(users.doc(u.uid), on, 'بەکارهێنەر', '${u.name} (${u.phone})');
+    if (on && u.role == 'staff') await _db.collection('onDuty').doc(u.uid).delete();
+  }
+
+  static Future<void> archiveCase(String id, String patientName, bool on) => _setArchived(cases.doc(id), on, 'فایلی سەردان', patientName);
+  static Future<void> archiveFile(String id, String patientName, bool on) => _setArchived(files.doc(id), on, 'فایلی کەسی', patientName);
+  static Future<void> archiveLabTest(String id, String name, bool on) => _setArchived(labTests.doc(id), on, 'فەحس', name);
+
+  // ---------------------------------------------------------------- بلۆک = باندی ژمارە و ئیمەیڵ، تا بەڕێوەبەر خۆی لایدەبات
   static Future<void> blockUser(UserAccount u) async {
     final batch = _db.batch();
-    batch.set(blocked.doc(AppStore.canonicalPhone(u.phone)), {'name': u.name, 'uid': u.uid, 'createdAt': FieldValue.serverTimestamp()});
-    if (nameKey(u.name).isNotEmpty) {
-      batch.set(blockedNames.doc(nameKey(u.name)), {'phone': u.phone, 'createdAt': FieldValue.serverTimestamp()});
-    }
+    final info = {'name': u.name, 'uid': u.uid, 'createdAt': FieldValue.serverTimestamp()};
+    batch.set(blocked.doc(AppStore.canonicalPhone(u.phone)), info);
+    final email = u.email.trim().toLowerCase();
+    if (email.isNotEmpty && !email.contains('/')) batch.set(blockedEmails.doc(email), info);
     batch.update(users.doc(u.uid), {'blocked': true, 'blockedAt': FieldValue.serverTimestamp()});
     await batch.commit();
     await audit('بلۆککردن', '${u.name} (${u.phone})', targetId: u.uid);
@@ -759,6 +851,8 @@ class FirebaseService {
   static Future<void> unblockUser(UserAccount u) async {
     final batch = _db.batch();
     batch.delete(blocked.doc(AppStore.canonicalPhone(u.phone)));
+    final email = u.email.trim().toLowerCase();
+    if (email.isNotEmpty && !email.contains('/')) batch.delete(blockedEmails.doc(email));
     if (nameKey(u.name).isNotEmpty) batch.delete(blockedNames.doc(nameKey(u.name)));
     batch.update(users.doc(u.uid), {'blocked': false});
     await batch.commit();
