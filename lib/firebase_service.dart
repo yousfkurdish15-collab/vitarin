@@ -908,6 +908,31 @@ class FirebaseService {
         'retainUntil': AppStore.retainUntilFromNow(),
       });
 
+  // نەخۆش: هەڵوەشاندنەوە یان گۆڕینی کات — تەنها پێش ئەوەی بەڕێوەبەر ستاف بنێرێت
+  static Future<void> cancelMyRequest(String caseId, String patientName) async {
+    await cases.doc(caseId).update({
+      'status': CaseStatus.closed,
+      'cancelledByPatient': true,
+      'cancelledAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    await activity('نەخۆش داواکارییەکەی هەڵوەشاندەوە', patientName, caseId: caseId);
+    await notify(audience: 'managers', title: 'نەخۆش داواکارییەکەی هەڵوەشاندەوە', body: patientName, caseId: caseId);
+  }
+
+  static Future<void> changeMyRequestTime(String caseId, String patientName, DateTime date, int hour) async {
+    await cases.doc(caseId).update({
+      'requestedDate': Timestamp.fromDate(date),
+      'requestedHour': hour,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    await activity('نەخۆش کاتی داواکارییەکەی گۆڕی', patientName, caseId: caseId);
+    await notify(audience: 'managers', title: 'نەخۆش کاتی داواکارییەکەی گۆڕی', body: patientName, caseId: caseId);
+  }
+
+  static Stream<QuerySnapshot<Map<String, dynamic>>> streamMyPrescriptions(String uid) =>
+      files.where('patientUid', isEqualTo: uid).where('kind', isEqualTo: 'prescription').snapshots();
+
   static Future<void> hideFile(String id) => files.doc(id).update({'hiddenByPatient': true});
 
   // ---------------------------------------------------------------- فایلی سەردان (cases)
@@ -921,16 +946,23 @@ class FirebaseService {
     required String location,
     DateTime? requestedDate,
     int? requestedHour,
+    Map<String, dynamic>? forMember, // داواکاری بۆ ئەندامێکی خێزان: {id, relation, name, age}
   }) async {
+    final self = forMember == null;
+    final subjectName = self ? patient.name : (forMember['name'] ?? '').toString();
     final ref = await cases.add({
       'patientUid': patient.uid,
-      'patientName': patient.name,
+      'patientName': subjectName,
+      'subjectKey': self ? 'self' : (forMember['id'] ?? '').toString(),
+      'relation': self ? 'self' : (forMember['relation'] ?? '').toString(),
+      if (!self) 'accountName': patient.name,
       'phone': patient.phone,
-      'age': patient.age,
-      'gender': patient.gender,
-      'bloodGroup': patient.bloodGroup,
-      'chronicDiseases': patient.chronicDiseases,
-      'address': patient.address,
+      'age': self ? patient.age : (forMember['age'] ?? '').toString(),
+      'gender': self ? patient.gender : '',
+      'bloodGroup': self ? patient.bloodGroup : '',
+      'chronicDiseases': self ? patient.chronicDiseases : const <String>[],
+      if (self && patient.allergies.isNotEmpty) 'allergies': patient.allergies,
+      'address': self ? patient.address : '',
       'type': type,
       'service': '${type == 'lab' ? '🧪' : '💉'} ${services.join('، ')}',
       'services': services,
@@ -950,8 +982,9 @@ class FirebaseService {
       'createdAt': FieldValue.serverTimestamp(),
       'retainUntil': AppStore.retainUntilFromNow(),
     });
-    await activity('ناردنی داواکاری نوێ', '${patient.name}: ${services.join('، ')}', caseId: ref.id);
-    await notify(audience: 'managers', title: 'داواکاری نوێی نەخۆش', body: '${patient.name}: ${services.join('، ')}', caseId: ref.id);
+    final who = self ? patient.name : '$subjectName (${patient.name})';
+    await activity('ناردنی داواکاری نوێ', '$who: ${services.join('، ')}', caseId: ref.id);
+    await notify(audience: 'managers', title: 'داواکاری نوێی نەخۆش', body: '$who: ${services.join('، ')}', caseId: ref.id);
   }
 
   static Stream<QuerySnapshot<Map<String, dynamic>>> streamAllCases() =>
@@ -1077,6 +1110,13 @@ class FirebaseService {
     }
     final batch = _db.batch();
     if (accept) {
+      // نەخۆش دەبینێت: «پەرستار لە ڕێگایە» (تەنها ناو، بێ وێنە)
+      batch.update(cases.doc(caseId), {
+        'acceptedVisitId': visitId,
+        'acceptedAt': FieldValue.serverTimestamp(),
+        'readyNow': readyNow,
+        'readyAt': (!readyNow && readyAt != null) ? Timestamp.fromDate(readyAt) : null,
+      });
       batch.update(visitsOf(caseId).doc(visitId), {
         'response': VisitResponse.accepted,
         'stage': VisitStage.accepted,

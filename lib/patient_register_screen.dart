@@ -1,3 +1,4 @@
+import 'patient_extras.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -39,6 +40,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
 
   // لیستی نەخۆشییەکان لە catalog دێت (بەڕێوەبەر خاڵی بۆ زیاد و کەم دەکات)
   final Set<String> _selectedDiseases = {};
+  final Map<String, dynamic> _allergies = {};
 
   // فەنکشنی وەرگێڕانی دەقەکان بەپێی زمانی نێردراو
   String getLocalizedText(String key) {
@@ -218,6 +220,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
       bloodGroup: _selectedBloodGroup!,
       address: _addressController.text.trim(),
       chronicDiseases: selectedDiseases,
+      allergies: cleanAllergies(_allergies),
     );
 
     // Firebase: پشکنینی بلۆک، دروستکردنی ئەکاونت (ژمارەی دووبارە ڕەتدەکرێتەوە) و هەڵگرتنی زانیاری
@@ -556,6 +559,9 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
                 ),
               ),
               ],
+              const SizedBox(height: 14),
+              // هەستیاری (ئارەزوومەندانە): دەرمان بە وێنە، خواردن، شتی تر
+              AllergyEditor(value: _allergies),
               const SizedBox(height: 30),
 
               // دوگمەی تۆمارکردن

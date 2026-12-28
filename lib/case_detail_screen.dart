@@ -20,6 +20,7 @@ import 'confirm_delete.dart';
 import 'tr.dart';
 import 'care_screens.dart';
 import 'care_service.dart';
+import 'patient_extras.dart';
 
 enum CaseViewer { patient, manager, admin, staff, lab, doctor }
 
@@ -806,12 +807,15 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                           ),
                           const Divider(height: 20),
                           _row(AppLocalization.get('patient_name_label'), (c['patientName'] ?? '').toString()),
+                          if ((c['relation'] ?? 'self') != 'self')
+                            _row(tr('داواکار'), tr('{0} — نەخۆش {1}یەتی', [c['accountName'] ?? '', relationLabelOther((c['relation'] ?? '').toString())])),
                           _row(AppLocalization.get('age'), (c['age'] ?? '').toString()),
                           _row(AppLocalization.get('gender'), AppLocalization.get((c['gender'] ?? '').toString())),
                           _row(AppLocalization.get('chronic_diseases'), diseases),
                           if (!_isLab) _row(AppLocalization.get('blood_group'), (c['bloodGroup'] ?? '').toString()),
                           if (showLocation) _row(AppLocalization.get('phone_label'), (c['phone'] ?? '').toString()),
                           if (showLocation) _row(AppLocalization.get('location_label'), (c['location'] ?? '').toString()),
+                          if (showLocation && !_isPatient) OpenMapButton((c['location'] ?? '').toString()),
                           if (c['requestedDate'] != null)
                             _row(AppLocalization.get('requested_time_label'),
                                 '${AppStore.formatDay(c['requestedDate'])} · ${(c['requestedHour'] ?? '').toString().padLeft(2, '0')}:00'),
@@ -828,6 +832,8 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                       ),
                     ),
                   ),
+                  // هەستیاری: بە سوور بۆ ستاف، دکتۆر و بەڕێوەبەر
+                  if (!_isPatient) AllergyBanner(c['allergies']),
 
                   if (staffLocked)
                     Card(
@@ -847,6 +853,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                       currentCaseId: widget.caseId,
                       viewer: widget.viewer,
                       staffAccount: widget.staffAccount,
+                      subjectKey: (c['subjectKey'] ?? 'self').toString(),
                     ),
                   if (widget.fromHistory)
                     Card(

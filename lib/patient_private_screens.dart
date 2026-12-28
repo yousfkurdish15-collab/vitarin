@@ -11,7 +11,12 @@ import 'file_screen.dart';
 const Color _teal = Color(0xFF2C7A7B);
 
 // داواکردنی پاسۆردی ئەکاونت (هەمان پاسۆردی چوونەژوورەوە) پێش کردنەوەی بەشێکی تایبەت
+// پاسۆرد یەکجار دەپرسرێت و ١٠ خولەک کراوە دەمێنێت (بڕیاری خاوەن 2026-12-28)
+DateTime? _unlockedUntil;
+const int unlockMinutes = 10;
+
 Future<bool> askAccountPassword(BuildContext context) async {
+  if (_unlockedUntil != null && DateTime.now().isBefore(_unlockedUntil!)) return true;
   final controller = TextEditingController();
   bool checking = false;
   String? error;
@@ -78,6 +83,7 @@ Future<bool> askAccountPassword(BuildContext context) async {
       },
     ),
   );
+  if (ok == true) _unlockedUntil = DateTime.now().add(const Duration(minutes: unlockMinutes));
   return ok == true;
 }
 
@@ -103,6 +109,9 @@ class _PatientLabResultsScreenState extends State<PatientLabResultsScreen> {
         builder: (context, snapshot) {
           if (snapshot.hasError) return Center(child: Text(AppLocalization.get('generic_error')));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: _teal));
+          final pending = snapshot.data!.docs
+              .where((d) => d.data()['type'] == 'lab' && d.data()['labStatus'] != LabStatus.released && d.data()['status'] != 'cancelled')
+              .toList();
           final docs = snapshot.data!.docs
               .where((d) => d.data()['type'] == 'lab' && d.data()['labStatus'] == LabStatus.released && d.data()['hiddenByPatient'] != true)
               .toList()
@@ -113,7 +122,7 @@ class _PatientLabResultsScreenState extends State<PatientLabResultsScreen> {
               if (tb is! Timestamp) return -1;
               return tb.compareTo(ta);
             });
-          if (docs.isEmpty) {
+          if (docs.isEmpty && pending.isEmpty) {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
@@ -124,6 +133,20 @@ class _PatientLabResultsScreenState extends State<PatientLabResultsScreen> {
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [
+              if (pending.isNotEmpty) ...[
+                Text(tr('⏳ چاوەڕوانی ئەنجام'), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.orange)),
+                for (final d in pending)
+                  Card(
+                    color: const Color(0xFFFFF8E1),
+                    child: ListTile(
+                      leading: const Icon(Icons.hourglass_top, color: Colors.orange),
+                      title: Text(((d.data()['labTests'] as List?) ?? const []).join('، ')),
+                      subtitle: Text('${d.data()['patientName'] ?? ''} · ${AppStore.formatTimestamp(d.data()['createdAt'])}'),
+                    ),
+                  ),
+                const SizedBox(height: 10),
+                if (docs.isNotEmpty) Text(tr('✅ ئەنجامە ئامادەکان'), style: const TextStyle(fontWeight: FontWeight.bold, color: _teal)),
+              ],
               for (final d in docs)
                 Card(
                   child: ListTile(

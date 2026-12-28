@@ -22,6 +22,9 @@ class UserAccount {
   bool blocked; // بلۆک کراوە لەلایەن بەڕێوەبەرەوە (داتاکەی دەمێنێتەوە)
   bool archived; // بەڕێوەبەر خستوویەتییە ئەرشیف (تەنها لە لیستی چالاک لادەبرێت؛ دەتوانێت بچێتە ژوورەوە)
   bool deleted; // نەخۆش خۆی ئەکاونتەکەی سڕیوەتەوە (داتاکەی ٣ ساڵ دەمێنێتەوە)
+  Map<String, dynamic> allergies; // هەستیاری: دەرمان (بە وێنە)، خواردن، شتی تر
+  List<Map<String, dynamic>> family; // ئەندامانی خێزان: {id, relation, name, age, location}
+  String homeLocation; // دوایین شوێنی پاشەکەوتکراو (ناونیشان + GPS)
 
   UserAccount({
     this.uid = '',
@@ -40,7 +43,12 @@ class UserAccount {
     this.blocked = false,
     this.archived = false,
     this.deleted = false,
-  }) : chronicDiseases = chronicDiseases ?? [];
+    Map<String, dynamic>? allergies,
+    List<Map<String, dynamic>>? family,
+    this.homeLocation = '',
+  })  : chronicDiseases = chronicDiseases ?? [],
+        allergies = allergies ?? {},
+        family = family ?? [];
 
   factory UserAccount.fromMap(String uid, Map<String, dynamic> m) {
     return UserAccount(
@@ -60,6 +68,9 @@ class UserAccount {
       blocked: m['blocked'] == true,
       archived: m['archived'] == true,
       deleted: m['deleted'] == true,
+      allergies: m['allergies'] is Map ? Map<String, dynamic>.from(m['allergies'] as Map) : {},
+      family: ((m['family'] as List?) ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList(),
+      homeLocation: (m['homeLocation'] ?? '').toString(),
     );
   }
 
@@ -72,6 +83,7 @@ class UserAccount {
         'bloodGroup': bloodGroup,
         'address': address,
         'chronicDiseases': chronicDiseases,
+        'allergies': allergies,
       };
 
   Map<String, dynamic> toMap() => {

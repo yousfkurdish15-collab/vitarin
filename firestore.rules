@@ -153,7 +153,7 @@ service cloud.firestore {
       allow update: if isManager() || (isSelf(uid)
         && resource.data.get('blocked', false) == false
         && changedOnly(['name', 'email', 'age', 'gender', 'bloodGroup', 'address', 'chronicDiseases',
-                        'photo', 'deleted', 'deletedAt'])
+                        'photo', 'deleted', 'deletedAt', 'allergies', 'family', 'homeLocation'])
         && request.resource.data.get('deleted', false) in [true, false]);
 
       // تەنها بەڕێوەبەر (سەتڵ)
@@ -265,6 +265,19 @@ service cloud.firestore {
             && changedOnly(['doctorSummaryDraft', 'doctorSummaryDraftBy', 'doctorSummaryDraftAt']))
         // ستافی سەردان: نیشانەی پێوانەی مەترسیدار
         || (isAssigned() && changedOnly(['lastAlertAt', 'lastAlertText']))
+        // ستافی سەردان: قبوڵکردن ← نەخۆش دەبینێت «لە ڕێگایە»
+        || (isAssigned()
+            && request.resource.data.acceptedVisitId == resource.data.currentVisitId
+            && changedOnly(['acceptedVisitId', 'acceptedAt', 'readyNow', 'readyAt']))
+        // نەخۆش: هەڵوەشاندنەوە یان گۆڕینی کات — تەنها پێش ناردنی ستاف لەلایەن بەڕێوەبەرەوە
+        || (isActivePatient()
+            && resource.data.patientUid == request.auth.uid
+            && resource.data.status == 'new'
+            && resource.data.assignedStaffUid == ''
+            && request.resource.data.assignedStaffUid == ''
+            && changedOnly(['status', 'cancelledByPatient', 'cancelledAt', 'requestedDate', 'requestedHour', 'updatedAt'])
+            && ((request.resource.data.status == 'new' && request.resource.data.get('cancelledByPatient', false) == false)
+                || (request.resource.data.status == 'closed' && request.resource.data.cancelledByPatient == true)))
         // ستافی تاقیگە: تەنها approved_for_lab ← results_received
         || (isLabStaff()
             && resource.data.labStatus == 'approved_for_lab'

@@ -499,6 +499,7 @@ class CareService {
         'patientName': c['patientName'] ?? '',
         'phone': c['phone'] ?? '',
         'note': prescriptionText(p),
+        'items': p['items'] ?? const [], // بۆ «دەرمانەکانی ئەمڕۆ» لای نەخۆش
         'fromDoctor': p['byName'] ?? '',
         'caseId': caseId,
         'hiddenByPatient': false,

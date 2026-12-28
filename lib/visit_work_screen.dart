@@ -23,6 +23,7 @@ import 'firebase_service.dart';
 import 'tr.dart';
 import 'care_service.dart';
 import 'care_screens.dart';
+import 'patient_extras.dart';
 
 Color _teal = Color(0xFF2C7A7B);
 
@@ -626,6 +627,8 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
               padding: const EdgeInsets.all(14),
               children: [
                 Text('${widget.caseData['service']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                AllergyBanner(widget.caseData['allergies']),
+                OpenMapButton((widget.caseData['location'] ?? '').toString()),
                 // فایلی چالاک: پلان و چارەسەرەکان؛ هەر ژەمێک کە دەدرێت بە کات تۆمار دەکرێت
                 if ((widget.caseData['careDoctorAccessUid'] ?? '').toString().isNotEmpty) ...[
                   const SizedBox(height: 8),

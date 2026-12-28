@@ -10,6 +10,7 @@ import 'care_service.dart';
 import 'firebase_service.dart';
 import 'live_query.dart';
 import 'media_widgets.dart';
+import 'patient_extras.dart';
 import 'tr.dart';
 
 const Color _teal = Color(0xFF2C7A7B);
@@ -1358,7 +1359,8 @@ class PatientHistorySection extends StatelessWidget {
   final String currentCaseId;
   final CaseViewer viewer;
   final UserAccount? staffAccount;
-  const PatientHistorySection({super.key, required this.patientUid, required this.currentCaseId, required this.viewer, this.staffAccount});
+  final String subjectKey; // ئەندامی خێزان: تەنها فایلەکانی هەمان کەس
+  const PatientHistorySection({super.key, required this.patientUid, required this.currentCaseId, required this.viewer, this.staffAccount, this.subjectKey = 'self'});
 
   @override
   Widget build(BuildContext context) {
@@ -1368,7 +1370,7 @@ class PatientHistorySection extends StatelessWidget {
       builder: (context, snap) {
         if (snap.hasError) return const SizedBox.shrink();
         final docs = [...(snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])]
-            .where((d) => d.id != currentCaseId)
+            .where((d) => d.id != currentCaseId && (d.data()['subjectKey'] ?? 'self') == subjectKey && d.data()['cancelledByPatient'] != true)
             .toList()
           ..sort((a, b) {
             final ta = a.data()['createdAt'];
@@ -1941,13 +1943,19 @@ class _DoctorPatientScreenState extends State<DoctorPatientScreen> {
                   ),
                 ),
               ),
+              AllergyBanner(c['allergies']),
               CareAlertsCard(caseId: caseId),
               _section(Icons.today, tr('📊 ڕاپۆرتی ڕۆژانە'), DailyReportSection(caseId: caseId), open: true),
               _section(Icons.forum, tr('💬 پرسیارەکانی پەرستار'), CareQuestionsSection(caseId: caseId, c: c, isDoctor: true, myName: account.name)),
               _section(Icons.medication, tr('💊 چارەسەر و دەرمان'), CareTreatmentSection(caseId: caseId, c: c, isDoctor: true, myName: account.name)),
               _section(Icons.edit_document, tr('📝 ڕەچەتە'), PrescriptionsSection(caseId: caseId, c: c, isDoctor: true, myName: account.name)),
               _section(Icons.science, tr('🧪 داواکاری فەحس'), CareLabRequestsSection(caseId: caseId, c: c, isDoctor: true, myName: account.name)),
-              PatientHistorySection(patientUid: (c['patientUid'] ?? '').toString(), currentCaseId: caseId, viewer: CaseViewer.doctor, staffAccount: account),
+              PatientHistorySection(
+                  patientUid: (c['patientUid'] ?? '').toString(),
+                  currentCaseId: caseId,
+                  viewer: CaseViewer.doctor,
+                  staffAccount: account,
+                  subjectKey: (c['subjectKey'] ?? 'self').toString()),
               DoctorSummarySection(caseId: caseId, c: c, isDoctor: true, myName: account.name),
               const SizedBox(height: 8),
               OutlinedButton.icon(

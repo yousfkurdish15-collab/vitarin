@@ -6,6 +6,8 @@ import 'tr.dart';
 import 'file_screen.dart';
 import 'patient_private_screens.dart';
 import 'care_screens.dart';
+import 'patient_extras.dart';
+import 'firebase_service.dart';
 
 class ProfileScreen extends StatefulWidget {
   final String name;
@@ -285,8 +287,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     }).toList(),
                   ),
           ),
+          // هەستیاری: پیشاندان و دەستکاری (لە خوار نەخۆشییە درێژخایەنەکان)
+          if (widget.account != null) ...[
+            const SizedBox(height: 16),
+            AllergyBanner(widget.account!.allergies),
+            OutlinedButton.icon(
+              onPressed: _editAllergies,
+              icon: const Icon(Icons.warning_amber, color: Colors.red),
+              label: Text(hasAllergies(widget.account!.allergies) ? tr('دەستکاری هەستیاری') : tr('زیادکردنی هەستیاری')),
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  Future<void> _editAllergies() async {
+    final acc = widget.account!;
+    final draft = Map<String, dynamic>.from(acc.allergies);
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        contentPadding: const EdgeInsets.all(8),
+        content: SizedBox(width: 420, child: SingleChildScrollView(child: AllergyEditor(value: draft))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(tr('پاشگەزبوونەوە'))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(tr('پاشەکەوت'), style: const TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (saved != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final clean = cleanAllergies(draft);
+      await FirebaseService.users.doc(acc.uid).update({'allergies': clean});
+      setState(() => acc.allergies = clean);
+      messenger.showSnackBar(SnackBar(content: Text(tr('پاشەکەوت کرا ✓')), backgroundColor: Colors.green));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+    }
   }
 }

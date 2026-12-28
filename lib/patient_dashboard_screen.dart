@@ -6,7 +6,6 @@ import 'app_store.dart';
 import 'profile_screen.dart';
 import 'settings_screen.dart';
 import 'treatment_screen.dart';
-import 'laboratory_screen.dart';
 import 'patient_cases_screen.dart';
 
 class PatientDashboardScreen extends StatefulWidget {
@@ -19,7 +18,7 @@ class PatientDashboardScreen extends StatefulWidget {
 }
 
 class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
-  int _currentIndex = 2; // سەرەتا لەسەر داواکاری خزمەتگوزارییەکان (دوگمەی فریاکەوتنی لە سەرەوەیە)
+  int _currentIndex = 1; // سەرەتا لەسەر داواکاری خزمەتگوزارییەکان (دوگمەی فریاکەوتنی لە سەرەوەیە)
 
   // پێشتر زمان هەمیشە 'ku' بوو و ئەو زمانەی لە شاشەی سەرەکی هەڵبژێردرابوو پشتگوێ دەخرا
   late String currentLanguage = AppLocalization.currentLang;
@@ -45,13 +44,11 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
         currentLanguage: currentLanguage,
         onUpdated: _onSettingsChanged,
       ),
-      // 1: تاقیگە (فایلە کەسییەکان و ئەنجامی فەحس چوونە ناو پرۆفایل، بە پاسۆرد)
-      LaboratoryScreen(account: user),
-      // 2: چارەسەرەکان
+      // 1: داواکاری (چارەسەر + فەحس؛ ئەنجامی فەحس لە پڕۆفایلە)
       TreatmentScreen(account: user),
-      // 3: سەردانەکانم (فایلی سەردانەکان، لەگەڵ بەدواداچوون)
+      // 2: سەردانەکانم
       PatientCasesScreen(account: user),
-      // 4: پڕۆفایل
+      // 3: پڕۆفایل
       ProfileScreen(
         name: user.name,
         phone: user.phone,
@@ -85,11 +82,6 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
               icon: const Icon(Icons.settings_outlined),
               activeIcon: const Icon(Icons.settings),
               label: currentLanguage == 'ku' ? 'ڕێکخستنەکان' : (currentLanguage == 'ar' ? 'الإعدادات' : 'Settings'),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.science_outlined),
-              activeIcon: const Icon(Icons.science),
-              label: AppLocalization.get('lab'),
             ),
             BottomNavigationBarItem(
               icon: const Icon(Icons.medical_services_outlined),
