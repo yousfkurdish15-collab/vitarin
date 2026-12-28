@@ -483,11 +483,73 @@ service cloud.firestore {
 
     // ================================================================ پارەدان
     match /payments/{id} {
-      allow read: if isManager();
+      // ستاف تەنها واسڵەکانی خۆی (بۆ «حسابی من»)
+      allow read: if isManager() || (isActiveStaff() && resource.data.staffUid == request.auth.uid);
       allow create: if ((isActiveStaff() && request.resource.data.staffUid == request.auth.uid) || isManager())
         && keepsThreeYears();
       allow update: if isManager();
       allow delete: if isManager(); // بەڕێوەبەر دەسەڵاتی تەواوی سڕینەوەی هەیە
+    }
+
+    // ================================================================ حسابات (تەنها کاش؛ نەخۆش هیچ نابینێت)
+    // ڕادەستکردنی پارە: ستاف ← بەڕێوەبەر یان ئادمینی canCash؛ ئادمین ← بەڕێوەبەر
+    match /cashMoves/{id} {
+      allow read: if isManager()
+        || (isActiveStaff() && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid));
+      allow create: if isManager()
+        || (isActiveStaff()
+            && request.resource.data.fromUid == request.auth.uid
+            && request.resource.data.status == 'requested'
+            && request.resource.data.amount is number
+            && request.resource.data.amount > 0
+            && (request.resource.data.toUid == 'manager'
+                || exists(/databases/$(database)/documents/cashReceivers/$(request.resource.data.toUid))));
+      allow update: if isManager()
+        || (adminHas('canCash')
+            && resource.data.toUid == request.auth.uid
+            && resource.data.status == 'requested'
+            && request.resource.data.status == 'received'
+            && changedOnly(['status', 'receivedAt', 'receivedByName']));
+      allow delete: if isManager();
+    }
+
+    // ئەو ئادمینانەی دەتوانن پارە وەربگرن (بەڕێوەبەر دەینووسێت)
+    match /cashReceivers/{uid} {
+      allow read: if isManager() || isActiveStaff();
+      allow write: if isManager();
+    }
+
+    // ڕێژەی حەق بەپێی ڕۆڵ
+    match /payConfig/{id} {
+      allow read: if isManager() || isActiveStaff();
+      allow write: if isManager();
+    }
+
+    // ڕێژەی تایبەتی ستاف
+    match /staffPay/{uid} {
+      allow read: if isManager() || isSelf(uid);
+      allow write: if isManager();
+    }
+
+    // پاداشت و بڕین، پسوولەی مووچە
+    match /staffAdjust/{id} {
+      allow read: if isManager() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow write: if isManager();
+    }
+    match /payroll/{id} {
+      allow read: if isManager() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow write: if isManager();
+    }
+
+    // خەرجی و ڕاپۆرت: تەنها بەڕێوەبەر
+    match /expenses/{id} {
+      allow read, write: if isManager();
+    }
+    match /monthlyReports/{id} {
+      allow read, write: if isManager();
+    }
+    match /yearlyReports/{id} {
+      allow read, write: if isManager();
     }
 
     // ================================================================ ئاگادارکردنەوەکان (ناو ئەپ)

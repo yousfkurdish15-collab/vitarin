@@ -120,7 +120,9 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
             if (l.name.text.trim().isNotEmpty || _num(l.amount.text) > 0)
               {'name': l.name.text.trim(), 'amount': _num(l.amount.text), 'source': l.source, 'refId': l.refId},
         ],
-        'received': _num(_receivedController.text),
+        // بڕیاری خاوەن پڕۆژە: قەرز نییە، هەمووی کاش وەردەگیرێت
+        'received': _billTotal,
+        'method': 'cash',
         'note': _paymentNoteController.text.trim(),
         'receiptNo': _receiptNo,
         if (_receiptAt != null) 'receiptAt': _receiptAt,
@@ -403,10 +405,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
       _snack(tr('تکایە نرخی خاڵەکان بنووسە'), Colors.orange);
       return;
     }
-    if (received <= 0) {
-      _snack(tr('تکایە بڕی پارەی وەرگیراو بنووسە'), Colors.orange);
-      return;
-    }
+    if (received != _billTotal) _receivedController.text = _billTotal.toStringAsFixed(0);
     setState(() => _saving = true);
     try {
       if (_receiptNo.isEmpty) _receiptNo = FirebaseService.newReceiptNo();
@@ -426,7 +425,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
 
   Future<void> _showReceipt() {
     final total = _billTotal;
-    final received = _num(_receivedController.text);
+    final received = total; // هەمیشە تەواو
     final remaining = total - received;
     String money(num v) => tr('{0} د.ع', [v.toStringAsFixed(0)]);
     return showDialog(
@@ -923,18 +922,20 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                TextField(
-                  controller: _receivedController,
-                  keyboardType: TextInputType.number,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    labelText: tr('پارەی وەرگیراو (دینار)'),
-                    helperText: _billTotal - _num(_receivedController.text) > 0 && _num(_receivedController.text) > 0
-                        ? tr('ماوە: {0} دینار', [(_billTotal - _num(_receivedController.text)).toStringAsFixed(0)])
-                        : null,
-                    border: const OutlineInputBorder(),
-                    isDense: true,
-                  ),
+                // قەرز نییە: هەموو بڕەکە بە کاش وەردەگیرێت
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: Colors.green.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
+                  child: Row(children: [
+                    const Icon(Icons.payments, color: Colors.green),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(tr('💵 کاش — هەموو بڕەکە وەردەگیرێت: {0} دینار', [_billTotal.toStringAsFixed(0)]))),
+                  ]),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(tr('ئەگەر نەخۆش پارەی نەبوو، بە تەلەفۆن بەڕێوەبەر ئاگادار بکەرەوە؛ بەڵام واسڵ دەربکە و فایلەکە دابخە.'),
+                      style: const TextStyle(fontSize: 12, color: Colors.grey)),
                 ),
                 const SizedBox(height: 8),
                 TextField(

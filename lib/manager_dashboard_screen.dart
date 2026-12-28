@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'admin_screens.dart';
 import 'admin_service.dart';
+import 'accounts_service.dart';
+import 'accounts_screens.dart';
 import 'resident_service.dart';
 import 'resident_screens.dart';
 import 'manager_settings_screen.dart';
@@ -120,6 +122,7 @@ class ManagerDashboardScreen extends StatelessWidget {
     // یاسای ١٥ خولەک: سەردانە بەسەرچووەکان بە خۆکار دادەخرێن (یەک جار لە هەر کردنەوەیەکدا)
     ResidentService.listenFlag();
     if (admin != null) return _adminBuild(context);
+    AccountsService.autoReports(); // ڕاپۆرتی مانگانە/ساڵانەی خۆکار
     if (!_swept) {
       _swept = true;
       FirebaseService.sweepExpiredVisits();
@@ -142,6 +145,11 @@ class ManagerDashboardScreen extends StatelessWidget {
         icon: const Icon(Icons.shield),
         tooltip: tr('بەشی ئادمین'),
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSectionScreen())),
+      ),
+      IconButton(
+        icon: const Icon(Icons.account_balance_wallet),
+        tooltip: tr('حسابات'),
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountsScreen())),
       ),
       IconButton(
         icon: const Icon(Icons.wifi_tethering),
@@ -242,6 +250,12 @@ extension _AdminDashboard on ManagerDashboardScreen {
       if (AdminMode.can(AdminPerm.schedule)) const ActiveCareButton(),
       if (AdminMode.can(AdminPerm.doctorLinks)) const DoctorLinkRequestsButton(),
       if (AdminMode.can(AdminPerm.contact)) const ChatInboxButton(),
+      if (AdminMode.can(AdminPerm.cash))
+        IconButton(
+          icon: const Icon(Icons.account_balance_wallet),
+          tooltip: tr('حسابی من'),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MyAccountScreen(account: a, admin: true))),
+        ),
       if (AdminMode.can(AdminPerm.addPatient))
         IconButton(
           icon: const Icon(Icons.person_add_alt_1),

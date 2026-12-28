@@ -22,6 +22,7 @@ import 'care_screens.dart';
 import 'patient_private_screens.dart';
 import 'admin_screens.dart';
 import 'admin_service.dart';
+import 'accounts_screens.dart';
 import 'resident_service.dart';
 import 'resident_screens.dart';
 
@@ -254,6 +255,12 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                   staffAccount: widget.account,
                 ),
                 StaffDutyButton(account: widget.account),
+                if (widget.account.staffRole != CareService.roleSpecialist)
+                  IconButton(
+                    icon: const Icon(Icons.account_balance_wallet),
+                    tooltip: tr('حسابی من'),
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MyAccountScreen(account: widget.account))),
+                  ),
                 IconButton(
                   icon: const Icon(Icons.account_circle),
                   tooltip: tr('پڕۆفایلی من'),

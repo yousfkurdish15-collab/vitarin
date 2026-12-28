@@ -11,6 +11,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'app_store.dart';
+import 'accounts_service.dart';
 import 'catalog.dart';
 import 'firebase_service.dart';
 import 'tr.dart';
@@ -35,6 +36,7 @@ class AdminPerm {
   static const doctorLinks = 'canDoctorLinks';
   static const lab = 'canLab';
   static const addPatient = 'canAddPatient';
+  static const cash = 'canCash';
 
   static const caseKeys = [dispatch, schedule, activeCare, doctorRequests, doctorLinks, lab];
 
@@ -50,6 +52,7 @@ class AdminPerm {
         (doctorLinks, tr('پەیوەستکردنی دکتۆر بە نەخۆش'), tr('ڕەزامەندی لەسەر «زیادکردنی نەخۆش»ی دکتۆر')),
         (lab, tr('تاقیگە'), tr('ناردنی نموونە بۆ تاقیگە و ڕەزامەندی لەسەر ئەنجام')),
         (addPatient, tr('زیادکردنی نەخۆش'), tr('تۆمارکردنی نەخۆش (بۆ نموونە بە تەلەفۆن) و ناردنی داواکاری بۆی')),
+        (cash, tr('وەرگرتنی پارە لە ستاف'), tr('ستاف دەتوانێت پارەکەی ڕادەستی ئەم ئادمینە بکات؛ ئادمین دواتر ڕادەستی بەڕێوەبەری دەکات')),
       ];
 
   static String nameOf(String key) => all.firstWhere((e) => e.$1 == key, orElse: () => (key, key, '')).$2;
@@ -98,12 +101,14 @@ class AdminService {
     batch.set(FirebaseService.adminPermissions.doc(u.uid), {'on': on, 'updatedAt': FieldValue.serverTimestamp()});
     batch.update(invites.doc(u.phone), {'status': 'approved', 'uid': u.uid});
     await batch.commit();
+    await AccountsService.setReceiver(u.uid, u.name, on.contains(AdminPerm.cash));
     await FirebaseService.audit('ڕەزامەندی ئادمین', '${u.name}: ${on.map(AdminPerm.nameOf).join('، ')}', targetId: u.uid);
     await FirebaseService.notify(recipientUid: u.uid, title: 'ئەکاونتەکەت پەسەند کرا', body: 'دەتوانیت وەک ئادمین بچیتە ژوورەوە');
   }
 
   static Future<void> setPerms(String uid, String name, List<String> on) async {
     await FirebaseService.adminPermissions.doc(uid).set({'on': on, 'updatedAt': FieldValue.serverTimestamp()});
+    await AccountsService.setReceiver(uid, name, on.contains(AdminPerm.cash));
     await FirebaseService.audit('گۆڕینی دەسەڵاتی ئادمین', '$name: ${on.isEmpty ? '—' : on.map(AdminPerm.nameOf).join('، ')}', targetId: uid);
   }
 

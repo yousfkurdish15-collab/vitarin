@@ -1436,6 +1436,7 @@ class FirebaseService {
         'items': payment['items'] ?? const [],
         'total': total,
         'received': received,
+        'method': payment['method'] ?? 'cash',
         'receiptNo': payment['receiptNo'] ?? '',
         'note': payment['note'] ?? '',
         'autoClosed': autoClosed,
