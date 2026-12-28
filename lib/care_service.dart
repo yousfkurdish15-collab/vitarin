@@ -345,13 +345,14 @@ class CareService {
     final m = RegExp(r'(\d{2,3})\s*[/\\-]\s*(\d{2,3})').firstMatch(AppStore.normalizeDigits(bp));
     if (m != null) {
       final sys = int.parse(m.group(1)!), dia = int.parse(m.group(2)!);
-      if (sys >= 180 || dia >= 110) out.add('فشاری زۆر بەرز $bp');
-      if (sys < 90 || dia < 50) out.add('فشاری زۆر نزم $bp');
+      // بڕیاری خاوەن 2026-12-28: یەکێکیان بەسە
+      if (sys >= 160 || dia >= 95) out.add('فشاری بەرز $bp');
+      if (sys <= 85 || dia <= 45) out.add('فشاری نزم $bp');
     }
     final sugar = _n(vitals['sugar']);
     if (sugar != null && sugar > 0) {
-      if (sugar >= 300) out.add('شەکری زۆر بەرز $sugar');
-      if (sugar < 70) out.add('شەکری زۆر نزم $sugar');
+      // تەنها بەرزی (سەرووی 235)؛ نزمی پەرستار خۆی چارەسەری دەکات
+      if (sugar > 235) out.add('شەکری بەرز $sugar');
     }
     final pulse = _n(vitals['pulse']);
     if (pulse != null && pulse > 0 && (pulse > 120 || pulse < 50)) out.add('لێدانی دڵ $pulse');
