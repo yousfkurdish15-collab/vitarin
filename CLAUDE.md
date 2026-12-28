@@ -55,7 +55,11 @@ Reply to the owner (Ahmed, the manager) in **Sorani Kurdish**. He works mostly f
 - 2-hour rule (decided 2026-12-27): when dispatching, the manager can set a visit time (`appointmentAt`). The file opens for that staff member 2 h before (`staffViewFrom`); until then they only see their own visit (rules enforce it on `visits`).
 - Lab flow: requested → manager_review → approved_for_lab → results_received → result_approved → released. The patient sees results only after `released`.
 - Editable lists live in `catalogItems`: treatments, chronic diseases, follow-up types, staff roles, nurse procedures.
-- Unresolved, don't decide: exact admin permissions, lab role separation, the retention law.
+- Staff (owner 2026-12-28): on-duty is self-service. Staff tap «ئەکتیڤ بوون» in the app bar and pick from/until hours (whole hours only, 12 and 24 bold, max 24 h) → `onDuty/{uid}` with `from`, `until`, `bySelf`; the manager still toggles in «ستافی خەفەر». Active staff show first and in green in the dispatch picker. If nobody is active for 1 hour, the manager app shows an orange banner + popup (`NoDutyBanner`, client-side on Spark). Handover: the visit screen shows «کار و تێبینی پەرستارانی پێشوو» (last 5 closed visits of the same file: vitals, procedures with notes, meds, section notes). No stock/consumables tracking and no procedure checklists (owner: not needed).
+- Lab roles (decided 2026-12-28): the nurse takes the sample; lab staff only enter results; the manager approves before the patient sees them (the existing flow).
+- Retention: 3 years is confirmed by the owner (2026-12-28).
+- Next to discuss with the owner, in this order (owner asked to be reminded): (1) admin permissions in detail, (2) rotating resident doctors (also in the emergency flow), (3) staff accounts/money («حساب»: visit counts, payments). Push notifications and server-side timers wait for Blaze when the app is published.
+- Unresolved, don't decide: exact admin permissions (to be designed with the owner next).
 - Keep costs minimal. Put no secrets in the code. The Firebase web config is fine to include.
 
 ## Where it lives

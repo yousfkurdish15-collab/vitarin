@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'app_store.dart';
 import 'case_detail_screen.dart';
 import 'care_service.dart';
+import 'catalog.dart';
 import 'firebase_service.dart';
 import 'live_query.dart';
 import 'media_widgets.dart';
@@ -1969,6 +1970,70 @@ class _DoctorPatientScreenState extends State<DoctorPatientScreen> {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+// ================================================================ ڕادەستکردن: کار و تێبینی پەرستارانی پێشوو لە هەمان فایل
+// پەرستاری دواتر لە شاشەی سەرداندا دەیبینێت چی کراوە و چی نووسراوە.
+class PreviousNurseWork extends StatelessWidget {
+  final String caseId;
+  final String currentVisitId;
+  const PreviousNurseWork({super.key, required this.caseId, required this.currentVisitId});
+
+  @override
+  Widget build(BuildContext context) {
+    return LiveQuery(
+      create: () => FirebaseService.visitsOf(caseId).snapshots(),
+      builder: (context, snap) {
+        if (snap.hasError) return const SizedBox.shrink();
+        final docs = [...(snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])]
+            .where((d) => d.id != currentVisitId && d.data()['stage'] == 'closed' && d.data()['status'] != 'cancelled')
+            .toList()
+          ..sort((a, b) => (_toDate(b.data()['closedAt']) ?? DateTime(2000)).compareTo(_toDate(a.data()['closedAt']) ?? DateTime(2000)));
+        if (docs.isEmpty) return const SizedBox.shrink();
+        return Card(
+          color: const Color(0xFFF7FAFC),
+          child: ExpansionTile(
+            initiallyExpanded: true,
+            leading: const Icon(Icons.assignment_return, color: _teal),
+            title: Text(tr('📋 کار و تێبینی پەرستارانی پێشوو'), style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text(tr('{0} سەردانی پێشوو لەم فایلەدا', [docs.length]), style: const TextStyle(fontSize: 12)),
+            childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+            children: [
+              for (final d in docs.take(5)) _visit(d.data()),
+              if (docs.length > 5) Text(tr('بۆ سەردانە کۆنترەکان فایلەکە بکەرەوە.'), style: const TextStyle(color: Colors.grey, fontSize: 12)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _visit(Map<String, dynamic> v) {
+    final procs = asMapList(v['procedures']);
+    final meds = asMapList(v['medications']);
+    final notes = v['sectionNotes'] is Map
+        ? (v['sectionNotes'] as Map).values.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList()
+        : const <String>[];
+    final vit = v['vitals'] is Map ? Map<String, dynamic>.from(v['vitals'] as Map) : null;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFFE2E8F0))),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('👩‍⚕️ ${v['staffName'] ?? ''} · ${AppStore.formatTimestamp(v['closedAt'])}', style: const TextStyle(fontWeight: FontWeight.bold, color: _teal)),
+          if (vit != null && vit.values.any((e) => e.toString().isNotEmpty)) VitalsText(vit),
+          for (final p in procs)
+            Text('• ${Catalog.nameOf(Catalog.procedures, (p['id'] ?? '').toString())}${(p['note'] ?? '').toString().isNotEmpty ? ' — ${p['note']}' : ''}'),
+          if (meds.isNotEmpty) Text('💊 ${medicationsText(meds)}'),
+          for (final n in notes) Text('📝 $n'),
+          if ((v['note'] ?? '').toString().isNotEmpty) Text('📝 ${v['note']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+        ],
       ),
     );
   }

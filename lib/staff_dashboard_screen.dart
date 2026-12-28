@@ -313,6 +313,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                     onPressed: () => Navigator.push(context,
                         MaterialPageRoute(builder: (_) => EmergencyListScreen(byName: widget.account.name, manager: false))),
                   ),
+                if (!_isAdminRole) StaffDutyButton(account: widget.account),
                 IconButton(
                   icon: const Icon(Icons.account_circle),
                   tooltip: tr('پڕۆفایلی من'),

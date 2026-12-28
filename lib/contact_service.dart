@@ -238,6 +238,37 @@ class ContactService {
   // ---------------------------------------------------------------- ستافی خەفەر
   static Stream<QuerySnapshot<Map<String, dynamic>>> streamOnDuty() => onDuty.snapshots();
 
+  // ئایا ئێستا ئەکتیڤە؟ (بێ until = بەڕێوەبەر دایناوە تا لای دەبات)
+  static bool isDutyActive(Map<String, dynamic> d) {
+    final now = DateTime.now();
+    final from = d['from'], until = d['until'];
+    if (from is Timestamp && now.isBefore(from.toDate())) return false;
+    if (until is Timestamp && !now.isBefore(until.toDate())) return false;
+    return true;
+  }
+
+  // ستاف خۆی: ئەکتیڤ بوون لە کاتژمێری X تا Y (تەنها سەری کاتژمێر)
+  static Future<void> setMyDuty(UserAccount staff, DateTime from, DateTime until) async {
+    await onDuty.doc(staff.uid).set({
+      'name': staff.name,
+      'staffRole': staff.staffRole,
+      'phone': staff.phone,
+      'since': FieldValue.serverTimestamp(),
+      'from': Timestamp.fromDate(from),
+      'until': Timestamp.fromDate(until),
+      'bySelf': true,
+    });
+    await FirebaseService.activity('ستاف خۆی ئەکتیڤ کرد', '${staff.name} · ${_hm(from)} – ${_hm(until)}');
+    await FirebaseService.notify(audience: 'managers', title: 'ستافێک ئەکتیڤ بوو', body: '${staff.name} · ${_hm(from)} – ${_hm(until)}');
+  }
+
+  static Future<void> clearMyDuty(UserAccount staff) async {
+    await onDuty.doc(staff.uid).delete();
+    await FirebaseService.activity('ستاف خۆی ناچالاک کرد', staff.name);
+  }
+
+  static String _hm(DateTime d) => '${d.day}/${d.month} ${d.hour.toString().padLeft(2, '0')}:00';
+
   static Future<void> setOnDuty(UserAccount staff, bool on) async {
     if (on) {
       await onDuty.doc(staff.uid).set({

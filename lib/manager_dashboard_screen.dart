@@ -178,6 +178,7 @@ class ManagerDashboardScreen extends StatelessWidget {
         ),
         body: Column(children: [
           EmergencyBanner(create: ContactService.streamActiveEmergencies, byName: tr('بەڕێوەبەر'), manager: true),
+          const NoDutyBanner(),
           Expanded(
             child: TabBarView(
               children: [

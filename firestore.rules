@@ -614,6 +614,15 @@ service cloud.firestore {
     match /onDuty/{uid} {
       allow read: if canHandleEmergency() || isSelf(uid);
       allow write: if isManager();
+      // ستاف خۆی ئەکتیڤ دەبێت بۆ ماوەیەکی دیاریکراو (زۆرترین ٢٤ کاتژمێر) یان لای دەبات
+      allow create, update: if isSelf(uid) && isActiveStaff()
+        && request.resource.data.bySelf == true
+        && request.resource.data.from is timestamp
+        && request.resource.data.until is timestamp
+        && request.resource.data.until > request.resource.data.from
+        && request.resource.data.until <= request.resource.data.from + duration.value(24, 'h')
+        && request.resource.data.from <= request.time + duration.value(48, 'h');
+      allow delete: if isSelf(uid) && isActiveStaff();
     }
 
     match /auditLogs/{id} {

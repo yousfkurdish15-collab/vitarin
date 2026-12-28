@@ -1,5 +1,6 @@
 // emergency_screens.dart
 // فریاکەوتنی خێرا: دوگمەی سووری نەخۆش، بەڕێوەبردنی بەڕێوەبەر/ئادمین، ئاگاداری ستاف، و لیستی خەفەر.
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -319,7 +320,7 @@ class _EmergencyDetailScreenState extends State<EmergencyDetailScreen> {
   Future<List<Map<String, String>>> _staffChoices() async {
     final duty = await ContactService.onDuty.get();
     final list = <String, Map<String, String>>{
-      for (final d in duty.docs)
+      for (final d in duty.docs.where((d) => ContactService.isDutyActive(d.data())))
         d.id: {'uid': d.id, 'name': (d.data()['name'] ?? '').toString(), 'role': (d.data()['staffRole'] ?? '').toString(), 'duty': '1'},
     };
     if (widget.manager) {
@@ -502,7 +503,8 @@ class _OnDutyScreenState extends State<OnDutyScreen> {
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _duty,
         builder: (context, dutySnap) {
-          final onIds = (dutySnap.data?.docs ?? const []).map((d) => d.id).toSet();
+          final dutyDocs = {for (final d in dutySnap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) d.id: d.data()};
+          final onIds = dutyDocs.entries.where((e) => ContactService.isDutyActive(e.value)).map((e) => e.key).toSet();
           return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: _users,
             builder: (context, snap) {
@@ -519,7 +521,8 @@ class _OnDutyScreenState extends State<OnDutyScreen> {
                   SwitchListTile(
                     value: onIds.contains(u.uid),
                     title: Text(u.name),
-                    subtitle: Text('${Catalog.nameOf(Catalog.staffRoles, u.staffRole)} · ${u.phone}'),
+                    subtitle: Text('${Catalog.nameOf(Catalog.staffRoles, u.staffRole)} · ${u.phone}'
+                        '${dutyLabel(dutyDocs[u.uid]).isNotEmpty ? '\n${dutyLabel(dutyDocs[u.uid])}' : ''}'),
                     onChanged: (v) async {
                       try {
                         await ContactService.setOnDuty(u, v);
@@ -648,6 +651,233 @@ class _EmergencyBannerState extends State<EmergencyBanner> {
                 ),
               ),
           ]),
+        );
+      },
+    );
+  }
+}
+
+// ================================================================ ستاف: دوگمەی «ئەکتیڤ بوون» (خەفەر) بە کاتژمێر
+// تەنها سەری کاتژمێرەکان؛ ١٢ و ٢٤ بە بۆڵد. بەڕێوەبەر دەبینێت و داواکارییان بۆ دەنێرێت.
+class StaffDutyButton extends StatefulWidget {
+  final UserAccount account;
+  const StaffDutyButton({super.key, required this.account});
+
+  @override
+  State<StaffDutyButton> createState() => _StaffDutyButtonState();
+}
+
+class _StaffDutyButtonState extends State<StaffDutyButton> {
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _me = ContactService.onDuty.doc(widget.account.uid).snapshots();
+
+  static String hourText(int h) => '${(h % 24).toString().padLeft(2, '0')}:00';
+
+  // h: 1..24 ؛ 24 = نیوەشەو (00:00ی ڕۆژی دواتر)
+  Widget _hourGrid(int? selected, ValueChanged<int> onPick) {
+    return Wrap(
+      spacing: 4,
+      runSpacing: 4,
+      children: [
+        for (var h = 1; h <= 24; h++)
+          SizedBox(
+            width: 62,
+            child: ChoiceChip(
+              padding: EdgeInsets.zero,
+              label: Text(
+                hourText(h),
+                style: TextStyle(fontWeight: (h == 12 || h == 24) ? FontWeight.w900 : FontWeight.normal, fontSize: (h == 12 || h == 24) ? 14 : 12),
+              ),
+              selected: selected == h,
+              selectedColor: const Color(0xFFB2F5EA),
+              onSelected: (_) => onPick(h),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _open(Map<String, dynamic>? current) async {
+    final now = DateTime.now();
+    int? fromH = now.hour == 0 ? 24 : now.hour; // سەری کاتژمێری ئێستا
+    int? untilH;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setD) => AlertDialog(
+          title: Text(tr('ئەکتیڤ بوون (خەفەر)')),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('لە کاتژمێر:'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                _hourGrid(fromH, (h) => setD(() => fromH = h)),
+                const SizedBox(height: 12),
+                Text(tr('تا کاتژمێر:'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                _hourGrid(untilH, (h) => setD(() => untilH = h)),
+                const SizedBox(height: 8),
+                Text(tr('ئەگەر کاتی کۆتایی لە کاتی دەستپێکردن کەمتر بێت، واتە ڕۆژی دواتر.'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              ],
+            ),
+          ),
+          actions: [
+            if (current != null)
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, 'off'),
+                child: Text(tr('ناچالاک کردن'), style: const TextStyle(color: Colors.red)),
+              ),
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+              onPressed: fromH == null || untilH == null || untilH == fromH ? null : () => Navigator.pop(dialogContext, 'on'),
+              child: Text(tr('ئەکتیڤ'), style: const TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      if (result == 'off') {
+        await ContactService.clearMyDuty(widget.account);
+      } else {
+        final today = DateTime(now.year, now.month, now.day);
+        var from = today.add(Duration(hours: fromH!));
+        // ئەگەر کاتژمێرەکە تێپەڕیوە (و هی ئێستا نییە) بۆ ڕۆژی دواتر
+        if (from.add(const Duration(hours: 1)).isBefore(now)) from = from.add(const Duration(days: 1));
+        var until = today.add(Duration(hours: untilH!));
+        while (!until.isAfter(from)) {
+          until = until.add(const Duration(days: 1));
+        }
+        await ContactService.setMyDuty(widget.account, from, until);
+        messenger.showSnackBar(SnackBar(content: Text(tr('ئەکتیڤ بوویت ✓')), backgroundColor: Colors.green));
+      }
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: _me,
+      builder: (context, snap) {
+        final d = snap.data?.data();
+        final active = d != null && ContactService.isDutyActive(d);
+        final until = d?['until'];
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          child: ActionChip(
+            backgroundColor: active ? Colors.green : Colors.white24,
+            side: BorderSide.none,
+            avatar: Icon(active ? Icons.circle : Icons.circle_outlined, size: 14, color: Colors.white),
+            label: Text(
+              active
+                  ? (until is Timestamp ? tr('ئەکتیڤ تا {0}', [hourText(until.toDate().hour)]) : tr('ئەکتیڤ'))
+                  : (d != null ? tr('دواتر ئەکتیڤ') : tr('ئەکتیڤ بوون')),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+            ),
+            onPressed: () => _open(d),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// نیشانەی بچووکی «🟢 ئەکتیڤە تا ...» بۆ بەڕێوەبەر
+String dutyLabel(Map<String, dynamic>? d) {
+  if (d == null || !ContactService.isDutyActive(d)) {
+    final from = d?['from'];
+    if (from is Timestamp && DateTime.now().isBefore(from.toDate())) {
+      return tr('⏳ ئەکتیڤ دەبێت لە {0}', [AppStore.formatTimestamp(from)]);
+    }
+    return '';
+  }
+  final until = d['until'];
+  return until is Timestamp ? tr('🟢 ئەکتیڤە تا {0}', [AppStore.formatTimestamp(until)]) : tr('🟢 ئەکتیڤە');
+}
+
+// ================================================================ بەڕێوەبەر: ئاگاداری «هیچ ستافێک ئەکتیڤ نییە» (دوای ١ کاتژمێر)
+// لە ئەپی بەڕێوەبەردا کار دەکات (Spark: ڕاژەکار نییە). هەر خولەکێک دەپشکنێت.
+class NoDutyBanner extends StatefulWidget {
+  const NoDutyBanner({super.key});
+
+  @override
+  State<NoDutyBanner> createState() => _NoDutyBannerState();
+}
+
+class _NoDutyBannerState extends State<NoDutyBanner> {
+  static const Duration grace = Duration(hours: 1);
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream = ContactService.streamOnDuty();
+  final DateTime _watchingSince = DateTime.now();
+  Timer? _tick;
+  bool _popped = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _stream,
+      builder: (context, snap) {
+        if (!snap.hasData) return const SizedBox.shrink();
+        final docs = snap.data!.docs.map((d) => d.data()).toList();
+        if (docs.any(ContactService.isDutyActive)) {
+          _popped = false;
+          return const SizedBox.shrink();
+        }
+        // کەی دوایین کەس ئەکتیڤ بوو؟ (ئەگەر نەزانرا: لە کاتی کردنەوەی ئەپەوە)
+        final ended = docs.map((d) => d['until']).whereType<Timestamp>().map((t) => t.toDate()).where((t) => t.isBefore(DateTime.now())).toList()..sort();
+        final noneSince = ended.isNotEmpty ? ended.last : _watchingSince;
+        final gap = DateTime.now().difference(noneSince);
+        if (gap < grace) return const SizedBox.shrink();
+        if (!_popped) {
+          _popped = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!context.mounted) return;
+            showDialog(
+              context: context,
+              builder: (dc) => AlertDialog(
+                title: Text(tr('⚠️ هیچ ستافێک ئەکتیڤ نییە')),
+                content: Text(tr('ماوەی زیاتر لە ١ کاتژمێرە هیچ ستافێک وەک خەفەر ئەکتیڤ نییە. لەوانەیە پەرستاری خەفەر بیری چووبێت.')),
+                actions: [TextButton(onPressed: () => Navigator.pop(dc), child: Text(tr('باشە')))],
+              ),
+            );
+          });
+        }
+        return Material(
+          color: Colors.orange.shade700,
+          child: InkWell(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OnDutyScreen())),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Row(children: [
+                const Icon(Icons.person_off, color: Colors.white),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(tr('⚠️ هیچ ستافێک ئەکتیڤ نییە (ماوەی {0} کاتژمێر)', [gap.inHours]),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                ),
+                const Icon(Icons.chevron_left, color: Colors.white),
+              ]),
+            ),
+          ),
         );
       },
     );

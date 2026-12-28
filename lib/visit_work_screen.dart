@@ -628,6 +628,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
               children: [
                 Text('${widget.caseData['service']}', style: const TextStyle(fontWeight: FontWeight.bold)),
                 AllergyBanner(widget.caseData['allergies']),
+                PreviousNurseWork(caseId: widget.caseId, currentVisitId: widget.visitId),
                 OpenMapButton((widget.caseData['location'] ?? '').toString()),
                 // فایلی چالاک: پلان و چارەسەرەکان؛ هەر ژەمێک کە دەدرێت بە کات تۆمار دەکرێت
                 if ((widget.caseData['careDoctorAccessUid'] ?? '').toString().isNotEmpty) ...[

@@ -20,6 +20,8 @@ import 'confirm_delete.dart';
 import 'tr.dart';
 import 'care_screens.dart';
 import 'care_service.dart';
+import 'emergency_screens.dart';
+import 'contact_service.dart';
 import 'patient_extras.dart';
 
 enum CaseViewer { patient, manager, admin, staff, lab, doctor }
@@ -210,6 +212,8 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
   Future<UserAccount?> _pickStaff({required String title, String? onlyRole}) {
     String? selectedUid;
     final staffFuture = FirebaseService.users.where('role', isEqualTo: 'staff').get();
+    // ستافی ئەکتیڤ (خەفەر) لە سەرەوە و بە سەوز
+    final dutyFuture = ContactService.onDuty.get().then((q) => {for (final d in q.docs) d.id: d.data()}).catchError((_) => <String, Map<String, dynamic>>{});
     return showDialog<UserAccount>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -217,16 +221,23 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
           title: Text(title),
           content: SizedBox(
             width: double.maxFinite,
-            child: FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            child: FutureBuilder<Map<String, Map<String, dynamic>>>(
+              future: dutyFuture,
+              builder: (context, dutySnap) => FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
               future: staffFuture,
               builder: (context, snap) {
                 if (snap.hasError) return Text(tr('هەڵە: {0}', [snap.error]));
                 if (!snap.hasData) return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
+                final duty = dutySnap.data ?? const <String, Map<String, dynamic>>{};
+                bool on(String uid) => duty[uid] != null && ContactService.isDutyActive(duty[uid]!);
                 final staff = snap.data!.docs
                     .map((d) => UserAccount.fromMap(d.id, d.data()))
                     .where((u) => u.status == 'approved' && !u.blocked && !u.deleted && !u.archived && (onlyRole == null || u.staffRole == onlyRole))
                     .toList()
-                  ..sort((a, b) => a.staffRole.compareTo(b.staffRole));
+                  ..sort((a, b) {
+                    final x = (on(b.uid) ? 1 : 0).compareTo(on(a.uid) ? 1 : 0);
+                    return x != 0 ? x : a.staffRole.compareTo(b.staffRole);
+                  });
                 if (staff.isEmpty) return Text(tr('هیچ ستافێکی گونجاو نییە.'));
                 return ListView(
                   shrinkWrap: true,
@@ -236,13 +247,15 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                         value: u.uid,
                         groupValue: selectedUid,
                         activeColor: _teal,
-                        title: Text(u.name),
-                        subtitle: Text(Catalog.nameOf(Catalog.staffRoles, u.staffRole)),
+                        title: Text(u.name, style: TextStyle(color: on(u.uid) ? Colors.green.shade800 : null, fontWeight: on(u.uid) ? FontWeight.bold : null)),
+                        subtitle: Text('${Catalog.nameOf(Catalog.staffRoles, u.staffRole)}'
+                            '${dutyLabel(duty[u.uid]).isNotEmpty ? '\n${dutyLabel(duty[u.uid])}' : ''}'),
                         onChanged: (v) => setDialogState(() => selectedUid = v),
                       ),
                   ],
                 );
               },
+            ),
             ),
           ),
           actions: [
