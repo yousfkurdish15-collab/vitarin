@@ -160,7 +160,7 @@ service cloud.firestore {
         || (resource.data.role == 'staff' && staffAdmin())
         // ستاف: گەڕان بە ناوی دکتۆری پسپۆڕ بۆ کۆنێکتکردنی فایل
         || (isActiveStaff() && resource.data.role == 'staff'
-            && resource.data.get('staffRole', '') == 'role_specialist'
+            && resource.data.get('staffRole', '') in ['role_specialist', 'role_resident']
             && resource.data.get('status', '') == 'approved');
 
       // تۆمارکردن: نەخۆش یەکسەر چالاکە؛ ستاف دەبێت «pending» بێت؛ ڕۆڵی بەڕێوەبەر نییە
@@ -307,6 +307,11 @@ service cloud.firestore {
             && request.resource.data.doctorSummaryDraft is string
             && request.resource.data.doctorSummaryDraft.size() <= 4000
             && changedOnly(['doctorSummaryDraft', 'doctorSummaryDraftBy', 'doctorSummaryDraftAt']))
+        // ستافی سەردان: داواکاری سەردانی دکتۆری خولاوە ← ڕەزامەندی بەڕێوەبەر/ئادمین
+        || (isAssigned()
+            && changedOnly(['residentRequest'])
+            && request.resource.data.residentRequest.status == 'requested'
+            && request.resource.data.residentRequest.byUid == request.auth.uid)
         // ستافی سەردان: نیشانەی پێوانەی مەترسیدار
         || (isAssigned() && changedOnly(['lastAlertAt', 'lastAlertText']))
         // ستافی سەردان: قبوڵکردن ← نەخۆش دەبینێت «لە ڕێگایە»
@@ -364,7 +369,8 @@ service cloud.firestore {
               && changedOnly(['response', 'stage', 'readyNow', 'readyAt', 'respondedAt', 'openedAt',
                               'vitals', 'procedures', 'medications', 'note', 'photos', 'labTests', 'payment',
                               'closeRequestedAt', 'closeDeadline', 'status', 'followUp', 'closedAt',
-                              'lateClose', 'lateReason', 'sectionNotes', 'autoClosed']));
+                              'lateClose', 'lateReason', 'sectionNotes', 'autoClosed',
+                              'doctorNotes', 'hospitalReferral', 'hospitalReferralAt']));
 
         allow delete: if isManager();
       }
@@ -415,7 +421,8 @@ service cloud.firestore {
       match /labRequests/{rid} {
         allow read: if canSeeCare();
         allow create: if isManager() || caseAdmin()
-          || (isCaseDoctor() && request.resource.data.status == 'pending'
+          || ((isCaseDoctor() || (isCaseStaffNow() && staffRoleIn(['role_resident'])))
+              && request.resource.data.status == 'pending'
               && request.resource.data.byUid == request.auth.uid);
         allow update: if isManager() || caseAdmin();
         allow delete: if isManager();
@@ -441,9 +448,12 @@ service cloud.firestore {
       }
       // ڕەچەتەی فەرمی دکتۆر ← ڕەزامەندی بەڕێوەبەر ← فایلەکانی نەخۆش
       match /prescriptions/{rxid} {
-        allow read: if isManager() || caseAdmin() || isCaseDoctor() || historyAllowed(parentCase().patientUid);
+        allow read: if isManager() || caseAdmin() || isCaseDoctor()
+          || (isCaseStaffNow() && staffRoleIn(['role_resident']))
+          || historyAllowed(parentCase().patientUid);
         allow create: if isManager() || caseAdmin()
-          || (isCaseDoctor() && request.resource.data.status == 'pending'
+          || ((isCaseDoctor() || (isCaseStaffNow() && staffRoleIn(['role_resident'])))
+              && request.resource.data.status == 'pending'
               && request.resource.data.byUid == request.auth.uid);
         allow update: if isManager() || caseAdmin();
         allow delete: if isManager();
@@ -655,7 +665,9 @@ service cloud.firestore {
 
     // ستافی خەفەر: بەڕێوەبەر دیاری دەکات، ئادمین دەیبینێت
     match /onDuty/{uid} {
-      allow read: if canHandleEmergency() || isSelf(uid) || staffAdmin();
+      allow read: if canHandleEmergency() || isSelf(uid) || staffAdmin()
+        // پەرستار: دکتۆری خولاوەی ئەکتیڤ و ژمارەکەی
+        || (isActiveStaff() && resource.data.get('staffRole', '') == 'role_resident');
       allow write: if isManager() || adminHas('canOnDuty');
       // ستاف خۆی ئەکتیڤ دەبێت بۆ ماوەیەکی دیاریکراو (زۆرترین ٢٤ کاتژمێر) یان لای دەبات
       allow create, update: if isSelf(uid) && isActiveStaff()
@@ -666,6 +678,28 @@ service cloud.firestore {
         && request.resource.data.until <= request.resource.data.from + duration.value(24, 'h')
         && request.resource.data.from <= request.time + duration.value(48, 'h');
       allow delete: if isSelf(uid) && isActiveStaff();
+    }
+
+    // ڕێکخستنی گشتی (بۆ نموونە پیشاندانی دکتۆری خولاوە بۆ نەخۆش)
+    match /appSettings/{id} {
+      allow read: if signedIn();
+      allow write: if isManager();
+    }
+
+    // پرسیار و ئاگادارییەکانی پەرستار بۆ دکتۆری خولاوەی ئەکتیڤ (فایلی بێ دکتۆری پسپۆڕ)
+    match /residentQuestions/{id} {
+      allow read: if isManager() || caseAdmin() || staffRoleIn(['role_resident'])
+        || (signedIn() && resource.data.byUid == request.auth.uid);
+      allow create: if isActiveStaff()
+        && request.resource.data.byUid == request.auth.uid
+        && request.resource.data.answer == '';
+      allow update: if isManager()
+        || (staffRoleIn(['role_resident'])
+            && request.resource.data.answerByUid == request.auth.uid
+            && request.resource.data.answer is string
+            && request.resource.data.answer.size() > 0
+            && changedOnly(['answer', 'answerBy', 'answerByUid', 'answeredAt']));
+      allow delete: if isManager();
     }
 
     // کێ لە خەتە: ئەپی ستاف هەر ٥ خولەک جارێک دەنووسێت؛ تەنها بەڕێوەبەر دەیبینێت

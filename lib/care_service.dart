@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'app_store.dart';
 import 'firebase_service.dart';
+import 'resident_service.dart';
 
 class CareService {
   static const String roleSpecialist = 'role_specialist';
@@ -90,17 +91,26 @@ class CareService {
   }
 
   // ---------------------------------------------------------------- دکتۆرە پسپۆڕەکان (بۆ گەڕان بە ناو)
+  // دکتۆری پسپۆڕ و دکتۆری خولاوە (بۆ پەیوەستکردن بە فایلی چالاک)
   static Future<List<Map<String, dynamic>>> specialists() async {
-    final snap = await FirebaseService.users
-        .where('role', isEqualTo: 'staff')
-        .where('staffRole', isEqualTo: roleSpecialist)
-        .where('status', isEqualTo: 'approved')
-        .get();
-    return snap.docs
-        .where((d) => d.data()['blocked'] != true && d.data()['deleted'] != true)
-        .map((d) => {'uid': d.id, 'name': (d.data()['name'] ?? '').toString()})
-        .toList()
-      ..sort((a, b) => a['name'].toString().compareTo(b['name'].toString()));
+    final out = <Map<String, dynamic>>[];
+    for (final role in [roleSpecialist, ResidentService.role]) {
+      try {
+        final snap = await FirebaseService.users
+            .where('role', isEqualTo: 'staff')
+            .where('staffRole', isEqualTo: role)
+            .where('status', isEqualTo: 'approved')
+            .get();
+        out.addAll(snap.docs
+            .where((d) => d.data()['blocked'] != true && d.data()['deleted'] != true)
+            .map((d) => {
+                  'uid': d.id,
+                  'name': (d.data()['name'] ?? '').toString(),
+                  'resident': role == ResidentService.role,
+                }));
+      } catch (_) {}
+    }
+    return out..sort((a, b) => a['name'].toString().compareTo(b['name'].toString()));
   }
 
   // ---------------------------------------------------------------- وێنەی تێبینییەکان
@@ -388,6 +398,8 @@ class CareService {
     required String visitId,
     required List<String> dangers,
     required String staffName,
+    String staffPhone = '',
+    Map<String, dynamic>? vitals,
   }) async {
     final text = dangers.join(' · ');
     await alertsOf(caseId).add({
@@ -405,6 +417,11 @@ class CareService {
     final doctorUid = (c['careDoctorAccessUid'] ?? '').toString();
     if (doctorUid.isNotEmpty) {
       await FirebaseService.notify(recipientUid: doctorUid, title: '🚨 پێوانەی مەترسیدار', body: '$patient — $text ($staffName)', caseId: caseId);
+    } else {
+      // بێ دکتۆری پسپۆڕ ← دکتۆری خولاوەی ئەکتیڤ
+      try {
+        await ResidentService.ask(caseId: caseId, c: c, text: text, byName: staffName, byPhone: staffPhone, kind: 'alert', vitals: vitals);
+      } catch (_) {}
     }
   }
 

@@ -14,6 +14,7 @@ import 'firebase_service.dart';
 import 'location_helper.dart';
 import 'media_widgets.dart';
 import 'tr.dart';
+import 'resident_service.dart';
 
 const _teal = Color(0xFF2C7A7B);
 const _red = Color(0xFFD32F2F);
@@ -80,6 +81,7 @@ class PatientEmergencyScreen extends StatefulWidget {
 class _PatientEmergencyScreenState extends State<PatientEmergencyScreen> {
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream = ContactService.streamPatientEmergencies(widget.account.uid);
   final _note = TextEditingController();
+  bool _wantsDoctor = false;
   VoiceClip? _voice;
   Uint8List? _image;
   bool _sending = false;
@@ -97,7 +99,8 @@ class _PatientEmergencyScreenState extends State<PatientEmergencyScreen> {
     try {
       final pos = await getCurrentPositionOrShowError(context); // ئەگەر GPS نەبوو، هێشتا دەنێردرێت
       await ContactService.sendEmergency(widget.account,
-          lat: pos?.latitude, lng: pos?.longitude, note: _note.text, audio: _voice?.bytes, audioMime: _voice?.mime ?? '', image: _image);
+          lat: pos?.latitude, lng: pos?.longitude, note: _note.text, audio: _voice?.bytes, audioMime: _voice?.mime ?? '', image: _image,
+          wantsDoctor: ResidentService.forPatients.value && _wantsDoctor);
       _note.clear();
       setState(() {
         _voice = null;
@@ -161,6 +164,19 @@ class _PatientEmergencyScreenState extends State<PatientEmergencyScreen> {
               minLines: 2,
               maxLines: 5,
               decoration: InputDecoration(labelText: tr('حاڵەتەکە چییە؟ (ئارەزوومەندانە)'), border: const OutlineInputBorder(), filled: true, fillColor: Colors.white),
+            ),
+            // دکتۆری خولاوە: تەنها کاتێک بەڕێوەبەر بۆ نەخۆشی کردبێتەوە
+            ValueListenableBuilder<bool>(
+              valueListenable: ResidentService.forPatients,
+              builder: (context, on, _) => on
+                  ? CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _wantsDoctor,
+                      activeColor: _red,
+                      title: Text(tr('🩺 دکتۆرم دەوێت')),
+                      onChanged: (v) => setState(() => _wantsDoctor = v ?? false),
+                    )
+                  : const SizedBox.shrink(),
             ),
             const SizedBox(height: 8),
             Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, children: [
@@ -280,6 +296,7 @@ Widget emergencyInfo(BuildContext context, Map<String, dynamic> e) {
     else
       Text(tr('📍 شوێنی GPS نەنێردرا'), style: const TextStyle(color: Colors.grey)),
     Text('🕒 ${AppStore.formatTimestamp(e['createdAt'])}'),
+    if (e['wantsDoctor'] == true) Text(tr('🩺 نەخۆش داوای دکتۆری کردووە'), style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2B6CB0))),
     if ((e['note'] ?? '').toString().isNotEmpty) ...[const SizedBox(height: 6), Text('📝 ${e['note']}', style: const TextStyle(fontSize: 15))],
     if (audio != null) VoicePlayer(bytes: audio, mime: (e['audioMime'] ?? 'audio/webm').toString(), color: _red),
     if (img != null)
@@ -330,7 +347,13 @@ class _EmergencyDetailScreenState extends State<EmergencyDetailScreen> {
         list.putIfAbsent(d.id, () => {'uid': d.id, 'name': (d.data()['name'] ?? '').toString(), 'role': (d.data()['staffRole'] ?? '').toString(), 'duty': ''});
       }
     }
-    final out = list.values.toList()..sort((a, b) => (b['duty'] ?? '').compareTo(a['duty'] ?? ''));
+    // ئەکتیڤەکان لە سەرەوە؛ لە ناویاندا دکتۆری خولاوە یەکەم
+    final out = list.values.toList()
+      ..sort((a, b) {
+        final x = (b['duty'] ?? '').compareTo(a['duty'] ?? '');
+        if (x != 0) return x;
+        return (b['role'] == ResidentService.role ? 1 : 0).compareTo(a['role'] == ResidentService.role ? 1 : 0);
+      });
     return out;
   }
 

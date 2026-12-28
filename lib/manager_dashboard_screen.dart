@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'admin_screens.dart';
 import 'admin_service.dart';
+import 'resident_service.dart';
+import 'resident_screens.dart';
 import 'manager_settings_screen.dart';
 import 'manager_account_screen.dart';
 import 'app_store.dart';
@@ -116,6 +118,7 @@ class ManagerDashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // یاسای ١٥ خولەک: سەردانە بەسەرچووەکان بە خۆکار دادەخرێن (یەک جار لە هەر کردنەوەیەکدا)
+    ResidentService.listenFlag();
     if (admin != null) return _adminBuild(context);
     if (!_swept) {
       _swept = true;
@@ -199,6 +202,7 @@ class ManagerDashboardScreen extends StatelessWidget {
         body: Column(children: [
           EmergencyBanner(create: ContactService.streamActiveEmergencies, byName: tr('بەڕێوەبەر'), manager: true),
           const NoDutyBanner(),
+          const NoResidentBanner(),
           Expanded(
             child: TabBarView(
               children: [
@@ -261,6 +265,7 @@ extension _AdminDashboard on ManagerDashboardScreen {
       body: Column(children: [
         if (AdminMode.can(AdminPerm.emergency)) EmergencyBanner(create: ContactService.streamActiveEmergencies, byName: a.name),
         if (AdminMode.can(AdminPerm.onDuty)) const NoDutyBanner(),
+        if (AdminMode.can(AdminPerm.onDuty)) const NoResidentBanner(),
         Expanded(
           child: cases
               ? _CasesTab()

@@ -11,6 +11,7 @@ import 'firebase_service.dart';
 import 'notifications_screen.dart';
 import 'patient_extras.dart';
 import 'tr.dart';
+import 'resident_service.dart';
 
 class PatientCasesScreen extends StatefulWidget {
   final UserAccount account;
@@ -183,8 +184,8 @@ class _PatientCasesScreenState extends State<PatientCasesScreen> {
                         decoration: BoxDecoration(color: const Color(0xFFE6FFFA), borderRadius: BorderRadius.circular(10)),
                         child: Text(
                           c['readyNow'] == false && c['readyAt'] is Timestamp
-                              ? tr('👩‍⚕️ {0} قبوڵی کرد · کاتی گەیشتن: {1}', [c['assignedStaffName'] ?? '', AppStore.formatTimestamp(c['readyAt'])])
-                              : tr('👩‍⚕️ {0} قبوڵی کرد و لە ڕێگایە بۆ لات', [c['assignedStaffName'] ?? '']),
+                              ? tr('👩‍⚕️ {0} قبوڵی کرد · کاتی گەیشتن: {1}', [_staffLabel(c), AppStore.formatTimestamp(c['readyAt'])])
+                              : tr('👩‍⚕️ {0} قبوڵی کرد و لە ڕێگایە بۆ لات', [_staffLabel(c)]),
                           style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2C7A7B)),
                         ),
                       ),
@@ -215,4 +216,10 @@ class _PatientCasesScreenState extends State<PatientCasesScreen> {
       ),
     );
   }
+}
+
+// دکتۆری خولاوە: ناوەکەی بە «د.» تەنها کاتێک بەڕێوەبەر بۆ نەخۆشی کردبێتەوە (بێ وێنە)
+String _staffLabel(Map<String, dynamic> c) {
+  final name = (c['assignedStaffName'] ?? '').toString();
+  return ResidentService.forPatients.value && c['assignedStaffRole'] == ResidentService.role ? tr('د. {0}', [name]) : name;
 }

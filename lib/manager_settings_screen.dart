@@ -3,6 +3,7 @@ import 'main.dart';
 import 'app_store.dart';
 import 'firebase_service.dart';
 import 'tr.dart';
+import 'resident_service.dart';
 
 // ڕێکخستنەکانی بەڕێوەبەر
 // گۆڕانکاری: بەشی زمان لابرا (شاشەکانی بەڕێوەبەر تەنها کوردین و گۆڕینی زمان ئاراستەکەی تێکدەدا)،
@@ -193,6 +194,32 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
               subtitle: Text(tr('پاسۆردی ئەکاونتی بەڕێوەبەر لە Firebase')),
               trailing: const Icon(Icons.arrow_forward_ios, size: 16),
               onTap: _changePasswordDialog,
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            tr('دکتۆری نیشتەجێی خولاوە'),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2C7A7B)),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: ValueListenableBuilder<bool>(
+              valueListenable: ResidentService.forPatients,
+              builder: (context, on, _) => SwitchListTile(
+                activeThumbColor: const Color(0xFF2C7A7B),
+                value: on,
+                title: Text(tr('پیشاندان بۆ نەخۆش')),
+                subtitle: Text(tr('کە کرایەوە: نەخۆش لە فریاکەوتندا دەتوانێت داوای دکتۆر بکات و ناوی دکتۆر دەبینێت. لای ستاف هەمیشە کارایە.')),
+                onChanged: (v) async {
+                  try {
+                    await ResidentService.setForPatients(v);
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+                    }
+                  }
+                },
+              ),
             ),
           ),
           const SizedBox(height: 20),

@@ -21,6 +21,7 @@ import 'tr.dart';
 import 'care_screens.dart';
 import 'care_service.dart';
 import 'admin_service.dart';
+import 'resident_screens.dart';
 import 'emergency_screens.dart';
 import 'contact_service.dart';
 import 'patient_extras.dart';
@@ -939,6 +940,11 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                       myName: widget.staffAccount?.name ?? '',
                     ),
                   ],
+                  // دکتۆری خولاوە: داواکاری پەرستار ← ڕەزامەندی بەڕێوەبەر/ئادمین
+                  if (_isManager && c['residentRequest'] is Map)
+                    ResidentRequestCard(caseId: widget.caseId, c: c, canDecide: _can(AdminPerm.dispatch)),
+                  if (_isRealManager && c['activeCare'] == true && status != CaseStatus.closed && (c['careDoctorAccessUid'] ?? '').toString().isEmpty)
+                    Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: LinkResidentButton(caseId: widget.caseId, c: c)),
                   if (_isManager && (c['careDoctorAccessUid'] ?? '').toString().isNotEmpty)
                     Card(
                       color: const Color(0xFFEFF6FF),

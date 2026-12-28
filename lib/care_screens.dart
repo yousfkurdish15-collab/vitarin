@@ -362,6 +362,7 @@ class _CarePlanScreenState extends State<CarePlanScreen> {
                             dense: true,
                             leading: const Icon(Icons.person, color: _teal),
                             title: Text(tr('د. {0}', [d['name']])),
+                            subtitle: d['resident'] == true ? Text(tr('دکتۆری نیشتەجێی خولاوە')) : null,
                             onTap: () => setState(() => _doctor = d),
                           ),
                       ],

@@ -22,6 +22,8 @@ import 'care_screens.dart';
 import 'patient_private_screens.dart';
 import 'admin_screens.dart';
 import 'admin_service.dart';
+import 'resident_service.dart';
+import 'resident_screens.dart';
 
 const Color _teal = Color(0xFF2C7A7B);
 
@@ -221,6 +223,12 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
       builder: (context) {
         final tabs = <Tab>[Tab(icon: Icon(Icons.assignment_ind), text: tr('داواکارییەکانم'))];
         final views = <Widget>[_caseList(() => FirebaseService.streamCasesAssignedTo(widget.account.uid), lab: false)];
+        if (widget.account.staffRole == ResidentService.role) {
+          tabs.add(Tab(icon: Icon(Icons.chat), text: tr('پرسیارەکان')));
+          views.add(ResidentQuestionsTab(account: widget.account));
+          tabs.add(Tab(icon: Icon(Icons.medical_information), text: tr('فایلە پەیوەستەکانم')));
+          views.add(DoctorCasesList(account: widget.account));
+        }
         if (widget.account.staffRole == CareService.roleSpecialist) {
           tabs.add(Tab(icon: Icon(Icons.medical_information), text: tr('فایلە پەیوەستەکانم')));
           views.add(DoctorCasesList(account: widget.account));

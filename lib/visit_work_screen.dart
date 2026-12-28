@@ -24,6 +24,8 @@ import 'tr.dart';
 import 'care_service.dart';
 import 'care_screens.dart';
 import 'patient_extras.dart';
+import 'resident_service.dart';
+import 'resident_screens.dart';
 
 Color _teal = Color(0xFF2C7A7B);
 
@@ -88,6 +90,21 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
     'lab': tr('تێبینی تاقیگە'),
     'photos': tr('تێبینی وێنەکان'),
   };
+  // دکتۆری خولاوە: مێژووی نەخۆش (History)، پشکنین، دەستنیشانکردن، پلان
+  bool get _isResident => widget.staff?.staffRole == ResidentService.role;
+  final Map<String, TextEditingController> _doctorNotes = {
+    'history': TextEditingController(),
+    'exam': TextEditingController(),
+    'diagnosis': TextEditingController(),
+    'plan': TextEditingController(),
+  };
+  static Map<String, String> get _doctorLabels => {
+        'history': tr('مێژووی نەخۆش (History)'),
+        'exam': tr('پشکنین'),
+        'diagnosis': tr('دەستنیشانکردن'),
+        'plan': tr('پلان'),
+      };
+
   final Map<String, TextEditingController> _sectionNotes = {
     for (final k in _sectionNoteLabels.keys) k: TextEditingController(),
   };
@@ -172,6 +189,12 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
       }
       final tests = (_visit['labTests'] as List?) ?? (widget.caseData['labTests'] as List?) ?? const [];
       _labTests.addAll(tests.map((e) => e.toString()));
+      final dn = _visit['doctorNotes'];
+      if (dn is Map) {
+        for (final e in _doctorNotes.entries) {
+          e.value.text = (dn[e.key] ?? '').toString();
+        }
+      }
       final sn = _visit['sectionNotes'];
       if (sn is Map) {
         for (final e in _sectionNotes.entries) {
@@ -230,6 +253,9 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
     for (final c in _sectionNotes.values) {
       c.dispose();
     }
+    for (final c in _doctorNotes.values) {
+      c.dispose();
+    }
     _deadlineTimer?.cancel();
     super.dispose();
   }
@@ -259,6 +285,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
       ],
       'note': _noteController.text.trim(),
       'sectionNotes': {for (final e in _sectionNotes.entries) e.key: e.value.text.trim()},
+      if (_isResident) 'doctorNotes': {for (final e in _doctorNotes.entries) e.key: e.value.text.trim()},
       'photos': _photos.map((p) => Blob(p)).toList(),
       if (_isLabCase) 'labTests': _labTests.toList(),
     };
@@ -281,10 +308,12 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
         visitId: widget.visitId,
         dangers: dangers,
         staffName: widget.staff?.name ?? '',
+        staffPhone: widget.staff?.phone ?? '',
+        vitals: vit,
       );
       if (mounted) {
         final hasDoctor = (widget.caseData['careDoctorAccessUid'] ?? '').toString().isNotEmpty;
-        _snack(hasDoctor ? tr('🚨 پێوانەی مەترسیدار — بەڕێوەبەر و دکتۆر ئاگادار کرانەوە') : tr('🚨 پێوانەی مەترسیدار — بەڕێوەبەر ئاگادار کرایەوە'), Colors.red);
+        _snack(hasDoctor ? tr('🚨 پێوانەی مەترسیدار — بەڕێوەبەر و دکتۆر ئاگادار کرانەوە') : tr('🚨 پێوانەی مەترسیدار — بەڕێوەبەر و دکتۆری خەفەر ئاگادار کرانەوە'), Colors.red);
       }
     } catch (_) {}
   }
@@ -653,6 +682,23 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                   ),
                 ],
 
+                // پەرستار: ئەگەر دکتۆری پسپۆڕ نەبوو ← دکتۆری خەفەر
+                if (!_isResident && (widget.caseData['careDoctorAccessUid'] ?? '').toString().isEmpty)
+                  ResidentHelpCard(caseId: widget.caseId, c: widget.caseData, staff: widget.staff),
+                // دکتۆری خولاوە: بەشی دکتۆر
+                if (_isResident) ...[
+                  _title(tr('🩺 بەشی دکتۆر'), Icons.medical_services),
+                  for (final e in _doctorNotes.entries)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: TextField(
+                        controller: e.value,
+                        maxLines: e.key == 'exam' || e.key == 'history' ? 4 : 2,
+                        decoration: InputDecoration(labelText: _doctorLabels[e.key], border: const OutlineInputBorder(), filled: true, fillColor: Colors.white),
+                      ),
+                    ),
+                  ResidentToolsCard(caseId: widget.caseId, visitId: widget.visitId, c: widget.caseData, visit: _visit, staff: widget.staff),
+                ],
                 _title(tr('پێوانە بنەڕەتییەکانی جەستە'), Icons.monitor_heart),
                 for (final e in _vitals.entries)
                   Padding(

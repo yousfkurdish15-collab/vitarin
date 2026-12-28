@@ -1082,6 +1082,7 @@ class FirebaseService {
       'status': CaseStatus.assigned,
       'assignedStaffUid': staff.uid,
       'assignedStaffName': staff.name,
+      'assignedStaffRole': staff.staffRole,
       'currentVisitId': visitRef.id,
       'history': history, // ئەو مێژووەی بەڕێوەبەر ڕێگەی داوە ستاف ببینێت
       // یاسای ٢ کاتژمێر: فایلەکە ٢ کاتژمێر پێش کاتی سەردان بۆ ستاف دەکرێتەوە

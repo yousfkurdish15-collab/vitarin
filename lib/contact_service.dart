@@ -142,7 +142,7 @@ class ContactService {
 
   // ---------------------------------------------------------------- فریاکەوتنی خێرا
   static Future<String> sendEmergency(UserAccount patient,
-      {double? lat, double? lng, String note = '', Uint8List? audio, String audioMime = '', Uint8List? image}) async {
+      {double? lat, double? lng, String note = '', Uint8List? audio, String audioMime = '', Uint8List? image, bool wantsDoctor = false}) async {
     final ref = await emergencies.add({
       'patientUid': patient.uid,
       'patientName': patient.name,
@@ -154,6 +154,7 @@ class ContactService {
       if (audio != null) 'audio': Blob(audio),
       if (audio != null) 'audioMime': audioMime,
       if (image != null) 'image': Blob(image),
+      if (wantsDoctor) 'wantsDoctor': true,
       'status': 'new',
       'alertedUids': <String>[],
       'alertedNames': <String>[],
