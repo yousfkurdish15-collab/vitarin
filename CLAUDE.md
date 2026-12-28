@@ -59,6 +59,7 @@ Reply to the owner (Ahmed, the manager) in **Sorani Kurdish**. He works mostly f
 - Lab roles (decided 2026-12-28): the nurse takes the sample; lab staff only enter results; the manager approves before the patient sees them (the existing flow).
 - Retention: 3 years is confirmed by the owner (2026-12-28).
 - Rotating resident doctor (owner spec 2026-12-28, `resident_service.dart`, `resident_screens.dart`, staffRole `role_resident`):
+  - **Not in use yet** (owner 2026-12-28): the owner will appoint resident doctors later. Until an approved `role_resident` user exists (`ResidentService.anyResident()`), nurses see no resident card, no alerts go to `residentQuestions`, and the manager gets no resident banner. Don't treat it as live or push the owner to use it.
   - Built for staff now; **hidden from patients** until the manager turns on «پیشاندان بۆ نەخۆش» in Settings (`appSettings/main.residentForPatients`, `ResidentService.forPatients`). When on: the patient emergency form has «🩺 دکتۆرم دەوێت» (`wantsDoctor`), and the patient sees «د. name» (no photo) when `assignedStaffRole == role_resident`. A home doctor-exam service for patients is added only when the owner asks.
   - The specialist doctor only works with patients they add themselves; the app sends them none.
   - A file with a specialist does not use the resident, unless the manager links a resident instead («پەیوەستکردنی دکتۆری خولاوە» on an active file without a doctor; the care-plan doctor picker also lists residents).

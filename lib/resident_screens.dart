@@ -139,8 +139,15 @@ class _ResidentHelpCardState extends State<ResidentHelpCard> {
     }
   }
 
+  late final Future<bool> _enabled = ResidentService.anyResident();
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => FutureBuilder<bool>(
+        future: _enabled,
+        builder: (context, s) => s.data == true ? _card(context) : const SizedBox.shrink(),
+      );
+
+  Widget _card(BuildContext context) {
     final req = widget.c['residentRequest'] is Map ? Map<String, dynamic>.from(widget.c['residentRequest'] as Map) : null;
     return Card(
       color: const Color(0xFFEBF8FF),
@@ -517,7 +524,7 @@ class NoResidentBanner extends StatefulWidget {
 
 class _NoResidentBannerState extends State<NoResidentBanner> {
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _duty = ResidentService.streamDuty();
-  late final Future<bool> _haveResidents = ResidentService.approvedResidents().then((l) => l.isNotEmpty).catchError((_) => false);
+  late final Future<bool> _haveResidents = ResidentService.anyResident();
   final DateTime _since = DateTime.now();
   Timer? _tick;
 

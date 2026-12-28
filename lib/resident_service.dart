@@ -170,6 +170,13 @@ class ResidentService {
     ];
   }
 
+  // جارێ ناچالاکە (خاوەن پڕۆژە ٢٠٢٦-١٢-٢٨): تا بەڕێوەبەر دکتۆری خولاوە پەسەند نەکات، هیچ شتێک بۆ پەرستار دەرناکەوێت
+  static Future<bool>? _any;
+  static Future<bool> anyResident() => _any ??= approvedResidents().then((l) => l.isNotEmpty).catchError((_) {
+        _any = null;
+        return false;
+      });
+
   static Future<void> linkToCase(String caseId, Map<String, dynamic> c, Map<String, String> r) async {
     await FirebaseService.cases.doc(caseId).update({
       'careDoctorAccessUid': r['uid'],

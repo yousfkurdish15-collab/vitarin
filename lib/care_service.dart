@@ -420,7 +420,7 @@ class CareService {
     } else {
       // بێ دکتۆری پسپۆڕ ← دکتۆری خولاوەی ئەکتیڤ
       try {
-        await ResidentService.ask(caseId: caseId, c: c, text: text, byName: staffName, byPhone: staffPhone, kind: 'alert', vitals: vitals);
+        if (await ResidentService.anyResident()) await ResidentService.ask(caseId: caseId, c: c, text: text, byName: staffName, byPhone: staffPhone, kind: 'alert', vitals: vitals);
       } catch (_) {}
     }
   }
