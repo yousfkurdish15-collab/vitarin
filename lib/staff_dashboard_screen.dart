@@ -14,13 +14,14 @@ import 'case_detail_screen.dart';
 import 'firebase_service.dart';
 import 'live_query.dart';
 import 'notifications_screen.dart';
-import 'patient_record_screen.dart';
 import 'tr.dart';
 import 'emergency_screens.dart';
 import 'contact_service.dart';
 import 'care_service.dart';
 import 'care_screens.dart';
 import 'patient_private_screens.dart';
+import 'admin_screens.dart';
+import 'admin_service.dart';
 
 const Color _teal = Color(0xFF2C7A7B);
 
@@ -34,11 +35,11 @@ class StaffDashboardScreen extends StatefulWidget {
 }
 
 class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
-  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _permStream = FirebaseService.streamPermissions(widget.account.uid);
 
   @override
   void initState() {
     super.initState();
+    AdminService.startPresence(widget.account); // کێ لە خەتە (تەنها بەڕێوەبەر دەیبینێت)
     // یاسای ١٥ خولەک: سەردانی بەسەرچوو بە خۆکار دادەخرێت
     FirebaseService.sweepExpiredVisits(staffUid: widget.account.uid);
   }
@@ -205,73 +206,19 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   }
 
   // ئادمین: پێداچوونەوەی تۆمارکردن — تەنها ناو، شوێن، تەمەن و مۆبایل (بەپێی بەڵگەنامە)
-  Widget _reviewsTab() {
-    return LiveQuery(
-      create: FirebaseService.streamPendingReviews,
-      builder: (context, snap) {
-        if (snap.hasError) return Center(child: Text(tr('هەڵە: {0}', [snap.error])));
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: _teal));
-        final docs = snap.data!.docs;
-        if (docs.isEmpty) return Center(child: Text(tr('هیچ داواکارییەکی چاوەڕوان نییە'), style: TextStyle(color: Colors.grey)));
-        return ListView(
-          padding: const EdgeInsets.all(12),
-          children: [
-            Text(tr('پەسەندکردن تەنها لەلایەن بەڕێوەبەرەوە دەکرێت.'), style: TextStyle(color: Colors.grey, fontSize: 12)),
-            for (final d in docs)
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.person_search, color: _teal),
-                  title: Text('${d.data()['name']}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text(
-                    tr('شوێن: {0}\nتەمەن: {1} · مۆبایل: {2}', [d.data()['address'] ?? '-', d.data()['age'] ?? '-', d.data()['phone'] ?? '-']),
-                  ),
-                  isThreeLine: true,
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-
-  // ئادمین: ئەرشیفی نەخۆشەکان (ئەگەر بەڕێوەبەر ڕێگەی دابێت)
-  Widget _archiveTab() {
-    return LiveQuery(
-      create: () => FirebaseService.users.where('role', isEqualTo: 'patient').snapshots(),
-      builder: (context, snap) {
-        if (snap.hasError) return Center(child: Text(tr('هەڵە: {0}', [snap.error])));
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: _teal));
-        final patients = snap.data!.docs.map((d) => UserAccount.fromMap(d.id, d.data())).toList()
-          ..sort((a, b) => a.name.compareTo(b.name));
-        if (patients.isEmpty) return Center(child: Text(tr('هیچ نەخۆشێک نییە'), style: TextStyle(color: Colors.grey)));
-        return ListView(
-          padding: const EdgeInsets.all(12),
-          children: [
-            for (final p in patients)
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.folder_shared, color: _teal),
-                  title: Text(p.name),
-                  subtitle: Text('${p.phone}${p.deleted ? ' · ${tr('ئەکاونتی سڕیوەتەوە')}' : ''}${p.blocked ? ' · ${tr('بلۆک کراوە')}' : ''}'),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => PatientRecordScreen(patient: p, viewer: CaseViewer.admin)),
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
+  @override
+  void dispose() {
+    AdminService.stopPresence();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    // ئادمین: داشبۆردی بەڕێوەبەر بە دەسەڵاتە دیاریکراوەکانی (هەر ٢٤ کاتژمێر کۆد)
+    if (_isAdminRole) return AdminGate(account: widget.account);
     final roleName = Catalog.nameOf(Catalog.staffRoles, widget.account.staffRole);
-    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: _permStream,
-      builder: (context, permSnap) {
-        final perms = permSnap.data?.data() ?? const <String, dynamic>{};
+    return Builder(
+      builder: (context) {
         final tabs = <Tab>[Tab(icon: Icon(Icons.assignment_ind), text: tr('داواکارییەکانم'))];
         final views = <Widget>[_caseList(() => FirebaseService.streamCasesAssignedTo(widget.account.uid), lab: false)];
         if (widget.account.staffRole == CareService.roleSpecialist) {
@@ -281,14 +228,6 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         if (_isLabRole) {
           tabs.add(Tab(icon: Icon(Icons.science), text: tr('تاقیگە')));
           views.add(_caseList(() => FirebaseService.streamLabCasesOf(widget.account.uid), lab: true));
-        }
-        if (_isAdminRole && perms['canViewRegistrations'] == true) {
-          tabs.add(Tab(icon: Icon(Icons.how_to_reg), text: tr('تۆمارکردن')));
-          views.add(_reviewsTab());
-        }
-        if (_isAdminRole && perms['canViewArchive'] == true) {
-          tabs.add(Tab(icon: Icon(Icons.inventory_2), text: tr('ئەرشیف')));
-          views.add(_archiveTab());
         }
 
         return DefaultTabController(
@@ -306,14 +245,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                   viewer: CaseViewer.staff,
                   staffAccount: widget.account,
                 ),
-                if (_isAdminRole)
-                  IconButton(
-                    icon: const Icon(Icons.emergency, color: Color(0xFFFFCDD2)),
-                    tooltip: tr('🚨 فریاکەوتنەکان'),
-                    onPressed: () => Navigator.push(context,
-                        MaterialPageRoute(builder: (_) => EmergencyListScreen(byName: widget.account.name, manager: false))),
-                  ),
-                if (!_isAdminRole) StaffDutyButton(account: widget.account),
+                StaffDutyButton(account: widget.account),
                 IconButton(
                   icon: const Icon(Icons.account_circle),
                   tooltip: tr('پڕۆفایلی من'),
@@ -335,7 +267,6 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             ),
             body: Column(
               children: [
-                if (_isAdminRole) EmergencyBanner(create: ContactService.streamActiveEmergencies, byName: widget.account.name),
                 EmergencyBanner(create: () => ContactService.streamStaffEmergencies(widget.account.uid), staff: widget.account),
                 _lateNotesBanner(),
                 Expanded(child: tabs.length > 1 ? TabBarView(children: views) : views.first),

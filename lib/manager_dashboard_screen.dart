@@ -2,7 +2,8 @@ import 'dart:typed_data';
 import 'dart:ui' show PointerDeviceKind;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'admin_permissions_screen.dart';
+import 'admin_screens.dart';
+import 'admin_service.dart';
 import 'manager_settings_screen.dart';
 import 'manager_account_screen.dart';
 import 'app_store.dart';
@@ -105,13 +106,17 @@ Future<String?> pickRoleDialog(BuildContext context, String name, String current
 }
 
 class ManagerDashboardScreen extends StatelessWidget {
-  const ManagerDashboardScreen({super.key});
+  // admin != null: هەمان داشبۆرد بۆ ئادمین، تەنها ئەو بەشانەی دەسەڵاتیان هەیە (AdminMode)
+  final UserAccount? admin;
+  final VoidCallback? onLogout;
+  const ManagerDashboardScreen({super.key, this.admin, this.onLogout});
 
   static bool _swept = false;
 
   @override
   Widget build(BuildContext context) {
     // یاسای ١٥ خولەک: سەردانە بەسەرچووەکان بە خۆکار دادەخرێن (یەک جار لە هەر کردنەوەیەکدا)
+    if (admin != null) return _adminBuild(context);
     if (!_swept) {
       _swept = true;
       FirebaseService.sweepExpiredVisits();
@@ -130,6 +135,21 @@ class ManagerDashboardScreen extends StatelessWidget {
       const ChatInboxButton(),
       NotificationBell(create: FirebaseService.streamManagerNotifications, viewer: CaseViewer.manager),
       const LanguageButton(),
+      IconButton(
+        icon: const Icon(Icons.shield),
+        tooltip: tr('بەشی ئادمین'),
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSectionScreen())),
+      ),
+      IconButton(
+        icon: const Icon(Icons.wifi_tethering),
+        tooltip: tr('کێ لە خەتە'),
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OnlineStaffScreen())),
+      ),
+      IconButton(
+        icon: const Icon(Icons.person_add_alt_1),
+        tooltip: tr('زیادکردنی نەخۆش'),
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddPatientScreen())),
+      ),
       IconButton(
         icon: const Icon(Icons.history_edu),
         tooltip: tr('تۆماری کارەکان (کێ چی کرد)'),
@@ -193,6 +213,69 @@ class ManagerDashboardScreen extends StatelessWidget {
           ),
         ]),
       ),
+    );
+  }
+}
+
+extension _AdminDashboard on ManagerDashboardScreen {
+  // داشبۆردی ئادمین: تەنها ئەو دوگمە و تابانەی بەڕێوەبەر کردوونیەتەوە
+  Widget _adminBuild(BuildContext context) {
+    final a = admin!;
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+    final icons = <Widget>[
+      if (AdminMode.can(AdminPerm.emergency))
+        IconButton(
+          icon: const Icon(Icons.emergency, color: Color(0xFFFFCDD2)),
+          tooltip: tr('🚨 فریاکەوتنەکان'),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EmergencyListScreen(byName: a.name, manager: false))),
+        ),
+      if (AdminMode.can(AdminPerm.onDuty))
+        IconButton(
+          icon: const Icon(Icons.nights_stay),
+          tooltip: tr('ستافی خەفەر'),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OnDutyScreen())),
+        ),
+      if (AdminMode.can(AdminPerm.schedule)) const ActiveCareButton(),
+      if (AdminMode.can(AdminPerm.doctorLinks)) const DoctorLinkRequestsButton(),
+      if (AdminMode.can(AdminPerm.contact)) const ChatInboxButton(),
+      if (AdminMode.can(AdminPerm.addPatient))
+        IconButton(
+          icon: const Icon(Icons.person_add_alt_1),
+          tooltip: tr('زیادکردنی نەخۆش'),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddPatientScreen())),
+        ),
+      NotificationBell(create: () => FirebaseService.streamMyNotifications(a.uid), viewer: CaseViewer.manager),
+      const LanguageButton(),
+      IconButton(icon: const Icon(Icons.logout), tooltip: tr('دەرچوون'), onPressed: onLogout),
+    ];
+    final cases = AdminMode.anyCase;
+    final none = AdminMode.perms?.isEmpty ?? true;
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: _teal,
+        title: wide ? Text(tr('ئادمین: {0}', [a.name])) : _ScrollableIcons(children: icons),
+        titleSpacing: wide ? null : 0,
+        centerTitle: wide,
+        actions: wide ? icons : null,
+      ),
+      body: Column(children: [
+        if (AdminMode.can(AdminPerm.emergency)) EmergencyBanner(create: ContactService.streamActiveEmergencies, byName: a.name),
+        if (AdminMode.can(AdminPerm.onDuty)) const NoDutyBanner(),
+        Expanded(
+          child: cases
+              ? _CasesTab()
+              : Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      none ? tr('هێشتا هیچ دەسەڵاتێکت پێ نەدراوە. چاوەڕێی بەڕێوەبەر بە.') : tr('دوگمەکانی سەرەوە بەکاربهێنە.'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.grey),
+                    ),
+                  ),
+                ),
+        ),
+      ]),
     );
   }
 }
@@ -353,13 +436,13 @@ class _UsersTabState extends State<_UsersTab> {
                                       _run(context, () => FirebaseService.changeStaffRole(u.uid, role, u.name), success: tr('ڕۆڵ گۆڕدرا ✓'));
                                     },
                                   ),
-                                if (!isPatient && !u.archived)
+                                if (!isPatient && !u.archived && u.staffRole == Catalog.roleAdmin)
                                   IconButton(
                                     icon: const Icon(Icons.admin_panel_settings, color: _teal),
                                     tooltip: tr('بەڕێوەبردنی دەسەڵاتەکان'),
                                     onPressed: () => Navigator.push(
                                       context,
-                                      MaterialPageRoute(builder: (_) => AdminPermissionsScreen(staffUid: u.uid, adminName: u.name)),
+                                      MaterialPageRoute(builder: (_) => AdminDetailScreen(user: u)),
                                     ),
                                   ),
                                 if (isPatient && !u.archived) // لە ئەرشیفدا دەست لە ناوەکە بدە بۆ کردنەوەی
@@ -455,6 +538,8 @@ class _StaffRequestsTabState extends State<_StaffRequestsTab> {
         if (status != null) return status;
         final pending = snapshot.data!.docs
             .where((d) => d.data()['role'] == 'staff' && d.data()['status'] == 'pending')
+            // داواکاری ئادمین لە «بەشی ئادمین»دا دیارە
+            .where((d) => d.data()['staffRole'] != Catalog.roleAdmin && d.data()['requestedRole'] != Catalog.roleAdmin)
             .toList();
         if (pending.isEmpty) return _emptyText(tr('هیچ داواکارییەکی چاوەڕوانکراوی ستاف نییە'));
 
@@ -613,14 +698,14 @@ class _CasesTabState extends State<_CasesTab> {
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                if (c['archived'] == true)
+                                if (c['archived'] == true && !AdminMode.isAdmin)
                                   IconButton(
                                     icon: const Icon(Icons.unarchive, color: _teal),
                                     tooltip: tr('گەڕاندنەوە'),
                                     onPressed: () => _run(context, () => FirebaseService.archiveCase(d.id, '${c['patientName'] ?? ''}', false),
                                         success: tr('لە ئەرشیف گەڕێنرایەوە ✓')),
                                   ),
-                                IconButton(
+                                if (!AdminMode.isAdmin) IconButton(
                                   icon: const Icon(Icons.delete_forever, color: Colors.red),
                                   tooltip: tr('سڕینەوە'),
                                   onPressed: () async {

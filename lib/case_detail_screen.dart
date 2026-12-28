@@ -20,6 +20,7 @@ import 'confirm_delete.dart';
 import 'tr.dart';
 import 'care_screens.dart';
 import 'care_service.dart';
+import 'admin_service.dart';
 import 'emergency_screens.dart';
 import 'contact_service.dart';
 import 'patient_extras.dart';
@@ -169,6 +170,10 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
   final Set<String> _expiryChecked = {};
 
   bool get _isManager => widget.viewer == CaseViewer.manager;
+  // بەڕێوەبەری ڕاستەقینە (نەک ئادمین): سڕینەوە، پارە
+  bool get _isRealManager => _isManager && !AdminMode.isAdmin;
+  // بەڕێوەبەر، یان ئادمینێک کە ئەم دەسەڵاتەی هەیە
+  bool _can(String perm) => _isManager && AdminMode.can(perm);
   bool get _isAdmin => widget.viewer == CaseViewer.admin;
   bool get _isStaff => widget.viewer == CaseViewer.staff;
   bool get _isLab => widget.viewer == CaseViewer.lab;
@@ -619,7 +624,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
     final procedures = asMapList(v['procedures']);
     final meds = asMapList(v['medications']);
     final payment = asStringMap(v['payment']);
-    final showMoney = _isManager || _isAdmin;
+    final showMoney = _isRealManager || _isAdmin;
 
     String statusText;
     if (response == VisitResponse.autoRejected) {
@@ -681,7 +686,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
             if (showMoney && visitId.isNotEmpty) _billingView(visitId),
             if (!_isPatient) _sectionNotesView(v['sectionNotes']),
             if (v['autoClosed'] == true && !_isPatient) _row(tr('داخستن'), tr('⏱ بە خۆکار داخرا ({0} خولەک دوای واسڵ)', [FirebaseService.closeMinutes])),
-            if (v['autoClosed'] == true && (_isManager || _isAdmin) && visitId.isNotEmpty) _lateNoteView(visitId),
+            if (v['autoClosed'] == true && (_isRealManager || _isAdmin) && visitId.isNotEmpty) _lateNoteView(visitId),
             if (v['lateClose'] == true && !_isPatient)
               _row(tr('دواکەوتن'), tr('دوای {0} خولەک داخرا: {1}', [FirebaseService.closeMinutes, v['lateReason'] ?? ''])),
             if (!_isPatient) _photos(v['photos']),
@@ -700,7 +705,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
         title: Text(AppLocalization.get('case_file_title')),
         centerTitle: true,
         actions: [
-          if (_isManager)
+          if (_isRealManager)
             IconButton(
               icon: const Icon(Icons.delete_forever),
               tooltip: tr('سڕینەوەی ئەم فایلە'),
@@ -780,7 +785,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
               final accepted = response == VisitResponse.accepted;
 
               // یاسای ٢٠ خولەک (نموونە): بەڕێوەبەر کە فایلەکە دەکاتەوە، وەڵامی بەسەرچوو ڕەتدەکرێتەوە
-              if (_isManager && currentVisit != null && cv != null && !_expiryChecked.contains(currentVisit.id)) {
+              if (_isRealManager && currentVisit != null && cv != null && !_expiryChecked.contains(currentVisit.id)) {
                 _expiryChecked.add(currentVisit.id);
                 FirebaseService.autoRejectIfExpired(caseId: widget.caseId, visitId: currentVisit.id, visit: cv, visitCount: visitCount);
                 // یاسای ١٥ خولەک: داخستنی خۆکار
@@ -881,7 +886,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                     CarePlanCard(
                       caseId: widget.caseId,
                       c: c,
-                      isManager: _isManager,
+                      isManager: _can(AdminPerm.activeCare),
                       run: (action, success) => _run(action, success: success),
                       onReject: () => _confirm(
                         tr('ڕەتکردنەوە'),
@@ -896,7 +901,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                     CareTreatmentSection(
                       caseId: widget.caseId,
                       c: c,
-                      isManager: _isManager,
+                      isManager: _can(AdminPerm.doctorRequests),
                       isDoctor: _isDoctor && c['careDoctorAccessUid'] == myId && c['type'] != 'lab',
                       myName: widget.staffAccount?.name ?? '',
                     ),
@@ -904,7 +909,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                     CareLabRequestsSection(
                       caseId: widget.caseId,
                       c: c,
-                      isManager: _isManager,
+                      isManager: _can(AdminPerm.doctorRequests),
                       isDoctor: _isDoctor && c['careDoctorAccessUid'] == myId && status != CaseStatus.closed,
                       myName: widget.staffAccount?.name ?? '',
                     ),
@@ -922,14 +927,14 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                       PrescriptionsSection(
                         caseId: widget.caseId,
                         c: c,
-                        isManager: _isManager,
+                        isManager: _can(AdminPerm.doctorRequests),
                         isDoctor: _isDoctor && c['careDoctorAccessUid'] == myId && !widget.fromHistory,
                         myName: widget.staffAccount?.name ?? '',
                       ),
                     DoctorSummarySection(
                       caseId: widget.caseId,
                       c: c,
-                      isManager: _isManager,
+                      isManager: _can(AdminPerm.doctorRequests),
                       isDoctor: _isDoctor && c['careDoctorAccessUid'] == myId && !widget.fromHistory,
                       myName: widget.staffAccount?.name ?? '',
                     ),
@@ -943,7 +948,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                         subtitle: Text(c['doctorUntil'] is Timestamp
                             ? tr('پەیوەندی کۆتایی هات؛ تا {0} دەیبینێت', [AppStore.formatTimestamp(c['doctorUntil'])])
                             : tr('دکتۆرەکە ئەم فایلە و مێژووی نەخۆش دەبینێت.')),
-                        trailing: c['doctorUntil'] is Timestamp
+                        trailing: c['doctorUntil'] is Timestamp || !_can(AdminPerm.doctorLinks)
                             ? null
                             : TextButton(
                                 onPressed: () => _confirm(
@@ -957,7 +962,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                               ),
                       ),
                     ),
-                  if (_isManager && c['activeCare'] == true && status != CaseStatus.closed)
+                  if (_can(AdminPerm.activeCare) && c['activeCare'] == true && status != CaseStatus.closed)
                     Card(
                       color: const Color(0xFFE6FFFA),
                       child: Column(
@@ -1068,11 +1073,11 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                           },
                         ),
                       // کارەکانی بەڕێوەبەر لە تاقیگە
-                      if (_isManager && labStatus == LabStatus.managerReview)
+                      if (_can(AdminPerm.lab) && labStatus == LabStatus.managerReview)
                         _actionButton(tr('پەسەندکردن و ناردن بۆ تاقیگە'), Icons.send, () => _sendToLab(c)),
-                      if (_isManager && labStatus == LabStatus.resultsReceived)
+                      if (_can(AdminPerm.lab) && labStatus == LabStatus.resultsReceived)
                         _actionButton(tr('پەسەندکردنی ئەنجامەکان'), Icons.fact_check, () => _run(() => FirebaseService.approveLabResults(widget.caseId), success: tr('ئەنجامەکان پەسەند کران ✓'))),
-                      if (_isManager && labStatus == LabStatus.resultApproved)
+                      if (_can(AdminPerm.lab) && labStatus == LabStatus.resultApproved)
                         _actionButton(tr('بڵاوکردنەوە بۆ نەخۆش'), Icons.visibility, () => _run(
                               () => FirebaseService.releaseLabResults(caseId: widget.caseId, patientUid: (c['patientUid'] ?? '').toString()),
                               success: tr('ئەنجامەکان بۆ نەخۆش دەرکەوتن ✓'),
@@ -1082,20 +1087,20 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                     ]),
 
                   // ---------------- کارەکانی بەڕێوەبەر
-                  if (_isManager) ...[
+                  if (_can(AdminPerm.dispatch) || _can(AdminPerm.schedule) || (_can(AdminPerm.activeCare) && c['activeCare'] == true)) ...[
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        if (status != CaseStatus.assigned)
+                        if (status != CaseStatus.assigned && (_can(AdminPerm.dispatch) || (_can(AdminPerm.schedule) && c['activeCare'] == true)))
                           ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(backgroundColor: _teal),
                             onPressed: () => _dispatch(c, visitCount),
                             icon: const Icon(Icons.send_rounded, color: Colors.white),
                             label: Text(visitCount == 0 ? tr('ناردن بۆ ستاف') : tr('ناردنی سەردانی داهاتوو'), style: const TextStyle(color: Colors.white)),
                           ),
-                        if (status == CaseStatus.assigned)
+                        if (status == CaseStatus.assigned && (_can(AdminPerm.dispatch) || _can(AdminPerm.schedule)))
                           OutlinedButton.icon(
                             onPressed: () => _confirm(
                               tr('هەڵوەشاندنەوەی سەردان'),
@@ -1107,7 +1112,8 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                             icon: const Icon(Icons.undo, color: Colors.orange),
                             label: Text(tr('هەڵوەشاندنەوەی سەردان'), style: TextStyle(color: Colors.orange)),
                           ),
-                        if (status == CaseStatus.followUp || status == CaseStatus.newCase)
+                        if ((status == CaseStatus.followUp || status == CaseStatus.newCase)
+                            && (c['activeCare'] == true ? _can(AdminPerm.activeCare) : _can(AdminPerm.dispatch)))
                           OutlinedButton.icon(
                             onPressed: () => _confirm(
                               tr('داخستنی کۆتایی فایل'),

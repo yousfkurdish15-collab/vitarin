@@ -424,6 +424,26 @@ class FirebaseService {
     return outcome;
   }
 
+  // ئادمین: بە هەمان ناوی سیانی، مۆبایل و کۆدەی بەڕێوەبەر نووسیویەتی خۆی تۆمار دەکات ← داواکاری بۆ بەڕێوەبەر
+  static Future<AuthOutcome> registerAdmin(String name, String phone, String password, String code) async {
+    final draft = UserAccount(name: name, phone: phone, role: 'staff', status: 'pending', staffRole: Catalog.roleAdmin);
+    final outcome = await _register(
+      draft,
+      password,
+      extra: {'requestedRole': Catalog.roleAdmin, 'inviteCode': AppStore.normalizeDigits(code.trim())},
+      afterCreate: (uid) async {
+        await notify(audience: 'managers', title: 'داواکاری ئادمینی نوێ', body: '${draft.name} تۆماری کرد، دەسەڵاتەکانی دیاری بکە');
+      },
+    );
+    if (outcome.result == AuthResult.ok) {
+      await _auth.signOut();
+      return outcome;
+    }
+    // یاساکان ڕەتیان کردەوە: ناو/مۆبایل/کۆد وەک ئەوەی بەڕێوەبەر نییە (ئەگەر بلۆک نەبێت)
+    if (outcome.result == AuthResult.blocked && !(await isBlocked(phone, ''))) return const AuthOutcome(AuthResult.wrongAdminCode);
+    return outcome;
+  }
+
   static Future<AuthOutcome> _register(
     UserAccount draft,
     String password, {

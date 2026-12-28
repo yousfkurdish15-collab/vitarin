@@ -4,6 +4,8 @@ import 'patient_dashboard_screen.dart';
 import 'manager_dashboard_screen.dart';
 import 'staff_dashboard_screen.dart';
 import 'firebase_service.dart';
+import 'admin_screens.dart';
+import 'tr.dart';
 import 'main.dart'; // بۆ سیستمی زمانەکان
 import 'sms_verify.dart';
 import 'app_store.dart';
@@ -364,6 +366,17 @@ class _AdminLoginDialogState extends State<_AdminLoginDialog> {
         ),
       ),
       actions: [
+        TextButton(
+          onPressed: _loading
+              ? null
+              : () {
+                  final nav = Navigator.of(context);
+                  final root = nav.context;
+                  nav.pop();
+                  showAdminRegisterDialog(root);
+                },
+          child: Text(tr('تۆمارکردنی ئادمینی نوێ')),
+        ),
         TextButton(onPressed: _loading ? null : () => Navigator.pop(context), child: Text(AppLocalization.get('cancel'))),
         ElevatedButton(
           style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),

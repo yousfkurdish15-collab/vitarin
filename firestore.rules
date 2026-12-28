@@ -47,19 +47,39 @@ service cloud.firestore {
     }
 
     // ئادمین بە کۆدی ڕاست چووەتە ژوورەوە (دانیشتنەکەی هەمان کۆدی ئێستای بەڕێوەبەری تێدایە)
+    // + هەر ٢٤ کاتژمێر جارێک دەبێت کۆدەکە دووبارە بنووسرێتەوە
     function adminSessionValid() {
-      return exists(/databases/$(database)/documents/adminSessions/$(request.auth.uid))
-        && exists(/databases/$(database)/documents/adminCodes/$(request.auth.uid))
-        && get(/databases/$(database)/documents/adminSessions/$(request.auth.uid)).data.code
-           == get(/databases/$(database)/documents/adminCodes/$(request.auth.uid)).data.code;
+      let s = /databases/$(database)/documents/adminSessions/$(request.auth.uid);
+      let c = /databases/$(database)/documents/adminCodes/$(request.auth.uid);
+      return exists(s) && exists(c)
+        && get(s).data.code == get(c).data.code
+        && get(s).data.get('createdAt', null) is timestamp
+        && request.time < get(s).data.createdAt + duration.value(24, 'h');
     }
 
-    // ئادمینی ڕێگەپێدراو: ستافی ڕۆڵی ئادمین + کۆدی ڕاست + بەڕێوەبەر دەسەڵاتەکەی پێداوە
-    function adminHas(perm) {
+    // ئادمینی ڕێگەپێدراو: ستافی ڕۆڵی ئادمین + کۆدی ڕاست + بەڕێوەبەر دەسەڵاتەکەی پێداوە (لیستی on)
+    function adminPermsOn() {
+      return get(/databases/$(database)/documents/adminPermissions/$(request.auth.uid)).data.get('on', []);
+    }
+    function adminReady() {
       return staffRoleIn(['role_admin'])
         && adminSessionValid()
-        && exists(/databases/$(database)/documents/adminPermissions/$(request.auth.uid))
-        && get(/databases/$(database)/documents/adminPermissions/$(request.auth.uid)).data.get(perm, false) == true;
+        && exists(/databases/$(database)/documents/adminPermissions/$(request.auth.uid));
+    }
+    function adminHas(perm) {
+      return adminReady() && perm in adminPermsOn();
+    }
+    function adminAny(perms) {
+      return adminReady() && adminPermsOn().hasAny(perms);
+    }
+    // ئادمینێک کە کار لەسەر فایلی سەردان دەکات (ناردن، فایلی چالاک، دکتۆر، تاقیگە)
+    function caseAdmin() {
+      return adminAny(['canDispatch', 'canSchedule', 'canActiveCare', 'canDoctorRequests', 'canDoctorLinks', 'canLab']);
+    }
+    // ئادمینێک کە پێویستی بە لیستی ستاف هەیە
+    function staffAdmin() {
+      return adminAny(['canDispatch', 'canSchedule', 'canActiveCare', 'canDoctorRequests', 'canDoctorLinks', 'canLab',
+                       'canOnDuty', 'canEmergency']);
     }
 
     // باند بە ژمارە و ئیمەیڵ (نەک بە ناو)
@@ -117,13 +137,18 @@ service cloud.firestore {
     match /adminCodes/{uid} {
       allow read, write: if isManager();
     }
+    // بانگهێشتی ئادمین: بەڕێوەبەر ناوی سیانی، مۆبایل و کۆد دەنووسێت؛ ئادمین بە هەمان زانیاری خۆی تۆمار دەکات
+    match /adminInvites/{phone} {
+      allow read, write: if isManager();
+    }
     // دانیشتن تەنها کاتێک دروست دەبێت کە کۆدی نووسراو وەک کۆدی بەڕێوەبەر بێت
     match /adminSessions/{uid} {
       allow read: if isSelf(uid) || isManager();
       allow create, update: if isSelf(uid)
         && staffRoleIn(['role_admin'])
         && exists(/databases/$(database)/documents/adminCodes/$(uid))
-        && request.resource.data.code == get(/databases/$(database)/documents/adminCodes/$(uid)).data.code;
+        && request.resource.data.code == get(/databases/$(database)/documents/adminCodes/$(uid)).data.code
+        && request.resource.data.createdAt == request.time;
       allow delete: if isSelf(uid) || isManager();
     }
 
@@ -131,7 +156,8 @@ service cloud.firestore {
     match /users/{uid} {
       // ئادمینی ڕێگەپێدراو تەنها پرۆفایلی نەخۆش دەبینێت (بۆ ئەرشیف)، نەک وێنەی ناسنامەی ستاف
       allow read: if isSelf(uid) || isManager()
-        || (resource.data.role == 'patient' && adminHas('canViewArchive'))
+        || (resource.data.role == 'patient' && (caseAdmin() || adminHas('canAddPatient')))
+        || (resource.data.role == 'staff' && staffAdmin())
         // ستاف: گەڕان بە ناوی دکتۆری پسپۆڕ بۆ کۆنێکتکردنی فایل
         || (isActiveStaff() && resource.data.role == 'staff'
             && resource.data.get('staffRole', '') == 'role_specialist'
@@ -145,9 +171,21 @@ service cloud.firestore {
         && !('deleted' in request.resource.data)
         && !('archived' in request.resource.data)
         && !('approvedAt' in request.resource.data)
+        // ئادمین تەنها ئەگەر بەڕێوەبەر پێشتر ناو، مۆبایل و کۆدەکەی نووسیبێت
+        && ((request.resource.data.get('staffRole', '') != 'role_admin'
+             && request.resource.data.get('requestedRole', '') != 'role_admin')
+            || adminInviteOk())
         && notBlocked(request.resource.data.phone, request.resource.data.get('email', ''))
         && noCooldown('p_' + request.resource.data.phone)
         && (request.resource.data.get('email', '') == '' || noCooldown('e_' + request.resource.data.get('email', '')));
+
+      function adminInviteOk() {
+        let inv = /databases/$(database)/documents/adminInvites/$(request.resource.data.phone);
+        return request.resource.data.role == 'staff'
+          && exists(inv)
+          && get(inv).data.code == request.resource.data.get('inviteCode', '')
+          && get(inv).data.name == request.resource.data.name;
+      }
 
       // خاوەن تەنها زانیارییە کەسییەکانی خۆی دەگۆڕێت؛ ڕۆڵ، ژمارە، دۆخ و بلۆک نا
       allow update: if isManager() || (isSelf(uid)
@@ -168,7 +206,7 @@ service cloud.firestore {
     // پوختەی داواکاری تۆمارکردنی ستاف: تەنها ناو، شوێن، تەمەن، مۆبایل
     match /registrationReviews/{uid} {
       allow create: if isSelf(uid) && request.resource.data.status == 'pending';
-      allow read: if isManager() || adminHas('canViewRegistrations');
+      allow read: if isManager();
       allow update, delete: if isManager();
     }
 
@@ -186,10 +224,10 @@ service cloud.firestore {
     }
 
     match /patientAccess/{pid} {
-      allow read: if isManager();
-      allow create: if isManager();
+      allow read: if isManager() || caseAdmin();
+      allow create: if isManager() || caseAdmin();
       // ستاف/دکتۆر تەنها کلیلی خۆی لادەبات (دوای داخستن یان ڕەتکردنەوە)
-      allow update: if isManager()
+      allow update: if isManager() || caseAdmin()
         || (isActiveStaff()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['staff', 'doctors'])
             && request.resource.data.get('staff', {}).diff(resource.data.get('staff', {})).affectedKeys().hasOnly([request.auth.uid])
@@ -201,11 +239,12 @@ service cloud.firestore {
 
     // دکتۆری پسپۆڕ داوای زیادکردنی نەخۆش دەکات (بە ژمارەی مۆبایل) ← بەڕێوەبەر
     match /doctorLinks/{id} {
-      allow read: if isManager() || (signedIn() && resource.data.doctorUid == request.auth.uid);
+      allow read: if isManager() || adminHas('canDoctorLinks') || (signedIn() && resource.data.doctorUid == request.auth.uid);
       allow create: if staffRoleIn(['role_specialist'])
         && request.resource.data.doctorUid == request.auth.uid
         && request.resource.data.status == 'requested';
-      allow update, delete: if isManager();
+      allow update: if isManager() || adminHas('canDoctorLinks');
+      allow delete: if isManager();
     }
 
     // ================================================================ فایلی سەردان
@@ -227,11 +266,11 @@ service cloud.firestore {
         || isAssigned()
         || isLabStaff()
         || isCareDoctor()
-        || historyAllowed(resource.data.patientUid)
-        || adminHas('canViewArchive');
+        || caseAdmin()
+        || historyAllowed(resource.data.patientUid);
 
       // بەڕێوەبەر: فایلی تاقیگە بۆ داواکاری فەحسی دکتۆر دروست دەکات
-      allow create: if (isManager() && keepsThreeYears()) || isActivePatient()
+      allow create: if ((isManager() || caseAdmin() || adminHas('canAddPatient')) && keepsThreeYears()) || isActivePatient()
         && request.resource.data.patientUid == request.auth.uid
         && request.resource.data.status == 'new'
         && request.resource.data.assignedStaffUid == ''
@@ -240,7 +279,7 @@ service cloud.firestore {
         && request.resource.data.get('labStatus', 'requested') == 'requested'
         && keepsThreeYears();
 
-      allow update: if isManager()
+      allow update: if isManager() || caseAdmin()
         // ستاف: ڕەتکردنەوە (visitCount وەک خۆی) یان داخستنی سەردان (visitCount + 1)
         || (isAssigned()
             && request.resource.data.assignedStaffUid == ''
@@ -307,13 +346,13 @@ service cloud.firestore {
                   || request.time >= parentCase().get('staffViewFrom', request.time)))
           || (isActiveStaff() && parentCase().get('labStaffUid', '') == request.auth.uid)
           || (isActiveStaff() && parentCase().get('careDoctorAccessUid', '') == request.auth.uid)
-          || historyAllowed(parentCase().patientUid)
-          || adminHas('canViewArchive');
+          || caseAdmin()
+          || historyAllowed(parentCase().patientUid);
 
-        allow create: if isManager();
+        allow create: if isManager() || caseAdmin();
 
         // ستاف تەنها سەردانی کراوەی خۆی دەگۆڕێت. قبوڵکردن تەنها پێش تەواوبوونی ٢٠ خولەک.
-        allow update: if isManager()
+        allow update: if isManager() || caseAdmin()
           || (isActiveStaff()
               && resource.data.staffUid == request.auth.uid
               && resource.data.status == 'open'
@@ -336,8 +375,7 @@ service cloud.firestore {
           return get(/databases/$(database)/documents/cases/$(caseId)/visits/$(visitId)).data;
         }
         allow read: if isManager()
-          || (isActiveStaff() && visitDoc().staffUid == request.auth.uid)
-          || adminHas('canViewArchive');
+          || (isActiveStaff() && visitDoc().staffUid == request.auth.uid);
         allow write: if isManager()
           || (isActiveStaff()
               && visitDoc().staffUid == request.auth.uid
@@ -355,43 +393,47 @@ service cloud.firestore {
           && request.time >= parentCase().get('staffViewFrom', request.time);
       }
       function canSeeCare() {
-        return isManager() || adminHas('canViewArchive') || isCaseDoctor() || isCaseStaffNow()
+        return isManager() || caseAdmin() || isCaseDoctor() || isCaseStaffNow()
           || historyAllowed(parentCase().patientUid);
       }
       match /treatments/{tid} {
         allow read: if canSeeCare();
-        allow create: if isManager()
+        allow create: if isManager() || caseAdmin()
           || (isCaseDoctor() && request.resource.data.status == 'pending'
               && request.resource.data.byRole == 'doctor'
               && request.resource.data.byUid == request.auth.uid);
-        allow update, delete: if isManager();
+        allow update: if isManager() || caseAdmin();
+        allow delete: if isManager();
       }
       match /doses/{did} {
         allow read: if canSeeCare();
-        allow create: if isManager()
+        allow create: if isManager() || caseAdmin()
           || (isCaseStaffNow() && request.resource.data.staffUid == request.auth.uid);
-        allow update, delete: if isManager();
+        allow update: if isManager() || caseAdmin();
+        allow delete: if isManager();
       }
       match /labRequests/{rid} {
         allow read: if canSeeCare();
-        allow create: if isManager()
+        allow create: if isManager() || caseAdmin()
           || (isCaseDoctor() && request.resource.data.status == 'pending'
               && request.resource.data.byUid == request.auth.uid);
-        allow update, delete: if isManager();
+        allow update: if isManager() || caseAdmin();
+        allow delete: if isManager();
       }
       // ئاگادارکردنەوەی مەترسی (پێوانەکان)
       match /careAlerts/{aid} {
         allow read: if canSeeCare();
-        allow create: if (isManager() || isCaseStaffNow()) && request.resource.data.byUid == request.auth.uid;
-        allow update, delete: if isManager();
+        allow create: if (isManager() || caseAdmin() || isCaseStaffNow()) && request.resource.data.byUid == request.auth.uid;
+        allow update: if isManager() || caseAdmin();
+        allow delete: if isManager();
       }
       // پرسیاری پەرستار ← وەڵامی دکتۆر
       match /careQuestions/{qid} {
         allow read: if canSeeCare();
-        allow create: if (isManager() || isCaseStaffNow())
+        allow create: if (isManager() || caseAdmin() || isCaseStaffNow())
           && request.resource.data.byUid == request.auth.uid
           && request.resource.data.answer == '';
-        allow update: if isManager()
+        allow update: if isManager() || caseAdmin()
           || (isCaseDoctor()
               && request.resource.data.answerByUid == request.auth.uid
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer', 'answerBy', 'answerByUid', 'answeredAt']));
@@ -399,15 +441,16 @@ service cloud.firestore {
       }
       // ڕەچەتەی فەرمی دکتۆر ← ڕەزامەندی بەڕێوەبەر ← فایلەکانی نەخۆش
       match /prescriptions/{rxid} {
-        allow read: if isManager() || adminHas('canViewArchive') || isCaseDoctor() || historyAllowed(parentCase().patientUid);
-        allow create: if isManager()
+        allow read: if isManager() || caseAdmin() || isCaseDoctor() || historyAllowed(parentCase().patientUid);
+        allow create: if isManager() || caseAdmin()
           || (isCaseDoctor() && request.resource.data.status == 'pending'
               && request.resource.data.byUid == request.auth.uid);
-        allow update, delete: if isManager();
+        allow update: if isManager() || caseAdmin();
+        allow delete: if isManager();
       }
       match /carePhotos/{pid} {
         allow read: if canSeeCare();
-        allow create: if (isManager() || isCaseDoctor() || isCaseStaffNow())
+        allow create: if (isManager() || caseAdmin() || isCaseDoctor() || isCaseStaffNow())
           && request.resource.data.byUid == request.auth.uid;
         allow delete: if isManager();
       }
@@ -418,9 +461,9 @@ service cloud.firestore {
           || (isActiveStaff() && parentCase().get('labStaffUid', '') == request.auth.uid)
           || (signedIn() && parentCase().patientUid == request.auth.uid && parentCase().get('labStatus', '') == 'released')
           || (isActiveStaff() && parentCase().get('careDoctorAccessUid', '') == request.auth.uid)
-          || historyAllowed(parentCase().patientUid)
-          || adminHas('canViewArchive');
-        allow write: if isManager()
+          || caseAdmin()
+          || historyAllowed(parentCase().patientUid);
+        allow write: if isManager() || caseAdmin()
           || (isActiveStaff()
               && parentCase().get('labStaffUid', '') == request.auth.uid
               && parentCase().get('labStatus', '') == 'approved_for_lab'
@@ -452,13 +495,12 @@ service cloud.firestore {
     // ================================================================ فایلە کەسییەکانی نەخۆش
     match /files/{id} {
       allow read: if isManager()
-        || (signedIn() && resource.data.patientUid == request.auth.uid)
-        || adminHas('canViewArchive');
+        || (signedIn() && resource.data.patientUid == request.auth.uid);
       allow create: if ((isActivePatient() || isActiveStaff())
           && request.resource.data.patientUid == request.auth.uid
           && keepsThreeYears())
         // بەڕێوەبەر: ڕەچەتەی پەسەندکراوی دکتۆر دەخاتە فایلەکانی نەخۆش
-        || (isManager() && keepsThreeYears());
+        || ((isManager() || adminHas('canDoctorRequests')) && keepsThreeYears());
       allow update: if (isManager() && changedOnly(['archived', 'archivedAt']))
         || (signedIn()
             && resource.data.patientUid == request.auth.uid
@@ -552,12 +594,12 @@ service cloud.firestore {
 
     // ================================================================ پەیوەندی نەخۆش بە بەڕێوەبەرەوە (ڕەخنە و چات)
     match /conversations/{cid} {
-      allow read: if isManager() || (signedIn() && resource.data.patientUid == request.auth.uid);
+      allow read: if isManager() || adminHas('canContact') || (signedIn() && resource.data.patientUid == request.auth.uid);
       allow create: if isActivePatient()
         && request.resource.data.patientUid == request.auth.uid
         && request.resource.data.status == 'open'
         && request.resource.data.type in ['chat', 'complaint'];
-      allow update: if isManager()
+      allow update: if isManager() || adminHas('canContact')
         || (signedIn() && resource.data.patientUid == request.auth.uid
             && resource.data.status == 'open'
             && changedOnly(['lastText', 'lastAt', 'unreadManager', 'unreadPatient']));
@@ -567,9 +609,9 @@ service cloud.firestore {
         function conv() {
           return get(/databases/$(database)/documents/conversations/$(cid)).data;
         }
-        allow read: if isManager() || (signedIn() && conv().patientUid == request.auth.uid);
+        allow read: if isManager() || adminHas('canContact') || (signedIn() && conv().patientUid == request.auth.uid);
         allow create: if request.resource.data.senderUid == request.auth.uid
-          && ((isManager() && request.resource.data.fromManager == true)
+          && (((isManager() || adminHas('canContact')) && request.resource.data.fromManager == true)
               || (signedIn() && request.resource.data.fromManager == false
                   && (!exists(/databases/$(database)/documents/conversations/$(cid))
                       ? getAfter(/databases/$(database)/documents/conversations/$(cid)).data.patientUid == request.auth.uid
@@ -581,18 +623,19 @@ service cloud.firestore {
             && conv().patientUid == request.auth.uid
             && conv().status == 'open';
         }
-        allow update: if (ownOpenMessage() || (isManager() && resource.data.senderUid == request.auth.uid))
+        allow update: if (ownOpenMessage() || ((isManager() || adminHas('canContact')) && resource.data.senderUid == request.auth.uid))
           && changedOnly(['text', 'editedAt'])
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.editedAt == request.time;
-        allow delete: if isManager() || ownOpenMessage();
+        allow delete: if isManager() || ownOpenMessage()
+          || (adminHas('canContact') && resource.data.senderUid == request.auth.uid);
       }
     }
 
     // ================================================================ فریاکەوتنی خێرا
     function canHandleEmergency() {
-      return isManager() || (staffRoleIn(['role_admin']) && adminSessionValid());
+      return isManager() || adminHas('canEmergency');
     }
     match /emergencies/{id} {
       allow create: if isActivePatient()
@@ -612,8 +655,8 @@ service cloud.firestore {
 
     // ستافی خەفەر: بەڕێوەبەر دیاری دەکات، ئادمین دەیبینێت
     match /onDuty/{uid} {
-      allow read: if canHandleEmergency() || isSelf(uid);
-      allow write: if isManager();
+      allow read: if canHandleEmergency() || isSelf(uid) || staffAdmin();
+      allow write: if isManager() || adminHas('canOnDuty');
       // ستاف خۆی ئەکتیڤ دەبێت بۆ ماوەیەکی دیاریکراو (زۆرترین ٢٤ کاتژمێر) یان لای دەبات
       allow create, update: if isSelf(uid) && isActiveStaff()
         && request.resource.data.bySelf == true
@@ -623,6 +666,15 @@ service cloud.firestore {
         && request.resource.data.until <= request.resource.data.from + duration.value(24, 'h')
         && request.resource.data.from <= request.time + duration.value(48, 'h');
       allow delete: if isSelf(uid) && isActiveStaff();
+    }
+
+    // کێ لە خەتە: ئەپی ستاف هەر ٥ خولەک جارێک دەنووسێت؛ تەنها بەڕێوەبەر دەیبینێت
+    match /presence/{uid} {
+      allow read: if isManager();
+      allow create, update: if isSelf(uid) && isActiveStaff()
+        && request.resource.data.keys().hasOnly(['name', 'staffRole', 'lastSeen'])
+        && request.resource.data.lastSeen == request.time;
+      allow delete: if isManager();
     }
 
     match /auditLogs/{id} {
