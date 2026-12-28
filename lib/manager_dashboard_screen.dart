@@ -126,6 +126,7 @@ class ManagerDashboardScreen extends StatelessWidget {
             context, MaterialPageRoute(builder: (_) => EmergencyListScreen(byName: tr('بەڕێوەبەر'), manager: true))),
       ),
       const ActiveCareButton(),
+      const DoctorLinkRequestsButton(),
       const ChatInboxButton(),
       NotificationBell(create: FirebaseService.streamManagerNotifications, viewer: CaseViewer.manager),
       const LanguageButton(),
@@ -534,6 +535,11 @@ class _CasesTabState extends State<_CasesTab> {
         final all = snapshot.data!.docs;
         // فایلی چالاکی داخراو: دوای ١٢ کاتژمێر (ئەگەر دکتۆری لەسەر بوو) دەچێتە ئەرشیف
         for (final d in all) {
+          final du = d.data()['doctorUntil'];
+          if (du is Timestamp && DateTime.now().isAfter(du.toDate()) && (d.data()['careDoctorAccessUid'] ?? '').toString().isNotEmpty && !_swept.contains('dr${d.id}')) {
+            _swept.add('dr${d.id}');
+            CareService.sweepDoctorAccess(d.id, d.data());
+          }
           if (d.data()['careClosedAt'] != null && d.data()['archived'] != true && !_swept.contains(d.id)) {
             final until = d.data()['doctorUntil'];
             if (until is! Timestamp || DateTime.now().isAfter(until.toDate())) {

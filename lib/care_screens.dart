@@ -598,12 +598,16 @@ class CareTreatmentSection extends StatelessWidget {
                         children: [
                           Text(tr('📩 چارەسەری نوێ لە د. {0} — چاوەڕێی ڕەزامەندی', [d.data()['byName'] ?? '']), style: const TextStyle(fontWeight: FontWeight.bold)),
                           for (final m in asMapList(d.data()['items'])) Text('• ${m['name']} ${m['dose'] ?? ''}'),
+                          if (d.data()['schedule'] is Map) Text('⏰ ${planSummary({'useTreatment': true, ...Map<String, dynamic>.from(d.data()['schedule'] as Map)}).split('\n').take(2).join('\n')}'),
                           if ((d.data()['note'] ?? '').toString().isNotEmpty) Text('📝 ${d.data()['note']}'),
                           if (isManager)
                             Wrap(spacing: 8, children: [
                               TextButton(
                                 onPressed: () => CareService.decideTreatment(caseId, d.id, true,
-                                    patientName: (c['patientName'] ?? '').toString(), doctorUid: (d.data()['byUid'] ?? '').toString()),
+                                    patientName: (c['patientName'] ?? '').toString(),
+                                    doctorUid: (d.data()['byUid'] ?? '').toString(),
+                                    treatment: d.data(),
+                                    caseData: c),
                                 child: Text(tr('ڕەزامەندی'), style: const TextStyle(color: Colors.green)),
                               ),
                               TextButton(
@@ -654,6 +658,12 @@ class CareTreatmentSection extends StatelessWidget {
     if (rows.isEmpty) rows.add({'name': TextEditingController(), 'dose': TextEditingController()});
     final note = TextEditingController();
     bool saving = false;
+    bool withSchedule = false;
+    String kind = 'injection';
+    final times = <TimeOfDay>[const TimeOfDay(hour: 9, minute: 0)];
+    final days = TextEditingController(text: '3');
+    final now0 = DateTime.now();
+    DateTime start = DateTime(now0.year, now0.month, now0.day + 1);
     showDialog(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -681,6 +691,50 @@ class CareTreatmentSection extends StatelessWidget {
                     icon: const Icon(Icons.add),
                     label: Text(tr('زیادکردنی دەرمان')),
                   ),
+                  // کاتەکانی ناردنی ستاف (ئارەزوومەندانە)
+                  CheckboxListTile(
+                    value: withSchedule,
+                    contentPadding: EdgeInsets.zero,
+                    activeColor: _teal,
+                    title: Text(tr('دیاریکردنی کات و ڕۆژ بۆ ناردنی ستاف')),
+                    onChanged: (v) => setD(() => withSchedule = v ?? false),
+                  ),
+                  if (withSchedule) ...[
+                    Wrap(spacing: 6, children: [
+                      for (final e in careKinds.entries)
+                        ChoiceChip(label: Text(e.value), selected: kind == e.key, onSelected: (_) => setD(() => kind = e.key)),
+                    ]),
+                    Wrap(spacing: 6, children: [
+                      for (var i = 0; i < times.length; i++)
+                        InputChip(
+                          label: Text(_hm(times[i])),
+                          onPressed: () async {
+                            final t = await showTimePicker(context: context, initialTime: times[i]);
+                            if (t != null) setD(() => times[i] = t);
+                          },
+                          onDeleted: times.length > 1 ? () => setD(() => times.removeAt(i)) : null,
+                        ),
+                      ActionChip(
+                        avatar: const Icon(Icons.add_alarm, size: 18),
+                        label: Text(tr('کاتێکی تر')),
+                        onPressed: () async {
+                          final t = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 21, minute: 0));
+                          if (t != null) setD(() => times.add(t));
+                        },
+                      ),
+                    ]),
+                    Row(children: [
+                      Expanded(child: TextField(controller: days, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('بۆ چەند ڕۆژ؟'), isDense: true))),
+                      TextButton(
+                        onPressed: () async {
+                          final n = DateTime.now();
+                          final d = await showDatePicker(context: context, initialDate: start, firstDate: DateTime(n.year, n.month, n.day), lastDate: n.add(const Duration(days: 60)));
+                          if (d != null) setD(() => start = DateTime(d.year, d.month, d.day));
+                        },
+                        child: Text(tr('لە {0}', [AppStore.formatDay(Timestamp.fromDate(start))])),
+                      ),
+                    ]),
+                  ],
                   TextField(controller: note, maxLines: 2, decoration: InputDecoration(labelText: tr('تێبینی'), border: const OutlineInputBorder())),
                 ],
               ),
@@ -704,6 +758,14 @@ class CareTreatmentSection extends StatelessWidget {
                               .toList(),
                           note: note.text.trim(),
                           byName: myName,
+                          schedule: withSchedule
+                              ? {
+                                  'kind': kind,
+                                  'times': ([...times]..sort((a, b) => (a.hour * 60 + a.minute).compareTo(b.hour * 60 + b.minute))).map(_hm).toList(),
+                                  'days': (int.tryParse(AppStore.normalizeDigits(days.text)) ?? 1).clamp(1, 60),
+                                  'startDay': Timestamp.fromDate(start),
+                                }
+                              : null,
                         );
                         if (dialogContext.mounted) Navigator.pop(dialogContext);
                       } catch (e) {
@@ -1012,12 +1074,19 @@ class DoctorCasesList extends StatelessWidget {
           }
           return true;
         }).toList();
-        if (docs.isEmpty) {
-          return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(tr('هیچ فایلێکی نەخۆش بە تۆوە پەیوەست نەکراوە.'), textAlign: TextAlign.center)));
-        }
         return ListView(
           padding: const EdgeInsets.all(12),
           children: [
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(backgroundColor: _teal, minimumSize: const Size(double.infinity, 48)),
+              onPressed: () => _addPatientDialog(context),
+              icon: const Icon(Icons.person_add, color: Colors.white),
+              label: Text(tr('زیادکردنی نەخۆش'), style: const TextStyle(color: Colors.white, fontSize: 15)),
+            ),
+            _MyLinkRequests(doctorUid: account.uid),
+            const SizedBox(height: 8),
+            if (docs.isEmpty)
+              Padding(padding: const EdgeInsets.all(24), child: Text(tr('هیچ فایلێکی نەخۆش بە تۆوە پەیوەست نەکراوە.'), textAlign: TextAlign.center)),
             for (final d in docs)
               Card(
                 child: ListTile(
@@ -1033,6 +1102,303 @@ class DoctorCasesList extends StatelessWidget {
                 ),
               ),
           ],
+        );
+      },
+    );
+  }
+}
+
+extension _DoctorAdd on DoctorCasesList {
+  void _addPatientDialog(BuildContext context) {
+    final phone = TextEditingController();
+    final note = TextEditingController();
+    String? error;
+    bool saving = false;
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setD) => AlertDialog(
+          title: Text(tr('زیادکردنی نەخۆش')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(tr('ئەو ژمارە مۆبایلەی نەخۆشەکە پێی لە ئەپەکە تۆمار بووە. داواکارییەکە دەچێت بۆ بەڕێوەبەر.'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              const SizedBox(height: 8),
+              TextField(
+                controller: phone,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(labelText: tr('ژمارەی مۆبایلی نەخۆش (07XXXXXXXXX)'), border: const OutlineInputBorder(), errorText: error),
+              ),
+              const SizedBox(height: 8),
+              TextField(controller: note, maxLines: 2, decoration: InputDecoration(labelText: tr('تێبینی (حاڵەتی نەخۆش)'), border: const OutlineInputBorder())),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: _teal),
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (!AppStore.isValidPhone(phone.text)) {
+                        setD(() => error = tr('ژمارەکە دروست نییە'));
+                        return;
+                      }
+                      setD(() => saving = true);
+                      try {
+                        await CareService.requestPatientLink(phone: phone.text, note: note.text.trim(), doctorName: account.name);
+                        if (dialogContext.mounted) Navigator.pop(dialogContext);
+                      } catch (e) {
+                        setD(() {
+                          saving = false;
+                          error = tr('هەڵە: {0}', [e]);
+                        });
+                      }
+                    },
+              child: Text(tr('ناردن بۆ بەڕێوەبەر'), style: const TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MyLinkRequests extends StatelessWidget {
+  final String doctorUid;
+  const _MyLinkRequests({required this.doctorUid});
+
+  @override
+  Widget build(BuildContext context) {
+    return LiveQuery(
+      create: () => CareService.streamMyLinks(doctorUid),
+      builder: (context, snap) {
+        final docs = (snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]).where((d) => d.data()['status'] != 'approved').toList();
+        if (docs.isEmpty) return const SizedBox.shrink();
+        return Column(
+          children: [
+            for (final d in docs)
+              Card(
+                color: d.data()['status'] == 'rejected' ? Colors.red.shade50 : const Color(0xFFFFF3CD),
+                child: ListTile(
+                  dense: true,
+                  leading: Icon(d.data()['status'] == 'rejected' ? Icons.block : Icons.hourglass_top, color: Colors.orange),
+                  title: Text('${d.data()['phone'] ?? ''}'),
+                  subtitle: Text(d.data()['status'] == 'rejected'
+                      ? tr('ڕەتکرایەوە{0}', [(d.data()['reason'] ?? '').toString().isNotEmpty ? ': ${d.data()['reason']}' : ''])
+                      : tr('چاوەڕێی ڕەزامەندی بەڕێوەبەر')),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+// ================================================================ بەڕێوەبەر: داواکارییەکانی زیادکردنی نەخۆش لەلایەن دکتۆرەوە
+class DoctorLinkRequestsButton extends StatelessWidget {
+  const DoctorLinkRequestsButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return LiveQuery(
+      create: CareService.streamPendingLinks,
+      builder: (context, snap) {
+        final count = snap.data?.docs.length ?? 0;
+        return IconButton(
+          tooltip: tr('داواکاری دکتۆرەکان'),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DoctorLinkRequestsScreen())),
+          icon: Badge(isLabelVisible: count > 0, label: Text('$count'), child: const Icon(Icons.person_add_alt_1)),
+        );
+      },
+    );
+  }
+}
+
+class DoctorLinkRequestsScreen extends StatelessWidget {
+  const DoctorLinkRequestsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8F9FA),
+      appBar: AppBar(backgroundColor: _teal, title: Text(tr('داواکاری دکتۆرەکان')), centerTitle: true),
+      body: LiveQuery(
+        create: CareService.streamPendingLinks,
+        builder: (context, snap) {
+          if (snap.hasError) return Center(child: Text(tr('هەڵە: {0}', [snap.error])));
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: _teal));
+          final docs = snap.data!.docs;
+          if (docs.isEmpty) return Center(child: Text(tr('هیچ داواکارییەکی چاوەڕوان نییە'), style: const TextStyle(color: Colors.grey)));
+          return ListView(
+            padding: const EdgeInsets.all(12),
+            children: [for (final d in docs) _LinkRequestCard(id: d.id, link: d.data())],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _LinkRequestCard extends StatefulWidget {
+  final String id;
+  final Map<String, dynamic> link;
+  const _LinkRequestCard({required this.id, required this.link});
+
+  @override
+  State<_LinkRequestCard> createState() => _LinkRequestCardState();
+}
+
+class _LinkRequestCardState extends State<_LinkRequestCard> {
+  late final Future<Map<String, dynamic>?> _patient = CareService.findPatientByPhone((widget.link['phone'] ?? '').toString());
+  bool _busy = false;
+
+  Future<void> _do(Future<void> Function() f, String ok) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      await f();
+      messenger.showSnackBar(SnackBar(content: Text(ok), backgroundColor: Colors.green));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.link;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: FutureBuilder<Map<String, dynamic>?>(
+          future: _patient,
+          builder: (context, snap) {
+            final p = snap.data;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('د. {0} داوای پەیوەستکردنی ئەم نەخۆشە دەکات:', [l['doctorName'] ?? '']), style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                Text('📱 ${l['phone'] ?? ''}'),
+                if (snap.connectionState != ConnectionState.done)
+                  const LinearProgressIndicator()
+                else if (p == null)
+                  Text(tr('⚠️ هیچ نەخۆشێک بەم ژمارەیە لە ئەپەکە تۆمار نەبووە.'), style: const TextStyle(color: Colors.red))
+                else
+                  Text(tr('👤 {0} · تەمەن: {1}', [p['name'] ?? '', p['age'] ?? '-'])),
+                if ((l['note'] ?? '').toString().isNotEmpty) Text('📝 ${l['note']}'),
+                Text(AppStore.formatTimestamp(l['createdAt']), style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, children: [
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                    onPressed: _busy || p == null ? null : () => _do(() => CareService.approveLink(widget.id, l, p), tr('پەیوەست کرا ✓')),
+                    icon: const Icon(Icons.check, color: Colors.white),
+                    label: Text(tr('ڕەزامەندی'), style: const TextStyle(color: Colors.white)),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _busy
+                        ? null
+                        : () => _do(() => CareService.rejectLink(widget.id, l, reason: p == null ? 'ژمارەکە تۆمار نەکراوە' : ''), tr('ڕەتکرایەوە')),
+                    icon: const Icon(Icons.close, color: Colors.red),
+                    label: Text(tr('ڕەتکردنەوە'), style: const TextStyle(color: Colors.red)),
+                  ),
+                ]),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+// ================================================================ نەخۆش: دکتۆرەکانم (لە پرۆفایل)
+class MyDoctorsSection extends StatelessWidget {
+  final String patientUid;
+  const MyDoctorsSection({super.key, required this.patientUid});
+
+  @override
+  Widget build(BuildContext context) {
+    return LiveQuery(
+      create: () => CareService.streamMyDoctorsAsPatient(patientUid),
+      builder: (context, snap) {
+        final names = <String>{};
+        for (final d in snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) {
+          final n = (d.data()['careDoctorName'] ?? '').toString();
+          if (n.isNotEmpty && (d.data()['careDoctorAccessUid'] ?? '').toString().isNotEmpty) names.add(n);
+        }
+        if (names.isEmpty) return const SizedBox.shrink();
+        return Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          child: ListTile(
+            leading: CircleAvatar(backgroundColor: _teal.withValues(alpha: 0.12), child: const Icon(Icons.medical_information, color: _teal)),
+            title: Text(tr('دکتۆرەکانم'), style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text(names.map((n) => tr('د. {0}', [n])).join('\n')),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ================================================================ مێژووی نەخۆش: هەموو فایلە پێشووەکان بە کات و بەروار
+// ستافی سەردان (لە کاتی سەرداندا)، دکتۆری پەیوەستکراو، بەڕێوەبەر و ئادمین. هەر فایلێک بە جیا دەکرێتەوە.
+class PatientHistorySection extends StatelessWidget {
+  final String patientUid;
+  final String currentCaseId;
+  final CaseViewer viewer;
+  final UserAccount? staffAccount;
+  const PatientHistorySection({super.key, required this.patientUid, required this.currentCaseId, required this.viewer, this.staffAccount});
+
+  @override
+  Widget build(BuildContext context) {
+    if (patientUid.isEmpty) return const SizedBox.shrink();
+    return LiveQuery(
+      create: () => CareService.streamPatientHistory(patientUid),
+      builder: (context, snap) {
+        if (snap.hasError) return const SizedBox.shrink();
+        final docs = [...(snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])]
+            .where((d) => d.id != currentCaseId)
+            .toList()
+          ..sort((a, b) {
+            final ta = a.data()['createdAt'];
+            final tb = b.data()['createdAt'];
+            if (ta is! Timestamp) return -1;
+            if (tb is! Timestamp) return 1;
+            return tb.compareTo(ta);
+          });
+        if (docs.isEmpty) return const SizedBox.shrink();
+        return Card(
+          child: ExpansionTile(
+            leading: const Icon(Icons.history_edu, color: _teal),
+            title: Text(tr('📚 مێژووی نەخۆش ({0} فایلی پێشوو)', [docs.length]), style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text(tr('فایلە کۆنەکان بە کات و بەروار؛ بۆ بینین لێیان بدە'), style: const TextStyle(fontSize: 12)),
+            children: [
+              for (final d in docs)
+                ListTile(
+                  dense: true,
+                  leading: Icon(
+                    d.data()['type'] == 'lab' ? Icons.science : (d.data()['type'] == 'doctor' ? Icons.medical_information : Icons.folder),
+                    color: _teal,
+                  ),
+                  title: Text((d.data()['service'] ?? '').toString()),
+                  subtitle: Text(
+                    '${tr('کرایەوە: {0}', [AppStore.formatTimestamp(d.data()['createdAt'])])}'
+                    '${d.data()['lastVisitAt'] is Timestamp ? '\n${tr('دوایین سەردان: {0}', [AppStore.formatTimestamp(d.data()['lastVisitAt'])])}' : ''}'
+                    '${(d.data()['careDoctorName'] ?? '').toString().isNotEmpty ? '\n${tr('🩺 پەیوەست بە د. {0}', [d.data()['careDoctorName']])}' : ''}',
+                  ),
+                  trailing: caseStatusChip((d.data()['status'] ?? CaseStatus.newCase).toString()),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => CaseDetailScreen(caseId: d.id, viewer: viewer, staffAccount: staffAccount, fromHistory: true)),
+                  ),
+                ),
+            ],
+          ),
         );
       },
     );

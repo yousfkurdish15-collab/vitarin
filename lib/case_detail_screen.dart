@@ -19,6 +19,7 @@ import 'visit_work_screen.dart';
 import 'confirm_delete.dart';
 import 'tr.dart';
 import 'care_screens.dart';
+import 'care_service.dart';
 
 enum CaseViewer { patient, manager, admin, staff, lab, doctor }
 
@@ -102,9 +103,10 @@ class CaseDetailScreen extends StatefulWidget {
   final UserAccount? staffAccount; // بۆ ستاف و تاقیگە
 
   final DateTime? suggestedAppointment; // لە خشتەی فایلە چالاکەکانەوە
+  final bool fromHistory; // وەک مێژوو کراوەتەوە (تەنها بینین)
   final bool unlocked; // نەخۆش: لە بەشی تایبەتی پرۆفایلەوە (بە پاسۆرد) کراوەتەوە
 
-  const CaseDetailScreen({super.key, required this.caseId, required this.viewer, this.staffAccount, this.unlocked = false, this.suggestedAppointment});
+  const CaseDetailScreen({super.key, required this.caseId, required this.viewer, this.staffAccount, this.unlocked = false, this.suggestedAppointment, this.fromHistory = false});
 
   @override
   State<CaseDetailScreen> createState() => _CaseDetailScreenState();
@@ -737,7 +739,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
               // ستاف: تەنها سەردانەکانی ٢ ڕۆژی کۆتایی (بەپێی بڕیاری خاوەن پڕۆژە)
               final since = DateTime.now().subtract(const Duration(hours: FirebaseService.staffHistoryHours));
               final shownVisits = visits.where((v) {
-                if (!(_isStaff || _isLab)) return true;
+                if (!_isLab) return true; // بڕیاری 2026-12-28: ستافی سەردان هەموو مێژووەکە دەبینێت
                 final t = v.data()['closedAt'] ?? v.data()['dispatchedAt'];
                 return v.id == c['currentVisitId'] || (t is Timestamp && t.toDate().isAfter(since));
               }).toList();
@@ -801,6 +803,22 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                       ),
                     ),
 
+                  // مێژووی نەخۆش: هەموو فایلە پێشووەکان
+                  if (!_isPatient && !_isLab && !widget.fromHistory && !staffLocked)
+                    PatientHistorySection(
+                      patientUid: (c['patientUid'] ?? '').toString(),
+                      currentCaseId: widget.caseId,
+                      viewer: widget.viewer,
+                      staffAccount: widget.staffAccount,
+                    ),
+                  if (widget.fromHistory)
+                    Card(
+                      color: const Color(0xFFEDF2F7),
+                      child: ListTile(
+                        leading: const Icon(Icons.history, color: Colors.blueGrey),
+                        title: Text(tr('فایلی پێشووی نەخۆش (تەنها بۆ بینین)')),
+                      ),
+                    ),
                   // پلانی فایلی چالاک (داواکاری پەرستار ← ڕەزامەندی بەڕێوەبەر)
                   if ((_isManager || _isAdmin || _isDoctor || (_isStaff && !staffLocked)) && c['carePlan'] is Map && status != CaseStatus.closed)
                     CarePlanCard(
@@ -833,6 +851,29 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                       isDoctor: _isDoctor && c['careDoctorAccessUid'] == myId && status != CaseStatus.closed,
                       myName: widget.staffAccount?.name ?? '',
                     ),
+                  if (_isManager && (c['careDoctorAccessUid'] ?? '').toString().isNotEmpty)
+                    Card(
+                      color: const Color(0xFFEFF6FF),
+                      child: ListTile(
+                        leading: const Icon(Icons.medical_information, color: _teal),
+                        title: Text(tr('🩺 پەیوەست بە د. {0}', [c['careDoctorName'] ?? ''])),
+                        subtitle: Text(c['doctorUntil'] is Timestamp
+                            ? tr('پەیوەندی کۆتایی هات؛ تا {0} دەیبینێت', [AppStore.formatTimestamp(c['doctorUntil'])])
+                            : tr('دکتۆرەکە ئەم فایلە و مێژووی نەخۆش دەبینێت.')),
+                        trailing: c['doctorUntil'] is Timestamp
+                            ? null
+                            : TextButton(
+                                onPressed: () => _confirm(
+                                  tr('کۆتاییهێنان بە پەیوەندی'),
+                                  tr('پەیوەندی د. {0} بەم نەخۆشەوە کۆتایی بێت؟ {1} کاتژمێری تر دەیبینێت.', [c['careDoctorName'] ?? '', CareService.doctorHoursAfterClose]),
+                                  Colors.red,
+                                  () => CareService.endDoctorLink(widget.caseId, c),
+                                  tr('پەیوەندییەکە کۆتایی هات ✓'),
+                                ),
+                                child: Text(tr('کۆتاییهێنان'), style: const TextStyle(color: Colors.red)),
+                              ),
+                      ),
+                    ),
                   if (_isManager && c['activeCare'] == true && status != CaseStatus.closed)
                     Card(
                       color: const Color(0xFFE6FFFA),
@@ -843,12 +884,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                             title: Text(tr('فایلی چاودێری چالاک'), style: const TextStyle(fontWeight: FontWeight.bold)),
                             subtitle: Text(tr('لە بەشی فایلەکانی نەخۆشدا دەردەکەوێت.')),
                           ),
-                          if ((c['careDoctorName'] ?? '').toString().isNotEmpty)
-                            ListTile(
-                              dense: true,
-                              leading: const Icon(Icons.medical_information, color: _teal),
-                              title: Text(tr('🩺 پەیوەست بە د. {0}', [c['careDoctorName']])),
-                            ),
+
                           SwitchListTile(
                             activeThumbColor: _teal,
                             value: c['patientCanView'] == true,

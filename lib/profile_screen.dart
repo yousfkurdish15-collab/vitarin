@@ -5,6 +5,7 @@ import 'app_store.dart';
 import 'tr.dart';
 import 'file_screen.dart';
 import 'patient_private_screens.dart';
+import 'care_screens.dart';
 
 class ProfileScreen extends StatefulWidget {
   final String name;
@@ -94,19 +95,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
       body: ListView(
         padding: const EdgeInsets.all(20.0),
         children: [
-          // بەشی وێنەی پرۆفایل و گۆڕینی
-          Center(
-            child: Stack(
-              children: [
-                CircleAvatar(
-                  radius: 55,
-                  backgroundColor: const Color(0xFF2C7A7B).withValues(alpha: 0.1),
-                  child: const Icon(Icons.person, size: 65, color: Color(0xFF2C7A7B)),
-                ),
-                // دوگمەی کامێرای سەر وێنەکە لابرا: تەنها پەیامێکی پیشان دەدا و هیچ کارێکی نەدەکرد
-              ],
+          // وێنەی پرۆفایل (ئارەزوومەندانە)
+          if (widget.account != null)
+            ProfilePhotoEditor(account: widget.account!)
+          else
+            Center(
+              child: CircleAvatar(
+                radius: 55,
+                backgroundColor: const Color(0xFF2C7A7B).withValues(alpha: 0.1),
+                child: const Icon(Icons.person, size: 65, color: Color(0xFF2C7A7B)),
+              ),
             ),
-          ),
           const SizedBox(height: 15),
 
           // ناوی کەسەکە لە ژێر وێنەکەدا
@@ -121,6 +120,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
           // بەشە تایبەتەکان: بە پاسۆردی ئەکاونت دەکرێنەوە
           if (widget.account != null) ...[
+            if (widget.account!.role == 'patient') MyDoctorsSection(patientUid: widget.account!.uid),
             PrivateSectionTile(
               icon: Icons.biotech,
               title: tr('ئەنجامی فەحسەکانم'),

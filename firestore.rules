@@ -167,6 +167,42 @@ service cloud.firestore {
       allow update, delete: if isManager();
     }
 
+    // مێژووی نەخۆش: ستافی سەردان (لە کاتی کردنەوەوە تا داخستن) و دکتۆری پەیوەستکراو
+    // هەموو فایلە کۆنەکانی ئەو نەخۆشە دەبینن. patientAccess تەنها بەڕێوەبەر دەینووسێت.
+    function accessDoc(pid) {
+      return get(/databases/$(database)/documents/patientAccess/$(pid)).data;
+    }
+    function historyAllowed(pid) {
+      return isActiveStaff()
+        && exists(/databases/$(database)/documents/patientAccess/$(pid))
+        && ((accessDoc(pid).get('staff', {}).get(request.auth.uid, null) is timestamp
+             && request.time >= accessDoc(pid).staff[request.auth.uid])
+            || accessDoc(pid).get('doctors', {}).get(request.auth.uid, false) == true);
+    }
+
+    match /patientAccess/{pid} {
+      allow read: if isManager();
+      allow create: if isManager();
+      // ستاف/دکتۆر تەنها کلیلی خۆی لادەبات (دوای داخستن یان ڕەتکردنەوە)
+      allow update: if isManager()
+        || (isActiveStaff()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['staff', 'doctors'])
+            && request.resource.data.get('staff', {}).diff(resource.data.get('staff', {})).affectedKeys().hasOnly([request.auth.uid])
+            && request.resource.data.get('doctors', {}).diff(resource.data.get('doctors', {})).affectedKeys().hasOnly([request.auth.uid])
+            && !(request.auth.uid in request.resource.data.get('staff', {}))
+            && !(request.auth.uid in request.resource.data.get('doctors', {})));
+      allow delete: if isManager();
+    }
+
+    // دکتۆری پسپۆڕ داوای زیادکردنی نەخۆش دەکات (بە ژمارەی مۆبایل) ← بەڕێوەبەر
+    match /doctorLinks/{id} {
+      allow read: if isManager() || (signedIn() && resource.data.doctorUid == request.auth.uid);
+      allow create: if staffRoleIn(['role_specialist'])
+        && request.resource.data.doctorUid == request.auth.uid
+        && request.resource.data.status == 'requested';
+      allow update, delete: if isManager();
+    }
+
     // ================================================================ فایلی سەردان
     match /cases/{caseId} {
       function isAssigned() {
@@ -186,6 +222,7 @@ service cloud.firestore {
         || isAssigned()
         || isLabStaff()
         || isCareDoctor()
+        || historyAllowed(resource.data.patientUid)
         || adminHas('canViewArchive');
 
       // بەڕێوەبەر: فایلی تاقیگە بۆ داواکاری فەحسی دکتۆر دروست دەکات
@@ -244,6 +281,7 @@ service cloud.firestore {
                   || request.time >= parentCase().get('staffViewFrom', request.time)))
           || (isActiveStaff() && parentCase().get('labStaffUid', '') == request.auth.uid)
           || (isActiveStaff() && parentCase().get('careDoctorAccessUid', '') == request.auth.uid)
+          || historyAllowed(parentCase().patientUid)
           || adminHas('canViewArchive');
 
         allow create: if isManager();
@@ -291,7 +329,8 @@ service cloud.firestore {
           && request.time >= parentCase().get('staffViewFrom', request.time);
       }
       function canSeeCare() {
-        return isManager() || adminHas('canViewArchive') || isCaseDoctor() || isCaseStaffNow();
+        return isManager() || adminHas('canViewArchive') || isCaseDoctor() || isCaseStaffNow()
+          || historyAllowed(parentCase().patientUid);
       }
       match /treatments/{tid} {
         allow read: if canSeeCare();
@@ -327,6 +366,7 @@ service cloud.firestore {
           || (isActiveStaff() && parentCase().get('labStaffUid', '') == request.auth.uid)
           || (signedIn() && parentCase().patientUid == request.auth.uid && parentCase().get('labStatus', '') == 'released')
           || (isActiveStaff() && parentCase().get('careDoctorAccessUid', '') == request.auth.uid)
+          || historyAllowed(parentCase().patientUid)
           || adminHas('canViewArchive');
         allow write: if isManager()
           || (isActiveStaff()
@@ -362,7 +402,7 @@ service cloud.firestore {
       allow read: if isManager()
         || (signedIn() && resource.data.patientUid == request.auth.uid)
         || adminHas('canViewArchive');
-      allow create: if isActivePatient()
+      allow create: if (isActivePatient() || isActiveStaff())
         && request.resource.data.patientUid == request.auth.uid
         && keepsThreeYears();
       allow update: if (isManager() && changedOnly(['archived', 'archivedAt']))

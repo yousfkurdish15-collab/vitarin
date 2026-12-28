@@ -20,6 +20,7 @@ import 'emergency_screens.dart';
 import 'contact_service.dart';
 import 'care_service.dart';
 import 'care_screens.dart';
+import 'patient_private_screens.dart';
 
 const Color _teal = Color(0xFF2C7A7B);
 
@@ -312,6 +313,12 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                     onPressed: () => Navigator.push(context,
                         MaterialPageRoute(builder: (_) => EmergencyListScreen(byName: widget.account.name, manager: false))),
                   ),
+                IconButton(
+                  icon: const Icon(Icons.account_circle),
+                  tooltip: tr('پڕۆفایلی من'),
+                  onPressed: () => Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => StaffProfileScreen(account: widget.account, roleName: roleName))),
+                ),
                 const LanguageButton(),
                 IconButton(icon: const Icon(Icons.logout), tooltip: tr('دەرچوون'), onPressed: _logout),
               ],

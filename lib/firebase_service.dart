@@ -1034,6 +1034,12 @@ class FirebaseService {
       'updatedAt': FieldValue.serverTimestamp(),
     });
     await batch.commit();
+    // مێژووی نەخۆش: ستاف لە کاتی سەرداندا (لە ٢ کاتژمێر پێشەوە) فایلە کۆنەکانی ئەو نەخۆشە دەبینێت
+    try {
+      final c = (await cases.doc(caseId).get()).data() ?? const {};
+      await CareService.grantStaffHistory((c['patientUid'] ?? '').toString(), staff.uid,
+          appointmentAt != null ? appointmentAt.subtract(const Duration(hours: staffOpenHoursBefore)) : DateTime.now());
+    } catch (_) {}
     await audit('ناردنی سەردان', '$patientName ← ${staff.name}', targetId: caseId);
     await notify(
       recipientUid: staff.uid,
@@ -1063,6 +1069,12 @@ class FirebaseService {
     required String staffName,
     required String patientName,
   }) async {
+    String patientUid = '';
+    if (!accept) {
+      try {
+        patientUid = ((await cases.doc(caseId).get()).data()?['patientUid'] ?? '').toString();
+      } catch (_) {}
+    }
     final batch = _db.batch();
     if (accept) {
       batch.update(visitsOf(caseId).doc(visitId), {
@@ -1082,6 +1094,7 @@ class FirebaseService {
       batch.update(cases.doc(caseId), _resetAssignment(visitCount));
     }
     await batch.commit();
+    if (!accept) await CareService.revokeStaffHistory(patientUid, currentUid ?? '');
     await activity(accept ? 'قبوڵکردنی سەردان' : 'ڕەتکردنەوەی سەردان', patientName, caseId: caseId);
     await notify(
       audience: 'managers',
@@ -1111,6 +1124,10 @@ class FirebaseService {
     });
     batch.update(cases.doc(caseId), _resetAssignment(visitCount));
     await batch.commit();
+    try {
+      final c = (await cases.doc(caseId).get()).data() ?? const {};
+      await CareService.revokeStaffHistory((c['patientUid'] ?? '').toString(), (visit['staffUid'] ?? '').toString());
+    } catch (_) {}
     await notify(
       audience: 'managers',
       title: 'ڕەتکردنەوەی خۆکار (٢٠ خولەک)',
@@ -1359,6 +1376,8 @@ class FirebaseService {
       });
     }
     await batch.commit();
+    // دوای داخستن هەموو فایلە کۆنەکان دەگەڕێنەوە ئەرشیف (لای ستاف دادەخرێن)
+    await CareService.revokeStaffHistory((caseData['patientUid'] ?? '').toString(), staffUid);
     if (!autoClosed) {
       await activity('داخستنی سەردان', '${caseData['patientName'] ?? ''}${lateReason.isNotEmpty ? ' (دواکەوتوو: $lateReason)' : ''}', caseId: caseId);
     }
@@ -1376,8 +1395,10 @@ class FirebaseService {
   static Future<void> cancelVisit({required String caseId, required String visitId, required int visitCount}) async {
     final batch = _db.batch();
     batch.update(visitsOf(caseId).doc(visitId), {'status': 'cancelled', 'stage': VisitStage.closed, 'closedAt': FieldValue.serverTimestamp()});
+    final c = (await cases.doc(caseId).get()).data() ?? const {};
     batch.update(cases.doc(caseId), _resetAssignment(visitCount));
     await batch.commit();
+    await CareService.revokeStaffHistory((c['patientUid'] ?? '').toString(), (c['assignedStaffUid'] ?? '').toString());
     await audit('هەڵوەشاندنەوەی سەردان', caseId, targetId: caseId);
   }
 

@@ -5,6 +5,8 @@ import 'app_store.dart';
 import 'firebase_service.dart';
 import 'case_detail_screen.dart';
 import 'tr.dart';
+import 'package:image_picker/image_picker.dart';
+import 'file_screen.dart';
 
 const Color _teal = Color(0xFF2C7A7B);
 
@@ -219,6 +221,163 @@ class PrivateSectionTile extends StatelessWidget {
         subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
         trailing: const Icon(Icons.lock_outline, color: Colors.grey),
         onTap: onOpen,
+      ),
+    );
+  }
+}
+
+// ================================================================ وێنەی پڕۆفایل (ئارەزوومەندانە، بۆ هەمووان)
+class ProfilePhotoEditor extends StatefulWidget {
+  final UserAccount account;
+  final double radius;
+  const ProfilePhotoEditor({super.key, required this.account, this.radius = 55});
+
+  @override
+  State<ProfilePhotoEditor> createState() => _ProfilePhotoEditorState();
+}
+
+class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
+  bool _busy = false;
+
+  Future<void> _change() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(leading: const Icon(Icons.camera_alt), title: Text(tr('کامێرا')), onTap: () => Navigator.pop(sheetContext, 'camera')),
+            ListTile(leading: const Icon(Icons.photo_library), title: Text(tr('گەلەری')), onTap: () => Navigator.pop(sheetContext, 'gallery')),
+            if (widget.account.photo != null)
+              ListTile(
+                leading: const Icon(Icons.delete, color: Colors.red),
+                title: Text(tr('لابردنی وێنە'), style: const TextStyle(color: Colors.red)),
+                onTap: () => Navigator.pop(sheetContext, 'remove'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      if (choice == 'remove') {
+        await FirebaseService.users.doc(widget.account.uid).update({'photo': FieldValue.delete()});
+        widget.account.photo = null;
+      } else {
+        final x = await ImagePicker().pickImage(
+          source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
+          imageQuality: 60,
+          maxWidth: 400,
+          maxHeight: 400,
+        );
+        if (x != null) {
+          final bytes = await x.readAsBytes();
+          if (bytes.length > 250 * 1024) {
+            messenger.showSnackBar(SnackBar(content: Text(AppLocalization.get('image_too_big'))));
+          } else {
+            await FirebaseService.users.doc(widget.account.uid).update({'photo': Blob(bytes)});
+            widget.account.photo = bytes;
+          }
+        }
+      }
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = widget.account.photo;
+    return Center(
+      child: Stack(
+        children: [
+          CircleAvatar(
+            radius: widget.radius,
+            backgroundColor: _teal.withValues(alpha: 0.1),
+            backgroundImage: photo != null ? MemoryImage(photo) : null,
+            child: photo == null ? Icon(Icons.person, size: widget.radius * 1.15, color: _teal) : null,
+          ),
+          Positioned(
+            bottom: 0,
+            right: 0,
+            child: InkWell(
+              onTap: _busy ? null : _change,
+              child: CircleAvatar(
+                radius: 17,
+                backgroundColor: _teal,
+                child: _busy
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    : const Icon(Icons.camera_alt, size: 18, color: Colors.white),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ================================================================ پڕۆفایلی ستاف (هەموو ڕۆڵەکان)
+class StaffProfileScreen extends StatelessWidget {
+  final UserAccount account;
+  final String roleName;
+  const StaffProfileScreen({super.key, required this.account, required this.roleName});
+
+  Widget _info(IconData icon, String label, String value) => ListTile(
+        leading: Icon(icon, color: _teal),
+        title: Text(label, style: const TextStyle(color: Colors.grey, fontSize: 13)),
+        subtitle: Text(value.isEmpty ? '-' : value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8F9FA),
+      appBar: AppBar(backgroundColor: _teal, title: Text(tr('پڕۆفایلی من')), centerTitle: true),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          ProfilePhotoEditor(account: account),
+          const SizedBox(height: 12),
+          Center(child: Text(account.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: _teal))),
+          Center(child: Text(roleName, style: const TextStyle(color: Colors.grey))),
+          const SizedBox(height: 16),
+          Card(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Column(
+              children: [
+                _info(Icons.badge_outlined, tr('ناو'), account.name),
+                const Divider(height: 1),
+                _info(Icons.cake_outlined, tr('تەمەن'), account.age),
+                const Divider(height: 1),
+                _info(Icons.phone_android, tr('ژمارەی مۆبایل'), account.phone),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          PrivateSectionTile(
+            icon: Icons.biotech,
+            title: tr('ئەنجامی فەحسەکانم'),
+            subtitle: tr('ئەنجامی ئەو فەحسانەی لە ڤیتارین کراون'),
+            onOpen: () async {
+              final nav = Navigator.of(context);
+              if (await askAccountPassword(context)) {
+                nav.push(MaterialPageRoute(builder: (_) => PatientLabResultsScreen(account: account)));
+              }
+            },
+          ),
+          PrivateSectionTile(
+            icon: Icons.receipt_long,
+            title: tr('ڕەچەتە و فەحسەکانی خۆم'),
+            subtitle: tr('وێنەی ڕەچەتەی پزیشک، ئەنجامی فەحسی دەرەوە و تێبینی'),
+            onOpen: () async {
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => FileScreen(account: account)));
+            },
+          ),
+        ],
       ),
     );
   }
