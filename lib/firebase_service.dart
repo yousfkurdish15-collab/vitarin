@@ -744,7 +744,7 @@ class FirebaseService {
   // فایلی سەردان لەگەڵ هەموو سەردان، حسابات، تاقیگە، پارەدان و هۆکارەکانی
   static Future<void> deleteCaseCompletely(String caseId, String patientName, {bool log = true}) async {
     final refs = <DocumentReference>[];
-    for (final sub in ['visits', 'billing', 'lab', 'treatments', 'doses', 'labRequests', 'carePhotos']) {
+    for (final sub in ['visits', 'billing', 'lab', 'treatments', 'doses', 'labRequests', 'carePhotos', 'careAlerts', 'careQuestions', 'prescriptions']) {
       refs.addAll((await cases.doc(caseId).collection(sub).get()).docs.map((d) => d.reference));
     }
     refs.addAll((await payments.where('caseId', isEqualTo: caseId).get()).docs.map((d) => d.reference));

@@ -151,6 +151,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
         for (final e in _vitals.entries) {
           e.value.text = (v[e.key] ?? '').toString();
         }
+        _alertedSig = _vitalSig();
       }
       for (final p in (_visit['procedures'] as List?) ?? const []) {
         if (p is Map) _procedures[(p['id'] ?? '').toString()] = TextEditingController(text: (p['note'] ?? '').toString());
@@ -262,10 +263,36 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
     };
   }
 
+  // ئاگادارکردنەوەی مەترسی: ئەگەر پێوانەیەک لە سنوور دەرچێت (یەکجار بۆ هەمان ژمارەکان)
+  String _alertedSig = '';
+  String _vitalSig() => _vitals.entries.map((e) => '${e.key}=${e.value.text.trim()}').join('|');
+
+  Future<void> _checkDanger() async {
+    final vit = {for (final e in _vitals.entries) e.key: e.value.text.trim()};
+    final dangers = CareService.vitalDangers(vit);
+    final sig = _vitalSig();
+    if (dangers.isEmpty || sig == _alertedSig) return;
+    _alertedSig = sig;
+    try {
+      await CareService.raiseAlert(
+        caseId: widget.caseId,
+        c: widget.caseData,
+        visitId: widget.visitId,
+        dangers: dangers,
+        staffName: widget.staff?.name ?? '',
+      );
+      if (mounted) {
+        final hasDoctor = (widget.caseData['careDoctorAccessUid'] ?? '').toString().isNotEmpty;
+        _snack(hasDoctor ? tr('🚨 پێوانەی مەترسیدار — بەڕێوەبەر و دکتۆر ئاگادار کرانەوە') : tr('🚨 پێوانەی مەترسیدار — بەڕێوەبەر ئاگادار کرایەوە'), Colors.red);
+      }
+    } catch (_) {}
+  }
+
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
       await FirebaseService.saveVisitWork(widget.caseId, widget.visitId, _collectWork(), log: true);
+      await _checkDanger();
       await FirebaseService.saveBilling(widget.caseId, widget.visitId, _billingMap(), _visit);
       if (mounted) _snack(tr('پاشەکەوت کرا ✓'), Colors.green);
     } catch (e) {
@@ -600,6 +627,10 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
               children: [
                 Text('${widget.caseData['service']}', style: const TextStyle(fontWeight: FontWeight.bold)),
                 // فایلی چالاک: پلان و چارەسەرەکان؛ هەر ژەمێک کە دەدرێت بە کات تۆمار دەکرێت
+                if ((widget.caseData['careDoctorAccessUid'] ?? '').toString().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  CareQuestionsSection(caseId: widget.caseId, c: widget.caseData, canAsk: true, myName: widget.staff?.name ?? ''),
+                ],
                 if (widget.caseData['activeCare'] == true) ...[
                   const SizedBox(height: 8),
                   if (widget.caseData['carePlan'] is Map)

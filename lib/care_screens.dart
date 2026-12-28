@@ -1090,14 +1090,20 @@ class DoctorCasesList extends StatelessWidget {
             for (final d in docs)
               Card(
                 child: ListTile(
-                  leading: Icon(d.data()['type'] == 'lab' ? Icons.science : Icons.monitor_heart, color: _teal),
-                  title: Text('${d.data()['patientName'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  leading: Icon(
+                    d.data()['lastAlertAt'] is Timestamp && DateTime.now().difference((d.data()['lastAlertAt'] as Timestamp).toDate()).inHours < 24
+                        ? Icons.warning_amber
+                        : (d.data()['type'] == 'lab' ? Icons.science : Icons.monitor_heart),
+                    color: d.data()['lastAlertAt'] is Timestamp && DateTime.now().difference((d.data()['lastAlertAt'] as Timestamp).toDate()).inHours < 24 ? Colors.red : _teal,
+                  ),
+                  title: Text('${d.data()['patientName'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                   subtitle: Text('${d.data()['service'] ?? ''}'
+                      '${(d.data()['age'] ?? '').toString().isNotEmpty ? ' · ${tr('تەمەن: {0}', [d.data()['age']])}' : ''}'
                       '${d.data()['doctorUntil'] is Timestamp ? '\n${tr('داخرا؛ تا {0} دەیبینیت', [AppStore.formatTimestamp(d.data()['doctorUntil'])])}' : ''}'),
                   trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                   onTap: () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => CaseDetailScreen(caseId: d.id, viewer: CaseViewer.doctor, staffAccount: account)),
+                    MaterialPageRoute(builder: (_) => DoctorPatientScreen(caseId: d.id, account: account)),
                   ),
                 ),
               ),
@@ -1389,7 +1395,8 @@ class PatientHistorySection extends StatelessWidget {
                   subtitle: Text(
                     '${tr('کرایەوە: {0}', [AppStore.formatTimestamp(d.data()['createdAt'])])}'
                     '${d.data()['lastVisitAt'] is Timestamp ? '\n${tr('دوایین سەردان: {0}', [AppStore.formatTimestamp(d.data()['lastVisitAt'])])}' : ''}'
-                    '${(d.data()['careDoctorName'] ?? '').toString().isNotEmpty ? '\n${tr('🩺 پەیوەست بە د. {0}', [d.data()['careDoctorName']])}' : ''}',
+                    '${(d.data()['careDoctorName'] ?? '').toString().isNotEmpty ? '\n${tr('🩺 پەیوەست بە د. {0}', [d.data()['careDoctorName']])}' : ''}'
+                    '${(d.data()['doctorSummary'] ?? '').toString().isNotEmpty ? '\n🏁 ${d.data()['doctorSummary']}' : ''}',
                   ),
                   trailing: caseStatusChip((d.data()['status'] ?? CaseStatus.newCase).toString()),
                   onTap: () => Navigator.push(
@@ -1401,6 +1408,542 @@ class PatientHistorySection extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+// ================================================================ ڕاپۆرتی ڕۆژانە: ژەمە دراوەکان و پێوانەکان، ڕۆژ بە ڕۆژ
+DateTime? _toDate(dynamic t) => t is Timestamp ? t.toDate() : null;
+String _dayKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+String _hhmm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+Map<String, String> get vitalShortLabels => {
+      'bp': tr('فشار'),
+      'sugar': tr('شەکر'),
+      'pulse': tr('لێدانی دڵ'),
+      'spo2': tr('ئۆکسجین'),
+      'resp': tr('هەناسە'),
+      'temp': tr('گەرمی'),
+    };
+
+class DailyReportSection extends StatelessWidget {
+  final String caseId;
+  const DailyReportSection({super.key, required this.caseId});
+
+  @override
+  Widget build(BuildContext context) {
+    return LiveQuery(
+      create: () => CareService.dosesOf(caseId).snapshots(),
+      builder: (context, doseSnap) => LiveQuery(
+        create: () => FirebaseService.visitsOf(caseId).snapshots(),
+        builder: (context, visitSnap) {
+          if (doseSnap.hasError || visitSnap.hasError) return Text(tr('هەڵە: {0}', [doseSnap.error ?? visitSnap.error]));
+          if (!doseSnap.hasData || !visitSnap.hasData) return const LinearProgressIndicator(color: _teal);
+          // هەر ڕۆژێک: لیستی ڕووداوەکان (کات، جۆر، دەق)
+          final days = <String, List<(DateTime, bool, String)>>{};
+          for (final d in doseSnap.data!.docs) {
+            final at = _toDate(d.data()['givenAt']);
+            if (at == null) continue;
+            days.putIfAbsent(_dayKey(at), () => []).add((at, false,
+                '💉 ${d.data()['name'] ?? ''} ${d.data()['dose'] ?? ''} — ${d.data()['staffName'] ?? ''}'));
+          }
+          for (final v in visitSnap.data!.docs) {
+            final vit = v.data()['vitals'];
+            if (vit is! Map) continue;
+            final parts = [
+              for (final e in vitalShortLabels.entries)
+                if ((vit[e.key] ?? '').toString().isNotEmpty) '${e.value}: ${vit[e.key]}',
+            ];
+            if (parts.isEmpty) continue;
+            final at = _toDate(v.data()['closedAt']) ?? _toDate(v.data()['respondedAt']) ?? _toDate(v.data()['dispatchedAt']);
+            if (at == null) continue;
+            final danger = CareService.vitalDangers(vit).isNotEmpty;
+            days.putIfAbsent(_dayKey(at), () => []).add((at, danger, '${danger ? '🚨' : '🩺'} ${parts.join(' · ')} — ${v.data()['staffName'] ?? ''}'));
+          }
+          if (days.isEmpty) return Padding(padding: const EdgeInsets.all(8), child: Text(tr('هێشتا هیچ شتێک تۆمار نەکراوە.'), style: const TextStyle(color: Colors.grey)));
+          final keys = days.keys.toList()..sort((a, b) => b.compareTo(a));
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final k in keys) ...[
+                Container(
+                  margin: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  color: const Color(0xFFE6FFFA),
+                  child: Text('📅 $k', style: const TextStyle(fontWeight: FontWeight.bold, color: _teal)),
+                ),
+                for (final e in (days[k]!..sort((a, b) => a.$1.compareTo(b.$1))))
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    child: Text('${_hhmm(e.$1)}  ${e.$3}', style: TextStyle(color: e.$2 ? Colors.red : Colors.black87, fontWeight: e.$2 ? FontWeight.bold : null)),
+                  ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ================================================================ ئاگادارکردنەوەی مەترسی (کارتی سوور)
+class CareAlertsCard extends StatelessWidget {
+  final String caseId;
+  const CareAlertsCard({super.key, required this.caseId});
+
+  @override
+  Widget build(BuildContext context) {
+    return LiveQuery(
+      create: () => CareService.alertsOf(caseId).snapshots(),
+      builder: (context, snap) {
+        final docs = [...(snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])]
+          ..sort((a, b) => (_toDate(b.data()['at']) ?? DateTime(2000)).compareTo(_toDate(a.data()['at']) ?? DateTime(2000)));
+        if (docs.isEmpty) return const SizedBox.shrink();
+        return Card(
+          color: Colors.red.shade50,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Colors.red)),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('🚨 ئاگادارکردنەوەی مەترسی'), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red, fontSize: 16)),
+                for (final d in docs.take(5))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('${AppStore.formatTimestamp(d.data()['at'])} — ${d.data()['text'] ?? ''} (${d.data()['byName'] ?? ''})'),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ================================================================ پرسیاری پەرستار ← وەڵامی دکتۆر
+class CareQuestionsSection extends StatelessWidget {
+  final String caseId;
+  final Map<String, dynamic> c;
+  final bool canAsk; // ستافی سەردان یان بەڕێوەبەر
+  final bool isDoctor;
+  final String myName;
+  const CareQuestionsSection({super.key, required this.caseId, required this.c, this.canAsk = false, this.isDoctor = false, this.myName = ''});
+
+  void _ask(BuildContext context) {
+    final text = TextEditingController();
+    final photos = <Uint8List>[];
+    bool saving = false;
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setD) => AlertDialog(
+          title: Text(tr('پرسیار لە دکتۆر')),
+          content: SingleChildScrollView(child: NoteWithPhotos(controller: text, photos: photos, label: tr('پرسیارەکەت بنووسە'))),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: _teal),
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (text.text.trim().isEmpty && photos.isEmpty) return;
+                      setD(() => saving = true);
+                      try {
+                        await CareService.askQuestion(caseId: caseId, c: c, text: text.text.trim(), photos: photos, byName: myName);
+                        if (dialogContext.mounted) Navigator.pop(dialogContext);
+                      } catch (e) {
+                        setD(() => saving = false);
+                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e]))));
+                      }
+                    },
+              child: Text(tr('ناردن'), style: const TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _answer(BuildContext context, String id, Map<String, dynamic> q) {
+    final text = TextEditingController(text: (q['answer'] ?? '').toString());
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('وەڵامدانەوە')),
+        content: TextField(controller: text, maxLines: 4, decoration: InputDecoration(labelText: tr('وەڵامەکەت'), border: const OutlineInputBorder())),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: _teal),
+            onPressed: () async {
+              if (text.text.trim().isEmpty) return;
+              await CareService.answerQuestion(
+                  caseId: caseId, questionId: id, q: q, answer: text.text.trim(), byName: myName, patientName: (c['patientName'] ?? '').toString());
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+            },
+            child: Text(tr('ناردن'), style: const TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasDoctor = (c['careDoctorAccessUid'] ?? '').toString().isNotEmpty;
+    return LiveQuery(
+      create: () => CareService.questionsOf(caseId).snapshots(),
+      builder: (context, snap) {
+        final docs = [...(snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])]
+          ..sort((a, b) => (_toDate(b.data()['at']) ?? DateTime(3000)).compareTo(_toDate(a.data()['at']) ?? DateTime(3000)));
+        if (docs.isEmpty && !(canAsk && hasDoctor)) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (canAsk && hasDoctor)
+              OutlinedButton.icon(
+                onPressed: () => _ask(context),
+                icon: const Icon(Icons.help_outline, color: _teal),
+                label: Text(tr('پرسیار لە د. {0}', [c['careDoctorName'] ?? ''])),
+              ),
+            for (final d in docs)
+              Card(
+                color: (d.data()['answer'] ?? '').toString().isEmpty ? const Color(0xFFFFF8E1) : Colors.white,
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('❓ ${d.data()['byName'] ?? ''} · ${AppStore.formatTimestamp(d.data()['at'])}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      if ((d.data()['text'] ?? '').toString().isNotEmpty) Text('${d.data()['text']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      if ((d.data()['photos'] as List?)?.isNotEmpty ?? false)
+                        Wrap(spacing: 6, children: [
+                          for (final p in (d.data()['photos'] as List).whereType<Blob>())
+                            InkWell(
+                              onTap: () => showImageFull(context, p.bytes),
+                              child: ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.memory(p.bytes, width: 70, height: 70, fit: BoxFit.cover)),
+                            ),
+                        ]),
+                      const Divider(),
+                      if ((d.data()['answer'] ?? '').toString().isEmpty)
+                        isDoctor
+                            ? Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(backgroundColor: _teal),
+                                  onPressed: () => _answer(context, d.id, d.data()),
+                                  icon: const Icon(Icons.reply, color: Colors.white),
+                                  label: Text(tr('وەڵامدانەوە'), style: const TextStyle(color: Colors.white)),
+                                ),
+                              )
+                            : Text(tr('⏳ چاوەڕێی وەڵامی دکتۆر'), style: const TextStyle(color: Colors.orange))
+                      else
+                        Text('🩺 ${tr('د. {0}', [d.data()['answerBy'] ?? ''])} · ${AppStore.formatTimestamp(d.data()['answeredAt'])}\n${d.data()['answer']}'),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+// ================================================================ ڕەچەتەی فەرمی دکتۆر
+class PrescriptionsSection extends StatelessWidget {
+  final String caseId;
+  final Map<String, dynamic> c;
+  final bool isManager;
+  final bool isDoctor;
+  final String myName;
+  const PrescriptionsSection({super.key, required this.caseId, required this.c, this.isManager = false, this.isDoctor = false, this.myName = ''});
+
+  void _write(BuildContext context) {
+    final rows = <List<TextEditingController>>[
+      [TextEditingController(), TextEditingController(), TextEditingController(), TextEditingController()],
+    ];
+    final note = TextEditingController();
+    bool saving = false;
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setD) => AlertDialog(
+          title: Text(tr('نووسینی ڕەچەتە')),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < rows.length; i++)
+                  Card(
+                    color: const Color(0xFFF7FAFC),
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Column(children: [
+                        Row(children: [
+                          Expanded(child: TextField(controller: rows[i][0], decoration: InputDecoration(labelText: tr('ناوی دەرمان'), isDense: true))),
+                          if (rows.length > 1) IconButton(icon: const Icon(Icons.close, color: Colors.red), onPressed: () => setD(() => rows.removeAt(i))),
+                        ]),
+                        TextField(controller: rows[i][1], decoration: InputDecoration(labelText: tr('بڕ (نموونە 500mg)'), isDense: true)),
+                        Row(children: [
+                          Expanded(child: TextField(controller: rows[i][2], keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('چەند جار لە ڕۆژێکدا'), isDense: true))),
+                          const SizedBox(width: 8),
+                          Expanded(child: TextField(controller: rows[i][3], keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('بۆ چەند ڕۆژ؟'), isDense: true))),
+                        ]),
+                      ]),
+                    ),
+                  ),
+                TextButton.icon(
+                  onPressed: () => setD(() => rows.add([TextEditingController(), TextEditingController(), TextEditingController(), TextEditingController()])),
+                  icon: const Icon(Icons.add),
+                  label: Text(tr('دەرمانێکی تر')),
+                ),
+                TextField(controller: note, maxLines: 2, decoration: InputDecoration(labelText: tr('ئامۆژگاری / تێبینی'), border: const OutlineInputBorder())),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: _teal),
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final items = [
+                        for (final r in rows)
+                          if (r[0].text.trim().isNotEmpty)
+                            {
+                              'name': r[0].text.trim(),
+                              'dose': r[1].text.trim(),
+                              'perDay': AppStore.normalizeDigits(r[2].text.trim()),
+                              'days': AppStore.normalizeDigits(r[3].text.trim()),
+                            },
+                      ];
+                      if (items.isEmpty) return;
+                      setD(() => saving = true);
+                      try {
+                        await CareService.proposePrescription(caseId: caseId, c: c, items: items, note: note.text.trim(), byName: myName);
+                        if (dialogContext.mounted) Navigator.pop(dialogContext);
+                      } catch (e) {
+                        setD(() => saving = false);
+                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e]))));
+                      }
+                    },
+              child: Text(tr('ناردن بۆ بەڕێوەبەر'), style: const TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LiveQuery(
+      create: () => CareService.prescriptionsOf(caseId).snapshots(),
+      builder: (context, snap) {
+        final docs = [...(snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])]
+          ..sort((a, b) => (_toDate(b.data()['createdAt']) ?? DateTime(3000)).compareTo(_toDate(a.data()['createdAt']) ?? DateTime(3000)));
+        if (docs.isEmpty && !isDoctor) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (isDoctor)
+              OutlinedButton.icon(onPressed: () => _write(context), icon: const Icon(Icons.edit_document, color: _teal), label: Text(tr('نووسینی ڕەچەتە'))),
+            for (final d in docs)
+              Card(
+                color: d.data()['status'] == 'pending' ? const Color(0xFFFFF8E1) : Colors.white,
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(AppStore.formatTimestamp(d.data()['createdAt']), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      Text(CareService.prescriptionText(d.data())),
+                      const SizedBox(height: 4),
+                      if (d.data()['status'] == 'pending' && isManager)
+                        Wrap(spacing: 8, children: [
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                            onPressed: () => CareService.decidePrescription(caseId, d.id, d.data(), c, true),
+                            child: Text(tr('ڕەزامەندی و ناردن بۆ نەخۆش'), style: const TextStyle(color: Colors.white)),
+                          ),
+                          OutlinedButton(
+                            onPressed: () => CareService.decidePrescription(caseId, d.id, d.data(), c, false),
+                            child: Text(tr('ڕەتکردنەوە'), style: const TextStyle(color: Colors.red)),
+                          ),
+                        ])
+                      else
+                        Text(
+                          d.data()['status'] == 'approved'
+                              ? tr('✓ پەسەند کرا و نێردرا بۆ نەخۆش')
+                              : d.data()['status'] == 'rejected'
+                                  ? tr('✗ ڕەتکرایەوە')
+                                  : tr('چاوەڕێی ڕەزامەندی بەڕێوەبەر'),
+                          style: TextStyle(color: d.data()['status'] == 'approved' ? Colors.green : (d.data()['status'] == 'rejected' ? Colors.red : Colors.orange)),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+// ================================================================ پوختەی کۆتایی دکتۆر
+class DoctorSummarySection extends StatelessWidget {
+  final String caseId;
+  final Map<String, dynamic> c;
+  final bool isDoctor;
+  final String myName;
+  const DoctorSummarySection({super.key, required this.caseId, required this.c, this.isDoctor = false, this.myName = ''});
+
+  void _write(BuildContext context) {
+    final text = TextEditingController(text: (c['doctorSummary'] ?? '').toString());
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('پوختەی کۆتایی')),
+        content: TextField(
+          controller: text,
+          maxLines: 6,
+          decoration: InputDecoration(
+            hintText: tr('نەخۆش چۆن بوو، چی بۆ کرا، ئامۆژگاری دوای ئەوە'),
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: _teal),
+            onPressed: () async {
+              if (text.text.trim().isEmpty) return;
+              await CareService.saveDoctorSummary(caseId, c, text.text.trim(), myName);
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+            },
+            child: Text(tr('پاشەکەوت'), style: const TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final has = (c['doctorSummary'] ?? '').toString().isNotEmpty;
+    final ended = c['doctorUntil'] is Timestamp;
+    if (!has && !isDoctor) return const SizedBox.shrink();
+    return Card(
+      color: ended && !has ? const Color(0xFFFFF3CD) : const Color(0xFFF0FFF4),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr('🏁 پوختەی کۆتایی دکتۆر'), style: const TextStyle(fontWeight: FontWeight.bold, color: _teal)),
+            if (has) ...[
+              Text('${tr('د. {0}', [c['doctorSummaryBy'] ?? ''])} · ${AppStore.formatTimestamp(c['doctorSummaryAt'])}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              Text('${c['doctorSummary']}'),
+            ] else
+              Text(ended ? tr('پەیوەندییەکە کۆتایی هاتووە؛ تکایە پوختەی کۆتایی بنووسە.') : tr('لە کۆتایی چارەسەردا پوختەیەک بنووسە.'),
+                  style: const TextStyle(color: Colors.grey)),
+            if (isDoctor)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton.icon(onPressed: () => _write(context), icon: const Icon(Icons.edit), label: Text(has ? tr('گۆڕین') : tr('نووسین'))),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ================================================================ شاشەی ڕێکخراوی نەخۆش بۆ دکتۆر
+class DoctorPatientScreen extends StatefulWidget {
+  final String caseId;
+  final UserAccount account;
+  const DoctorPatientScreen({super.key, required this.caseId, required this.account});
+
+  @override
+  State<DoctorPatientScreen> createState() => _DoctorPatientScreenState();
+}
+
+class _DoctorPatientScreenState extends State<DoctorPatientScreen> {
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _stream = FirebaseService.cases.doc(widget.caseId).snapshots();
+  String get caseId => widget.caseId;
+  UserAccount get account => widget.account;
+
+  Widget _section(IconData icon, String title, Widget child, {bool open = false, Color? color}) => Card(
+        margin: const EdgeInsets.only(bottom: 8),
+        child: ExpansionTile(
+          initiallyExpanded: open,
+          leading: Icon(icon, color: color ?? _teal),
+          title: Text(title, style: TextStyle(fontWeight: FontWeight.bold, color: color)),
+          childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
+          children: [child],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8F9FA),
+      appBar: AppBar(backgroundColor: _teal, title: Text(tr('فایلی نەخۆش')), centerTitle: true),
+      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: _stream,
+        builder: (context, snap) {
+          if (snap.hasError) return Center(child: Text(tr('هەڵە: {0}', [snap.error])));
+          final c = snap.data?.data();
+          if (c == null) return const Center(child: CircularProgressIndicator(color: _teal));
+          final diseases = ((c['chronicDiseases'] as List?) ?? const []).join('، ');
+          return ListView(
+            padding: const EdgeInsets.all(12),
+            children: [
+              Card(
+                color: const Color(0xFFE6FFFA),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${c['patientName'] ?? ''}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: _teal)),
+                      const SizedBox(height: 4),
+                      Text(tr('تەمەن: {0} · ڕەگەز: {1} · گرووپی خوێن: {2}', [c['age'] ?? '-', c['gender'] ?? '-', c['bloodGroup'] ?? '-'])),
+                      if (diseases.isNotEmpty) Text(tr('نەخۆشی درێژخایەن: {0}', [diseases])),
+                      Text('${c['service'] ?? ''}', style: const TextStyle(color: Colors.grey)),
+                      if (c['doctorUntil'] is Timestamp)
+                        Text(tr('داخرا؛ تا {0} دەیبینیت', [AppStore.formatTimestamp(c['doctorUntil'])]), style: const TextStyle(color: Colors.orange)),
+                    ],
+                  ),
+                ),
+              ),
+              CareAlertsCard(caseId: caseId),
+              _section(Icons.today, tr('📊 ڕاپۆرتی ڕۆژانە'), DailyReportSection(caseId: caseId), open: true),
+              _section(Icons.forum, tr('💬 پرسیارەکانی پەرستار'), CareQuestionsSection(caseId: caseId, c: c, isDoctor: true, myName: account.name)),
+              _section(Icons.medication, tr('💊 چارەسەر و دەرمان'), CareTreatmentSection(caseId: caseId, c: c, isDoctor: true, myName: account.name)),
+              _section(Icons.edit_document, tr('📝 ڕەچەتە'), PrescriptionsSection(caseId: caseId, c: c, isDoctor: true, myName: account.name)),
+              _section(Icons.science, tr('🧪 داواکاری فەحس'), CareLabRequestsSection(caseId: caseId, c: c, isDoctor: true, myName: account.name)),
+              PatientHistorySection(patientUid: (c['patientUid'] ?? '').toString(), currentCaseId: caseId, viewer: CaseViewer.doctor, staffAccount: account),
+              DoctorSummarySection(caseId: caseId, c: c, isDoctor: true, myName: account.name),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => CaseDetailScreen(caseId: caseId, viewer: CaseViewer.doctor, staffAccount: account)),
+                ),
+                icon: const Icon(Icons.folder_open, color: _teal),
+                label: Text(tr('📂 هەموو وردەکارییەکانی فایل')),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }

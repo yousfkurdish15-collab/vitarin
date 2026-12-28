@@ -257,6 +257,13 @@ service cloud.firestore {
         || (isCareDoctor()
             && request.resource.data.careDoctorAccessUid == ''
             && changedOnly(['careDoctorAccessUid']))
+        // دکتۆر: پوختەی کۆتایی
+        || (isCareDoctor()
+            && request.resource.data.doctorSummary is string
+            && request.resource.data.doctorSummary.size() <= 4000
+            && changedOnly(['doctorSummary', 'doctorSummaryBy', 'doctorSummaryAt']))
+        // ستافی سەردان: نیشانەی پێوانەی مەترسیدار
+        || (isAssigned() && changedOnly(['lastAlertAt', 'lastAlertText']))
         // ستافی تاقیگە: تەنها approved_for_lab ← results_received
         || (isLabStaff()
             && resource.data.labStatus == 'approved_for_lab'
@@ -353,6 +360,32 @@ service cloud.firestore {
               && request.resource.data.byUid == request.auth.uid);
         allow update, delete: if isManager();
       }
+      // ئاگادارکردنەوەی مەترسی (پێوانەکان)
+      match /careAlerts/{aid} {
+        allow read: if canSeeCare();
+        allow create: if (isManager() || isCaseStaffNow()) && request.resource.data.byUid == request.auth.uid;
+        allow update, delete: if isManager();
+      }
+      // پرسیاری پەرستار ← وەڵامی دکتۆر
+      match /careQuestions/{qid} {
+        allow read: if canSeeCare();
+        allow create: if (isManager() || isCaseStaffNow())
+          && request.resource.data.byUid == request.auth.uid
+          && request.resource.data.answer == '';
+        allow update: if isManager()
+          || (isCaseDoctor()
+              && request.resource.data.answerByUid == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer', 'answerBy', 'answerByUid', 'answeredAt']));
+        allow delete: if isManager();
+      }
+      // ڕەچەتەی فەرمی دکتۆر ← ڕەزامەندی بەڕێوەبەر ← فایلەکانی نەخۆش
+      match /prescriptions/{rxid} {
+        allow read: if isManager() || adminHas('canViewArchive') || isCaseDoctor() || historyAllowed(parentCase().patientUid);
+        allow create: if isManager()
+          || (isCaseDoctor() && request.resource.data.status == 'pending'
+              && request.resource.data.byUid == request.auth.uid);
+        allow update, delete: if isManager();
+      }
       match /carePhotos/{pid} {
         allow read: if canSeeCare();
         allow create: if (isManager() || isCaseDoctor() || isCaseStaffNow())
@@ -402,9 +435,11 @@ service cloud.firestore {
       allow read: if isManager()
         || (signedIn() && resource.data.patientUid == request.auth.uid)
         || adminHas('canViewArchive');
-      allow create: if (isActivePatient() || isActiveStaff())
-        && request.resource.data.patientUid == request.auth.uid
-        && keepsThreeYears();
+      allow create: if ((isActivePatient() || isActiveStaff())
+          && request.resource.data.patientUid == request.auth.uid
+          && keepsThreeYears())
+        // بەڕێوەبەر: ڕەچەتەی پەسەندکراوی دکتۆر دەخاتە فایلەکانی نەخۆش
+        || (isManager() && keepsThreeYears());
       allow update: if (isManager() && changedOnly(['archived', 'archivedAt']))
         || (signedIn()
             && resource.data.patientUid == request.auth.uid

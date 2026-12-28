@@ -851,6 +851,31 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                       isDoctor: _isDoctor && c['careDoctorAccessUid'] == myId && status != CaseStatus.closed,
                       myName: widget.staffAccount?.name ?? '',
                     ),
+                  // ئاگادارکردنەوەی مەترسی، پرسیار و ڕەچەتەی دکتۆر، پوختەی کۆتایی
+                  if (_isManager || _isAdmin || _isDoctor || (_isStaff && !staffLocked)) ...[
+                    CareAlertsCard(caseId: widget.caseId),
+                    CareQuestionsSection(
+                      caseId: widget.caseId,
+                      c: c,
+                      canAsk: _isManager || (_isStaff && c['assignedStaffUid'] == myId && !widget.fromHistory),
+                      isDoctor: _isDoctor && c['careDoctorAccessUid'] == myId,
+                      myName: widget.staffAccount?.name ?? '',
+                    ),
+                    if (_isManager || _isAdmin || _isDoctor)
+                      PrescriptionsSection(
+                        caseId: widget.caseId,
+                        c: c,
+                        isManager: _isManager,
+                        isDoctor: _isDoctor && c['careDoctorAccessUid'] == myId && !widget.fromHistory,
+                        myName: widget.staffAccount?.name ?? '',
+                      ),
+                    DoctorSummarySection(
+                      caseId: widget.caseId,
+                      c: c,
+                      isDoctor: _isDoctor && c['careDoctorAccessUid'] == myId && !widget.fromHistory,
+                      myName: widget.staffAccount?.name ?? '',
+                    ),
+                  ],
                   if (_isManager && (c['careDoctorAccessUid'] ?? '').toString().isNotEmpty)
                     Card(
                       color: const Color(0xFFEFF6FF),
