@@ -25,6 +25,7 @@ import 'resident_screens.dart';
 import 'emergency_screens.dart';
 import 'contact_service.dart';
 import 'patient_extras.dart';
+import 'lab_screens.dart';
 
 enum CaseViewer { patient, manager, admin, staff, lab, doctor }
 
@@ -1064,22 +1065,33 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                           builder: (context, rs) {
                             final r = rs.data?.data();
                             if (r == null) return const SizedBox();
-                            final results = asStringMap(r['results']) ?? {};
                             return Padding(
                               padding: const EdgeInsets.only(top: 8),
                               child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   Text(AppLocalization.get('lab_results_label'), style: const TextStyle(fontWeight: FontWeight.bold, color: _teal)),
-                                  for (final e in results.entries) _row(e.key, e.value.toString()),
-                                  if ((r['note'] ?? '').toString().isNotEmpty) _row(AppLocalization.get('visit_note'), r['note'].toString()),
+                                  LabResultsView(
+                                    r: r,
+                                    forPatient: _isPatient,
+                                    hasSpecialist: (c['careDoctorAccessUid'] ?? '').toString().isNotEmpty,
+                                  ),
                                 ],
                               ),
                             );
                           },
                         ),
-                      // کارەکانی بەڕێوەبەر لە تاقیگە
-                      if (_can(AdminPerm.lab) && labStatus == LabStatus.managerReview)
+                      // نموونەی تاقیگە (ڕێگای نوێ: کۆدی نموونە)
+                      if (_isManager || _isAdmin)
+                        ManagerLabCard(
+                          caseId: widget.caseId,
+                          c: c,
+                          canAct: _can(AdminPerm.lab),
+                          realManager: _isRealManager,
+                          pickNurse: () => _pickStaff(title: tr('پەرستار بۆ دووبارە وەرگرتنی نموونە'), onlyRole: Catalog.roleNurse),
+                        ),
+                      // کارەکانی بەڕێوەبەر لە تاقیگە (فایلی کۆن بێ کۆدی نموونە)
+                      if (_can(AdminPerm.lab) && labStatus == LabStatus.managerReview && c['labSampleCode'] == null)
                         _actionButton(tr('پەسەندکردن و ناردن بۆ تاقیگە'), Icons.send, () => _sendToLab(c)),
                       if (_can(AdminPerm.lab) && labStatus == LabStatus.resultsReceived)
                         _actionButton(tr('پەسەندکردنی ئەنجامەکان'), Icons.fact_check, () => _run(() => FirebaseService.approveLabResults(widget.caseId), success: tr('ئەنجامەکان پەسەند کران ✓'))),

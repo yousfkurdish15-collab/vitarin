@@ -33,11 +33,24 @@ String nextMonthKey(String key) {
 }
 
 num paymentNet(Map<String, dynamic> p) => ((p['total'] as num?) ?? 0) - ((p['discount'] as num?) ?? 0);
+
+// پارەی فەحسی تاقیگە لە واسڵەکەدا (بۆ ستاف حیساب ناکرێت)
+num paymentLab(Map<String, dynamic> p) => ((p['items'] as List?) ?? const [])
+    .whereType<Map>()
+    .where((i) => i['source'] == 'lab')
+    .fold<num>(0, (s, i) => s + ((i['amount'] as num?) ?? 0));
+
+// بنەمای حەقی ستاف: واسڵ بێ پارەی فەحس، دوای داشکاندن
+num paymentBase(Map<String, dynamic> p) {
+  final b = paymentNet(p) - paymentLab(p);
+  return b < 0 ? 0 : b;
+}
 DateTime? tsDate(dynamic t) => t is Timestamp ? t.toDate() : null;
 
 class StaffMonth {
   int visits = 0;
   num income = 0; // کۆی واسڵەکان دوای داشکاندن
+  num base = 0; // بێ پارەی فەحس (بنەمای حەق)
   num discounts = 0;
 }
 
@@ -70,6 +83,12 @@ class AccountsService {
       ...defaultPercents,
       if (m is Map) for (final e in m.entries) e.key.toString(): (e.value as num?) ?? 0,
     };
+  }
+
+  static Future<num> sampleFee() async => ((await settings.get()).data()?['sampleFee'] as num?) ?? 0;
+  static Future<void> setSampleFee(num v) async {
+    await settings.set({'sampleFee': v}, SetOptions(merge: true));
+    await FirebaseService.audit('نرخی سەحب', '$v د');
   }
 
   static Future<void> setRolePercent(String role, num v) async {
@@ -128,6 +147,7 @@ class AccountsService {
     for (final p in pays.where((p) => inMonth(p, key))) {
       s.visits++;
       s.income += paymentNet(p);
+      s.base += paymentBase(p);
       s.discounts += (p['discount'] as num?) ?? 0;
     }
     return s;
@@ -302,8 +322,58 @@ class AccountsService {
   static Future<List<Map<String, dynamic>>> payrollMonth(String key) async =>
       (await payroll.where('month', isEqualTo: key).get()).docs.map((d) => {...d.data(), 'id': d.id}).toList();
 
+  // بەشی ستاف کە بەڕێوەبەر دەیداتێ ← لە خەرجییەکاندا دەردەکەوێت (kind: staffPay)
+  static Future<void> recordStaffPay({required String uid, required String name, required num amount, required String forMonth, String note = ''}) async {
+    if (amount <= 0) return;
+    final now = DateTime.now();
+    await expenses.add({
+      'amount': amount,
+      'category': 'حەقی ستاف',
+      'kind': 'staffPay',
+      'staffUid': uid,
+      'forMonth': forMonth,
+      'note': note.isEmpty ? name : '$name — $note',
+      'date': Timestamp.fromDate(now),
+      'month': monthKey(now),
+      'createdAt': FieldValue.serverTimestamp(),
+      'retainUntil': AppStore.retainUntilFromNow(),
+    });
+    await FirebaseService.notify(recipientUid: uid, title: '💰 بەشی خۆت پێدرا', body: '${amount.toStringAsFixed(0)} د');
+    await FirebaseService.audit('پێدانی بەشی ستاف', '$name ($forMonth): ${amount.toStringAsFixed(0)} د', targetId: uid);
+  }
+
+  static Future<num> staffPaidFor(String uid, String forMonth) async {
+    final q = await expenses.where('staffUid', isEqualTo: uid).get();
+    return q.docs.where((d) => d.data()['forMonth'] == forMonth).fold<num>(0, (s, d) => s + ((d.data()['amount'] as num?) ?? 0));
+  }
+
+  // بەشی ستاف لە بڕێک پارەی ڕادەستکراو (٪ لە بەشی بێ فەحس)
+  static Future<num> shareOfHandover(String uid, num amount) async {
+    final u = (await FirebaseService.users.doc(uid).get()).data() ?? const {};
+    final role = (u['staffRole'] ?? '').toString();
+    if (role == Catalog.roleAdmin || role == Catalog.roleLab || role == 'role_specialist') return 0;
+    final pays = await paymentsOfStaff(uid);
+    final net = pays.fold<num>(0, (s, p) => s + paymentNet(p));
+    final base = pays.fold<num>(0, (s, p) => s + paymentBase(p));
+    final pct = await percentOf(uid, role);
+    if (net <= 0) return 0;
+    return (amount * (base / net) * pct / 100).round();
+  }
+
+  // ڕادەستکردنی سەری مانگ بۆ کاری مانگی پێشووە
+  static String handoverMonth() {
+    final now = DateTime.now();
+    return now.day <= 10 ? prevMonthKey(monthKey(now)) : monthKey(now);
+  }
+
   static Future<void> markPaid(Map<String, dynamic> p) async {
     await payroll.doc(p['id'].toString()).update({'paid': true, 'paidAt': FieldValue.serverTimestamp()});
+    // ئەوەی پێشتر لە کاتی ڕادەستکردندا دراوە دووبارە تۆمار ناکرێت
+    final already = await staffPaidFor((p['uid'] ?? '').toString(), (p['month'] ?? '').toString());
+    final rest = ((p['net'] as num?) ?? 0) - already;
+    if (rest > 0) {
+      await recordStaffPay(uid: (p['uid'] ?? '').toString(), name: (p['name'] ?? '').toString(), amount: rest, forMonth: (p['month'] ?? '').toString(), note: 'پسوولەی مووچە');
+    }
     await FirebaseService.notify(recipientUid: (p['uid'] ?? '').toString(), title: '💰 حەقی مانگ پێدرا', body: '${p['month']}: ${((p['net'] as num?) ?? 0).toStringAsFixed(0)} د');
     await FirebaseService.audit('پێدانی حەقی ستاف', '${p['name'] ?? ''} (${p['month']}): ${((p['net'] as num?) ?? 0).toStringAsFixed(0)} د', targetId: (p['uid'] ?? '').toString());
   }
@@ -313,7 +383,7 @@ class AccountsService {
     final q = await FirebaseService.users.where('role', isEqualTo: 'staff').get();
     return q.docs
         .map((d) => UserAccount.fromMap(d.id, d.data()))
-        .where((u) => u.status == 'approved' && u.staffRole != Catalog.roleAdmin && u.staffRole != 'role_specialist')
+        .where((u) => u.status == 'approved' && u.staffRole != Catalog.roleAdmin && u.staffRole != 'role_specialist' && u.staffRole != Catalog.roleLab)
         .toList()
       ..sort((a, b) => a.name.compareTo(b.name));
   }
@@ -340,9 +410,10 @@ class AccountsService {
       income += paymentNet(p);
       discounts += (p['discount'] as num?) ?? 0;
       final uid = (p['staffUid'] ?? '').toString();
-      final s = byStaff.putIfAbsent(uid, () => {'name': (p['staffName'] ?? '').toString(), 'visits': 0, 'income': 0});
+      final s = byStaff.putIfAbsent(uid, () => {'name': (p['staffName'] ?? '').toString(), 'visits': 0, 'income': 0, 'base': 0});
       s['visits'] = (s['visits'] as int) + 1;
       s['income'] = (s['income'] as num) + paymentNet(p);
+      s['base'] = (s['base'] as num) + paymentBase(p);
       for (final it in (p['items'] as List?) ?? const []) {
         if (it is Map) {
           final n = (it['name'] ?? '').toString();
@@ -352,9 +423,9 @@ class AccountsService {
     }
     final batch = _db.batch();
     for (final u in staff) {
-      final s = byStaff.putIfAbsent(u.uid, () => {'name': u.name, 'visits': 0, 'income': 0});
+      final s = byStaff.putIfAbsent(u.uid, () => {'name': u.name, 'visits': 0, 'income': 0, 'base': 0});
       final pct = own[u.uid] ?? percents[u.staffRole] ?? 0;
-      final earned = ((s['income'] as num) * pct / 100).round();
+      final earned = ((s['base'] as num) * pct / 100).round();
       num bonus = 0, deduction = 0;
       for (final a in adj.where((a) => a['uid'] == u.uid)) {
         final v = (a['amount'] as num?) ?? 0;
@@ -384,7 +455,8 @@ class AccountsService {
         }, SetOptions(merge: true));
       }
     }
-    final expTotal = exps.fold<num>(0, (a, e) => a + ((e['amount'] as num?) ?? 0));
+    // حەقی ستاف کە لە خەرجییەکاندا تۆمار کراوە جارێکی تر ناژمێردرێت (لە «حەقی ستاف»دایە)
+    final expTotal = exps.where((e) => e['kind'] != 'staffPay').fold<num>(0, (a, e) => a + ((e['amount'] as num?) ?? 0));
     final byCategory = <String, num>{};
     for (final e in exps) {
       final c = (e['category'] ?? '').toString();

@@ -289,7 +289,7 @@ service cloud.firestore {
             && request.resource.data.get('labStatus', '') in [resource.data.get('labStatus', ''), 'manager_review']
             && changedOnly(['status', 'followUp', 'assignedStaffUid', 'assignedStaffName', 'currentVisitId',
                             'visitCount', 'lastVisitAt', 'updatedAt', 'medications', 'lastVitals',
-                            'labStatus', 'paymentsTotal', 'paymentsReceived', 'labTests',
+                            'labStatus', 'paymentsTotal', 'paymentsReceived', 'labTests', 'labSampleCode',
                             'patientTimeline', 'followUpRequested',
                             'carePlan', 'careClosedAt', 'doctorUntil', 'activeCare'])
             // ستاف ناتوانێت فایل چالاک بکات (تەنها بەڕێوەبەر)؛ پلان تەنها وەک داواکاری
@@ -584,6 +584,58 @@ service cloud.firestore {
     // ناوی فەحسەکان بۆ هەمووان؛ نرخ بۆ بەڕێوەبەر، ئادمین، تاقیگە و پەرستار — نەخۆش نا
     match /labTests/{id} {
       allow read: if signedIn();
+      allow write: if isManager();
+      // تاقیگە تەنها ئاستی ئاسایی و زانیاری نموونە دەنووسێت (نرخ لە labPrices و تەنها بەڕێوەبەر)
+      allow update: if staffRoleIn(['role_lab'])
+        && changedOnly(['unit', 'low', 'high', 'lowF', 'highF', 'critLow', 'critHigh',
+                        'sample', 'tube', 'prep', 'hours', 'refUpdatedAt', 'refUpdatedBy']);
+    }
+
+    // ================================================================ نموونەی تاقیگە
+    // تاقیگە ناوی نەخۆش نابینێت: تەنها کۆد، تەمەن، ڕەگەز و فەحسەکان
+    match /labSamples/{caseId} {
+      function sampleCase() {
+        return get(/databases/$(database)/documents/cases/$(caseId)).data;
+      }
+      function labAdmin() {
+        return adminHas('canLab');
+      }
+      allow read: if isManager() || labAdmin() || staffRoleIn(['role_lab'])
+        || (isActiveStaff() && (resource.data.takenByUid == request.auth.uid
+                                || resource.data.get('recollectUid', '') == request.auth.uid));
+      // پەرستاری ئەم سەردانە نموونە تۆمار دەکات
+      allow create: if isManager() || labAdmin()
+        || (isActiveStaff()
+            && sampleCase().assignedStaffUid == request.auth.uid
+            && sampleCase().get('type', '') == 'lab'
+            && request.resource.data.status == 'taken'
+            && request.resource.data.takenByUid == request.auth.uid
+            && request.resource.data.keys().hasOnly(['caseId', 'code', 'age', 'gender', 'tests', 'amount', 'status',
+                  'takenByUid', 'takenByName', 'takenAt', 'recollectCount', 'createdAt', 'retainUntil']));
+      allow update: if isManager() || labAdmin()
+        // پەرستار: گەیاندن بە تاقیگە
+        || (isActiveStaff()
+            && resource.data.takenByUid == request.auth.uid
+            && resource.data.status == 'taken'
+            && request.resource.data.status == 'delivered'
+            && changedOnly(['status', 'deliveredAt']))
+        // پەرستاری نێردراوە: دووبارە وەرگرتن (بێ پارە)
+        || (isActiveStaff()
+            && resource.data.get('recollectUid', '') == request.auth.uid
+            && resource.data.status == 'recollect'
+            && request.resource.data.status == 'delivered'
+            && request.resource.data.takenByUid == request.auth.uid
+            && changedOnly(['status', 'takenByUid', 'takenByName', 'takenAt', 'deliveredAt']))
+        // تاقیگە: وەرگرتن، ئەنجام، یان نموونەی خراپ
+        || (staffRoleIn(['role_lab'])
+            && resource.data.status in ['taken', 'delivered', 'received']
+            && request.resource.data.status in ['received', 'results', 'rejected']
+            && changedOnly(['status', 'receivedAt', 'labName', 'rows', 'note', 'photo', 'critical', 'resultsAt',
+                            'rejectReason', 'nurseFault', 'rejectedAt']));
+      allow delete: if isManager();
+    }
+    match /labPayouts/{id} {
+      allow read: if isManager() || staffRoleIn(['role_lab']);
       allow write: if isManager();
     }
     match /labPrices/{id} {

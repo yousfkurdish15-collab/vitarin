@@ -439,6 +439,18 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
     );
   }
 
+  // ئامادەکاری و کاتی ئەنجام (تاقیگە دەیاننووسێت؛ نرخ هەرگیز)
+  Widget? _testInfo(Map<String, dynamic>? d) {
+    if (d == null) return null;
+    final prep = (d['prep'] ?? '').toString();
+    final h = d['hours'];
+    final parts = [
+      if (prep.isNotEmpty) '⚠️ $prep',
+      if (h is num && h > 0) tr('ئەنجام دوای نزیکەی {0} کاتژمێر', [h.toString().replaceAll(RegExp(r'\.0$'), '')]),
+    ];
+    return parts.isEmpty ? null : Text(parts.join('\n'), style: const TextStyle(fontSize: 12));
+  }
+
   Widget _labList() {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: _testsStream,
@@ -460,6 +472,7 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
                 activeColor: _teal,
                 value: _selectedTests.contains(name),
                 title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold, color: _teal)),
+                subtitle: _testInfo(snapshot.data!.docs.where((d) => d.id == _testIdsByName[name]).firstOrNull?.data()),
                 onChanged: (v) => setState(() => v == true ? _selectedTests.add(name) : _selectedTests.remove(name)),
               ),
             ),

@@ -1376,6 +1376,12 @@ class FirebaseService {
     final staffUid = (visitData['staffUid'] ?? currentUid).toString();
     final meds = (visitData['medications'] as List?) ?? const [];
     final isLab = caseData['type'] == 'lab' && caseData['labStatus'] == LabStatus.requested;
+    String? sampleCode;
+    if (isLab) {
+      try {
+        sampleCode = (await _db.collection('labSamples').doc(caseId).get()).data()?['code']?.toString();
+      } catch (_) {}
+    }
 
     final batch = _db.batch();
     batch.update(visitsOf(caseId).doc(visitId), {
@@ -1422,6 +1428,7 @@ class FirebaseService {
       if (carePlan != null) 'followUpRequested': true,
       // تاقیگە: دوای وەرگرتنی خوێن، چاوەڕێی پەسەندی بەڕێوەبەر دەبێت
       if (isLab) 'labStatus': LabStatus.managerReview,
+      if (sampleCode != null) 'labSampleCode': sampleCode,
       if (isLab && visitData['labTests'] != null) 'labTests': visitData['labTests'],
     });
     if (total > 0 || received > 0) {

@@ -15,6 +15,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'accounts_service.dart';
 import 'app_store.dart';
 import 'catalog.dart';
+import 'lab_screens.dart';
 import 'tr.dart';
 
 const Color _teal = Color(0xFF2C7A7B);
@@ -94,6 +95,38 @@ Future<bool> _confirm(BuildContext context, String title, String body) async =>
 Future<void> _downloadCsv(String name, List<List<Object?>> rows) async {
   final uri = Uri.dataFromString(AccountsService.csv(rows), mimeType: 'text/csv', encoding: utf8);
   await launchUrl(uri, webOnlyWindowName: name);
+}
+
+// بەڕێوەبەر: دوای وەرگرتنی پارە، بەشی ستافەکە ڕاستەوخۆ دەدرێت ← لە خەرجییەکاندا تۆمار دەبێت
+Future<void> payShareDialog(BuildContext context, String uid, String name, num share) async {
+  final c = TextEditingController(text: share.toStringAsFixed(0));
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (dc) => AlertDialog(
+      title: Text(tr('پێدانی بەشی ستاف')),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(tr('بەشی {0} ئێستا دەدەیتێ؟ لە خەرجییەکاندا تۆمار دەکرێت.', [name])),
+        const SizedBox(height: 8),
+        TextField(controller: c, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('بڕ (دینار)'), border: const OutlineInputBorder())),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dc, false), child: Text(tr('دواتر'))),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(backgroundColor: _green),
+          onPressed: () => Navigator.pop(dc, true),
+          child: Text(tr('پێدرا'), style: const TextStyle(color: Colors.white)),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  final v = num.tryParse(AppStore.normalizeDigits(c.text.trim())) ?? 0;
+  try {
+    await AccountsService.recordStaffPay(uid: uid, name: name, amount: v, forMonth: AccountsService.handoverMonth(), note: 'لە کاتی ڕادەستکردن');
+    if (context.mounted) _snack(context, tr('تۆمار کرا لە خەرجییەکان ✓'));
+  } catch (e) {
+    if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+  }
 }
 
 // ================================================================ «حسابی من» (ستاف یان ئادمین)
@@ -250,7 +283,7 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
     final adj = d.adjust.where((a) => a['month'] == key).toList();
     final bonus = adj.where((a) => ((a['amount'] as num?) ?? 0) > 0).fold<num>(0, (s, a) => s + (a['amount'] as num));
     final ded = adj.where((a) => ((a['amount'] as num?) ?? 0) < 0).fold<num>(0, (s, a) => s - (a['amount'] as num));
-    final earned = (mo.income * d.percent / 100).round();
+    final earned = (mo.base * d.percent / 100).round();
     return [
       Row(children: [
         _stat(tr('ئەمڕۆ'), '$today', _teal),
@@ -266,6 +299,7 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
             Text(tr('حەقی ئەم مانگە ({0})', [_monthLabel(key)]), style: const TextStyle(fontWeight: FontWeight.bold)),
             const Divider(),
             _row(tr('کۆی واسڵەکانم'), _m(mo.income)),
+            if (mo.income - mo.base > 0) _row(tr('پارەی فەحس (بۆ تاقیگە، حیساب ناکرێت)'), _m(mo.income - mo.base), color: Colors.grey),
             _row(tr('ڕێژەی من'), '${d.percent}%'),
             _row(tr('حەق'), _m(earned)),
             if (bonus > 0) _row(tr('پاداشت'), '+${_m(bonus)}', color: _green),
@@ -330,6 +364,10 @@ class _MyData {
   num balance = 0;
   num pending = 0;
   num percent = 0;
+  num get baseRatio {
+    final net = pays.fold<num>(0, (s, p) => s + paymentNet(p));
+    return net <= 0 ? 1 : pays.fold<num>(0, (s, p) => s + paymentBase(p)) / net;
+  }
 }
 
 // ================================================================ داواکارییەکانی ڕادەستکردن (بۆ بەڕێوەبەر یان ئادمین)
@@ -372,6 +410,10 @@ class _CashRequestsListState extends State<CashRequestsList> {
                     try {
                       await AccountsService.receive(m, widget.byName);
                       if (context.mounted) _snack(context, tr('وەرگیرا ✓'));
+                      if (widget.toUid == AccountsService.managerId && m['fromKind'] == 'staff' && context.mounted) {
+                        final share = await AccountsService.shareOfHandover((m['fromUid'] ?? '').toString(), (m['amount'] as num?) ?? 0);
+                        if (share > 0 && context.mounted) await payShareDialog(context, (m['fromUid'] ?? '').toString(), (m['fromName'] ?? '').toString(), share);
+                      }
                       widget.onChanged?.call();
                     } catch (e) {
                       if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
@@ -401,6 +443,11 @@ class AccountsScreen extends StatelessWidget {
           backgroundColor: _teal,
           foregroundColor: Colors.white,
           actions: [
+            IconButton(
+              tooltip: tr('حسابی تاقیگە'),
+              icon: const Icon(Icons.biotech),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LabAccountScreen(manager: true))),
+            ),
             IconButton(
               tooltip: tr('ڕێژەی حەقی ستاف'),
               icon: const Icon(Icons.percent),
@@ -453,7 +500,10 @@ class _HoldersTabState extends State<_HoldersTab> {
         'kind': 'staff',
         'balance': AccountsService.staffBalance(p, o),
         'month': AccountsService.monthOf(p, key),
-        'percent': own[u.uid] ?? roles[u.staffRole] ?? 0,
+        'percent': (own[u.uid] ?? roles[u.staffRole] ?? 0) *
+            (p.fold<num>(0, (s, x) => s + paymentNet(x)) <= 0
+                ? 1
+                : p.fold<num>(0, (s, x) => s + paymentBase(x)) / p.fold<num>(0, (s, x) => s + paymentNet(x))),
       });
     }
     for (final u in admins) {
@@ -985,6 +1035,23 @@ class _PercentsScreenState extends State<_PercentsScreen> {
             Text(tr('ڕێژەی سەدی لە کۆی واسڵی هەر سەردانێک (دوای داشکاندن). دەتوانیت بۆ هەر ستافێک بە جیا لە حسابەکەیدا بیگۆڕیت. ئادمین و دکتۆری پسپۆڕ ناژمێردرێن.'),
                 style: const TextStyle(color: Colors.grey)),
             const SizedBox(height: 8),
+            FutureBuilder<num>(
+              future: AccountsService.sampleFee(),
+              builder: (context, fee) => Card(
+                child: ListTile(
+                  leading: const Icon(Icons.bloodtype, color: Colors.red),
+                  title: Text(tr('نرخی سەحب (وەرگرتنی نموونە)')),
+                  subtitle: Text(tr('لە هەر فایلێکی فەحسدا خۆکار دەچێتە واسڵ؛ پارەی فەحس بۆ پەرستار حیساب ناکرێت.')),
+                  trailing: Text(_m(fee.data ?? 0), style: const TextStyle(fontWeight: FontWeight.bold, color: _teal)),
+                  onTap: () async {
+                    final v = await _askNumber(context, tr('نرخی سەحب'), label: tr('بڕ (دینار)'), initial: '${fee.data ?? 0}');
+                    if (v == null || v < 0) return;
+                    await AccountsService.setSampleFee(v);
+                    setState(() {});
+                  },
+                ),
+              ),
+            ),
             for (final e in roles.entries)
               Card(
                 child: ListTile(
@@ -1010,11 +1077,12 @@ class _SplitCard extends StatelessWidget {
   final num balance;
   final num percent;
   final String role;
-  const _SplitCard({required this.balance, required this.percent, required this.role});
+  final num baseRatio; // بەشی بێ فەحس لە پارەکە
+  const _SplitCard({required this.balance, required this.percent, required this.role, this.baseRatio = 1});
 
   @override
   Widget build(BuildContext context) {
-    final staff = (balance * percent / 100).round();
+    final staff = (balance * baseRatio * percent / 100).round();
     final app = balance - staff;
     final who = role == Catalog.roleNurse
         ? tr('پەرستار')
@@ -1164,10 +1232,12 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
                         ? null
                         : () async {
                             if (!await _confirm(context, tr('وەرگرتنی پارە'), tr('هەموو پارەکەی ({0}) لە {1} وەرت گرت؟ حسابەکەی سفر دەبێتەوە.', [_m(d.balance), widget.user.name]))) return;
+                            final share = widget.admin ? 0 : (d.balance * d.baseRatio * d.percent / 100).round();
                             await _run(
                                 () => AccountsService.receiveAll(
                                     fromUid: widget.user.uid, fromName: widget.user.name, fromKind: widget.admin ? 'admin' : 'staff', amount: d.balance),
                                 tr('وەرگیرا ✓ حسابەکەی سفر بووەوە.'));
+                            if (mounted && share > 0) await payShareDialog(context, widget.user.uid, widget.user.name, share);
                           },
                     icon: const Icon(Icons.call_received, color: Colors.white),
                     label: Text(tr('وەرگرتنی پارە'), style: const TextStyle(color: Colors.white)),
@@ -1175,7 +1245,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
                 ]),
               ),
             ),
-            if (!widget.admin) _SplitCard(balance: d.balance, percent: d.percent, role: widget.user.staffRole),
+            if (!widget.admin) _SplitCard(balance: d.balance, percent: d.percent, role: widget.user.staffRole, baseRatio: d.baseRatio),
             if (!widget.admin) ..._staffSections(d),
             if (widget.admin) ...[
               Text(tr('پارەی وەرگیراو لە ستاف'), style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -1199,7 +1269,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
       ..sort((a, b) => (tsDate(b['createdAt'])?.millisecondsSinceEpoch ?? 0).compareTo(tsDate(a['createdAt'])?.millisecondsSinceEpoch ?? 0));
     final bonus = adj.where((a) => ((a['amount'] as num?) ?? 0) > 0).fold<num>(0, (s, a) => s + (a['amount'] as num));
     final ded = adj.where((a) => ((a['amount'] as num?) ?? 0) < 0).fold<num>(0, (s, a) => s - (a['amount'] as num));
-    final earned = (mo.income * d.percent / 100).round();
+    final earned = (mo.base * d.percent / 100).round();
     return [
       Card(
         child: ListTile(
@@ -1221,6 +1291,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
           child: Column(children: [
             _row(tr('سەردان'), '${mo.visits}'),
             _row(tr('کۆی واسڵەکان'), _m(mo.income)),
+            if (mo.income - mo.base > 0) _row(tr('پارەی فەحس (بۆ تاقیگە، حیساب ناکرێت)'), _m(mo.income - mo.base), color: Colors.grey),
             if (mo.discounts > 0) _row(tr('داشکاندن'), _m(mo.discounts), color: Colors.red),
             _row(tr('حەق ({0}%)', [d.percent]), _m(earned)),
             _row(tr('پاداشت'), '+${_m(bonus)}', color: _green),

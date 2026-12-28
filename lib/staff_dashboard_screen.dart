@@ -23,6 +23,7 @@ import 'patient_private_screens.dart';
 import 'admin_screens.dart';
 import 'admin_service.dart';
 import 'accounts_screens.dart';
+import 'lab_screens.dart';
 import 'resident_service.dart';
 import 'resident_screens.dart';
 
@@ -234,9 +235,14 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           tabs.add(Tab(icon: Icon(Icons.medical_information), text: tr('فایلە پەیوەستەکانم')));
           views.add(DoctorCasesList(account: widget.account));
         }
+        // ئەکاونتی تاقیگە: تەنها نموونەکان (بە کۆد)، ئاستی ئاسایی و حسابی تاقیگە
         if (_isLabRole) {
-          tabs.add(Tab(icon: Icon(Icons.science), text: tr('تاقیگە')));
-          views.add(_caseList(() => FirebaseService.streamLabCasesOf(widget.account.uid), lab: true));
+          tabs
+            ..clear()
+            ..add(Tab(icon: Icon(Icons.science), text: tr('تاقیگە')));
+          views
+            ..clear()
+            ..add(LabHome(account: widget.account));
         }
 
         return DefaultTabController(
@@ -255,7 +261,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                   staffAccount: widget.account,
                 ),
                 StaffDutyButton(account: widget.account),
-                if (widget.account.staffRole != CareService.roleSpecialist)
+                if (widget.account.staffRole != CareService.roleSpecialist && !_isLabRole)
                   IconButton(
                     icon: const Icon(Icons.account_balance_wallet),
                     tooltip: tr('حسابی من'),
@@ -284,6 +290,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               children: [
                 EmergencyBanner(create: () => ContactService.streamStaffEmergencies(widget.account.uid), staff: widget.account),
                 _lateNotesBanner(),
+                if (!_isLabRole) NurseSamplesBanner(account: widget.account),
                 Expanded(child: tabs.length > 1 ? TabBarView(children: views) : views.first),
               ],
             ),

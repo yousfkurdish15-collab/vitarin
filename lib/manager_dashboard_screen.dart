@@ -6,6 +6,7 @@ import 'admin_screens.dart';
 import 'admin_service.dart';
 import 'accounts_service.dart';
 import 'accounts_screens.dart';
+import 'lab_screens.dart';
 import 'resident_service.dart';
 import 'resident_screens.dart';
 import 'manager_settings_screen.dart';
@@ -211,6 +212,7 @@ class ManagerDashboardScreen extends StatelessWidget {
           EmergencyBanner(create: ContactService.streamActiveEmergencies, byName: tr('بەڕێوەبەر'), manager: true),
           const NoDutyBanner(),
           const NoResidentBanner(),
+          const LabDelayBanner(),
           Expanded(
             child: TabBarView(
               children: [
@@ -280,6 +282,7 @@ extension _AdminDashboard on ManagerDashboardScreen {
         if (AdminMode.can(AdminPerm.emergency)) EmergencyBanner(create: ContactService.streamActiveEmergencies, byName: a.name),
         if (AdminMode.can(AdminPerm.onDuty)) const NoDutyBanner(),
         if (AdminMode.can(AdminPerm.onDuty)) const NoResidentBanner(),
+        if (AdminMode.can(AdminPerm.lab)) const LabDelayBanner(),
         Expanded(
           child: cases
               ? _CasesTab()

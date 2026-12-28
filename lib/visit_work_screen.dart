@@ -26,6 +26,8 @@ import 'care_screens.dart';
 import 'patient_extras.dart';
 import 'resident_service.dart';
 import 'resident_screens.dart';
+import 'accounts_service.dart';
+import 'lab_screens.dart';
 
 Color _teal = Color(0xFF2C7A7B);
 
@@ -110,6 +112,8 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
   };
 
   bool get _isLabCase => widget.caseData['type'] == 'lab';
+  bool get _isRecollect => _visit['recollect'] == true; // دووبارە وەرگرتنی نموونە: بێ پارە
+  num _sampleFee = 0; // نرخی سەحب (بەڕێوەبەر دیاری دەکات)
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _labTestsStream = FirebaseService.streamLabTests();
 
   num get _billTotal => _bill.fold<num>(0, (s, l) => s + _num(l.amount.text));
@@ -149,6 +153,8 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
         final id = i < testIds.length ? testIds[i].toString() : '';
         _addLine(names[i].toString(), _labPrices[id] ?? 0, source: 'lab', refId: id.isEmpty ? names[i].toString() : id);
       }
+      // پارەی سەحب بۆ پەرستار (پارەی فەحس بۆ تاقیگەیە)
+      if (names.isNotEmpty) _addLine('وەرگرتنی نموونە (سەحب)', _sampleFee, source: 'sample', refId: 'sample');
     }
     for (final pid in _procedures.keys) {
       _addLine(Catalog.nameOf(Catalog.procedures, pid, 'ku'), _servicePrices[pid] ?? 0, source: 'procedure', refId: pid);
@@ -206,6 +212,10 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
       final prices = await Future.wait([FirebaseService.loadServicePrices(), FirebaseService.loadLabPrices()]);
       _servicePrices = prices[0];
       _labPrices = prices[1];
+      try {
+        final cfg = (await AccountsService.settings.get()).data();
+        _sampleFee = (cfg?['sampleFee'] as num?) ?? 0;
+      } catch (_) {}
       final bill = await FirebaseService.loadBilling(widget.caseId, widget.visitId);
       if (bill != null) {
         for (final i in (bill['items'] as List?) ?? const []) {
@@ -596,6 +606,42 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
     }
   }
 
+  // دووبارە وەرگرتنی نموونە: هیچ پارە و واسڵێک نییە
+  Widget _recollectView() => Scaffold(
+        backgroundColor: const Color(0xFFF8F9FA),
+        appBar: AppBar(backgroundColor: _teal, title: Text('${widget.caseData['patientName']}')),
+        body: ListView(padding: const EdgeInsets.all(14), children: [
+          Card(
+            color: Colors.orange.shade50,
+            child: ListTile(
+              leading: const Icon(Icons.replay, color: Colors.orange),
+              title: Text(tr('دووبارە وەرگرتنی نموونە — بێ پارە و بێ واسڵ')),
+            ),
+          ),
+          AllergyBanner(widget.caseData['allergies']),
+          OpenMapButton((widget.caseData['location'] ?? '').toString()),
+          LabSampleCard(
+            caseId: widget.caseId,
+            c: widget.caseData,
+            staffName: (_visit['staffName'] ?? widget.staff?.name ?? '').toString(),
+            recollectVisit: true,
+            onRecollected: _finishRecollect,
+          ),
+        ]),
+      );
+
+  Future<void> _finishRecollect() async {
+    await FirebaseService.closeVisit(
+      caseId: widget.caseId,
+      visitId: widget.visitId,
+      caseData: widget.caseData,
+      visitData: _visit,
+      billing: {'items': const [], 'received': 0, 'method': 'none', 'note': 'دووبارە وەرگرتنی نموونە', 'receiptNo': ''},
+      note: tr('دووبارە وەرگرتنی نموونە'),
+    );
+    if (mounted) Navigator.pop(context, true);
+  }
+
   Future<String?> _askLateReason() {
     final c = TextEditingController();
     String? error;
@@ -637,6 +683,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
   @override
   Widget build(BuildContext context) {
     final inPayment = _stage == VisitStage.payment;
+    if (!_loading && _isRecollect) return _recollectView();
     final deadline = _visit['closeDeadline'];
     final minutesLeft = deadline is Timestamp ? deadline.toDate().difference(DateTime.now()).inMinutes : null;
 
@@ -698,6 +745,8 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                     ),
                   ResidentToolsCard(caseId: widget.caseId, visitId: widget.visitId, c: widget.caseData, visit: _visit, staff: widget.staff),
                 ],
+                if (_isLabCase)
+                  LabSampleCard(caseId: widget.caseId, c: widget.caseData, staffName: (_visit['staffName'] ?? widget.staff?.name ?? '').toString()),
                 _title(tr('پێوانە بنەڕەتییەکانی جەستە'), Icons.monitor_heart),
                 for (final e in _vitals.entries)
                   Padding(

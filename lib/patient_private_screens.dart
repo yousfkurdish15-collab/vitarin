@@ -5,6 +5,7 @@ import 'app_store.dart';
 import 'firebase_service.dart';
 import 'case_detail_screen.dart';
 import 'tr.dart';
+import 'lab_screens.dart';
 import 'package:image_picker/image_picker.dart';
 import 'file_screen.dart';
 
@@ -147,11 +148,19 @@ class _PatientLabResultsScreenState extends State<PatientLabResultsScreen> {
                 const SizedBox(height: 10),
                 if (docs.isNotEmpty) Text(tr('✅ ئەنجامە ئامادەکان'), style: const TextStyle(fontWeight: FontWeight.bold, color: _teal)),
               ],
+              // خشتەی بەراورد بۆ هەر کەسێک (خۆی یان ئەندامی خێزان)
+              for (final name in {for (final d in docs) (d.data()['patientName'] ?? '').toString()})
+                Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if ({for (final d in docs) d.data()['patientName']}.length > 1)
+                    Padding(padding: const EdgeInsets.only(top: 6), child: Text(name, style: const TextStyle(fontWeight: FontWeight.bold))),
+                  LabTrendTable(caseIds: [for (final d in docs) if ((d.data()['patientName'] ?? '').toString() == name) d.id]),
+                ]),
               for (final d in docs)
                 Card(
                   child: ListTile(
-                    leading: const Icon(Icons.biotech, color: _teal),
-                    title: Text(((d.data()['labTests'] as List?) ?? const []).join('، '), style: const TextStyle(fontWeight: FontWeight.bold)),
+                    leading: Icon(d.data()['labAbnormal'] == true ? Icons.warning_amber : Icons.biotech, color: d.data()['labAbnormal'] == true ? Colors.red : _teal),
+                    title: Text(((d.data()['labTests'] as List?) ?? const []).join('، '),
+                        style: TextStyle(fontWeight: FontWeight.bold, color: d.data()['labAbnormal'] == true ? Colors.red : null)),
                     subtitle: Text(AppStore.formatTimestamp(d.data()['updatedAt'] ?? d.data()['createdAt'])),
                     trailing: const Icon(Icons.chevron_left),
                     onTap: () => Navigator.push(
