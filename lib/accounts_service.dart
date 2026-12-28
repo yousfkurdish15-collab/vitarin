@@ -57,10 +57,10 @@ class AccountsService {
   static DocumentReference<Map<String, dynamic>> get settings => _db.collection('payConfig').doc('roles'); // تەنها ستاف و بەڕێوەبەر
 
   // ---------------------------------------------------------------- ڕێژەی سەدی
+  // بڕیاری خاوەن پڕۆژە: پەرستار ٣٠٪، دکتۆر ٤٠٪؛ تاقیگە دواتر (لەگەڵ تاقیگەکە ڕێک دەکەون)
   static const Map<String, num> defaultPercents = {
-    Catalog.roleNurse: 40,
-    'role_resident': 50,
-    Catalog.roleLab: 30,
+    Catalog.roleNurse: 30,
+    'role_resident': 40,
   };
 
   static Future<Map<String, num>> rolePercents() async {
@@ -479,7 +479,7 @@ class AccountsService {
   }
 
   // ---------------------------------------------------------------- خەرجییەکان
-  static const List<String> expenseCategories = ['کەرەستەی پزیشکی', 'هاتوچۆ و سووتەمەنی', 'کرێ', 'ئینتەرنێت و تەلەفۆن', 'ڕیکلام', 'شتی تر'];
+  static const List<String> expenseCategories = ['مووچەی ئادمین', 'کەرەستەی پزیشکی', 'هاتوچۆ و سووتەمەنی', 'کرێ', 'ئینتەرنێت و تەلەفۆن', 'ڕیکلام', 'شتی تر'];
 
   static Future<void> addExpense({required num amount, required String category, required String note, required DateTime date, Uint8List? photo}) async {
     final key = monthKey(date);

@@ -442,6 +442,8 @@ class _HoldersTabState extends State<_HoldersTab> {
     final staff = await AccountsService.payStaff();
     final admins = await AccountsService.admins();
     final key = monthKey(DateTime.now());
+    final roles = await AccountsService.rolePercents();
+    final own = {for (final d in (await AccountsService.staffPay.get()).docs) d.id: d.data()['percent'] as num?};
     final out = <Map<String, dynamic>>[];
     for (final u in staff) {
       final p = pays.where((x) => x['staffUid'] == u.uid).toList();
@@ -451,6 +453,7 @@ class _HoldersTabState extends State<_HoldersTab> {
         'kind': 'staff',
         'balance': AccountsService.staffBalance(p, o),
         'month': AccountsService.monthOf(p, key),
+        'percent': own[u.uid] ?? roles[u.staffRole] ?? 0,
       });
     }
     for (final u in admins) {
@@ -492,7 +495,8 @@ class _HoldersTabState extends State<_HoldersTab> {
                   title: Text((p['user'] as UserAccount).name),
                   subtitle: Text(p['kind'] == 'admin'
                       ? tr('ئادمین')
-                      : tr('{0} · ئەم مانگە: {1} سەردان', [Catalog.nameOf(Catalog.staffRoles, (p['user'] as UserAccount).staffRole, 'ku'), (p['month'] as StaffMonth).visits])),
+                      : '${tr('{0} · ئەم مانگە: {1} سەردان', [Catalog.nameOf(Catalog.staffRoles, (p['user'] as UserAccount).staffRole, 'ku'), (p['month'] as StaffMonth).visits])}'
+                          '${(p['balance'] as num) > 0 ? '\n${tr('٪{0} بۆ ستاف: {1} · ٪{2} بۆ ئەپەکە: {3}', [p['percent'], _m(((p['balance'] as num) * (p['percent'] as num) / 100).round()), 100 - (p['percent'] as num), _m((p['balance'] as num) - ((p['balance'] as num) * (p['percent'] as num) / 100).round())])}' : ''}'),
                   trailing: Text(_m(p['balance'] as num),
                       style: TextStyle(fontWeight: FontWeight.bold, color: (p['balance'] as num) > 0 ? Colors.orange.shade800 : _green)),
                   onTap: () async {
@@ -985,7 +989,7 @@ class _PercentsScreenState extends State<_PercentsScreen> {
               Card(
                 child: ListTile(
                   title: Text(e.value),
-                  trailing: Text('${p[e.key] ?? 0}%', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _teal)),
+                  trailing: Text(p[e.key] == null ? tr('دیاری نەکراوە') : '${p[e.key]}%', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _teal)),
                   onTap: () async {
                     final v = await _askNumber(context, e.value, label: tr('ڕێژە (%)'), initial: '${p[e.key] ?? 0}');
                     if (v == null || v < 0 || v > 100) return;
@@ -996,6 +1000,42 @@ class _PercentsScreenState extends State<_PercentsScreen> {
               ),
           ]);
         },
+      ),
+    );
+  }
+}
+
+// بەڕێوەبەر: دابەشبوونی پارەی لای ستاف — ٪ بۆ ستاف و ٪ بۆ ئەپەکە
+class _SplitCard extends StatelessWidget {
+  final num balance;
+  final num percent;
+  final String role;
+  const _SplitCard({required this.balance, required this.percent, required this.role});
+
+  @override
+  Widget build(BuildContext context) {
+    final staff = (balance * percent / 100).round();
+    final app = balance - staff;
+    final who = role == Catalog.roleNurse
+        ? tr('پەرستار')
+        : role == 'role_resident'
+            ? tr('دکتۆر')
+            : Catalog.nameOf(Catalog.staffRoles, role, 'ku');
+    Widget side(String title, num v, Color c) => Expanded(
+          child: Column(children: [
+            Text(title, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: c), textAlign: TextAlign.center),
+            const SizedBox(height: 4),
+            Text(_m(v), style: TextStyle(fontSize: 15, color: c)),
+          ]),
+        );
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        child: Row(children: [
+          side(tr('٪{0} بۆ {1}', [percent, who]), staff, _teal),
+          Container(width: 1, height: 44, color: Colors.grey.shade300),
+          side(tr('٪{0} بۆ ئەپەکە', [100 - percent]), app, _green),
+        ]),
       ),
     );
   }
@@ -1135,6 +1175,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
                 ]),
               ),
             ),
+            if (!widget.admin) _SplitCard(balance: d.balance, percent: d.percent, role: widget.user.staffRole),
             if (!widget.admin) ..._staffSections(d),
             if (widget.admin) ...[
               Text(tr('پارەی وەرگیراو لە ستاف'), style: const TextStyle(fontWeight: FontWeight.bold)),

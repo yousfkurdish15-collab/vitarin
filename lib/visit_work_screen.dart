@@ -932,11 +932,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                     Expanded(child: Text(tr('💵 کاش — هەموو بڕەکە وەردەگیرێت: {0} دینار', [_billTotal.toStringAsFixed(0)]))),
                   ]),
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(tr('ئەگەر نەخۆش پارەی نەبوو، بە تەلەفۆن بەڕێوەبەر ئاگادار بکەرەوە؛ بەڵام واسڵ دەربکە و فایلەکە دابخە.'),
-                      style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                ),
+
                 const SizedBox(height: 8),
                 TextField(
                   controller: _paymentNoteController,
