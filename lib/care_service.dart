@@ -354,15 +354,32 @@ class CareService {
       // تەنها بەرزی (سەرووی 235)؛ نزمی پەرستار خۆی چارەسەری دەکات
       if (sugar > 235) out.add('شەکری بەرز $sugar');
     }
+    // لێدانی دڵ: 118 و سەرەوە، یان خوار 50
     final pulse = _n(vitals['pulse']);
-    if (pulse != null && pulse > 0 && (pulse > 120 || pulse < 50)) out.add('لێدانی دڵ $pulse');
-    final spo2 = _n(vitals['spo2']);
-    if (spo2 != null && spo2 > 0 && spo2 < 92) out.add('ئۆکسجینی نزم $spo2%');
-    final resp = _n(vitals['resp']);
-    if (resp != null && resp > 0 && (resp > 28 || resp < 10)) out.add('هەناسەدان $resp');
-    final temp = _n(vitals['temp']);
-    if (temp != null && temp > 0 && (temp >= 39 || temp <= 35)) out.add('پلەی گەرمی $temp°');
+    if (pulse != null && pulse > 0) {
+      if (pulse >= 118) out.add('لێدانی دڵی بەرز $pulse');
+      if (pulse < 50) out.add('لێدانی دڵی نزم $pulse');
+    }
+    // بڕیاری خاوەن: ئاگادارکردنەوە تەنها بۆ فشار، شەکر و لێدانی دڵ؛ ئەوانی تر تەنها بە سوور دەردەکەون
     return out;
+  }
+
+  // ژمارەی ناڕێک (بۆ پیشاندان بە سوور) — هەموو پێوانەکان
+  static bool isAbnormal(String key, dynamic value) {
+    final v = (value ?? '').toString().trim();
+    if (v.isEmpty) return false;
+    if (key == 'bp' || key == 'sugar' || key == 'pulse') return vitalDangers({key: v}).isNotEmpty;
+    final n = _n(v);
+    if (n == null || n <= 0) return false;
+    switch (key) {
+      case 'spo2':
+        return n < 92;
+      case 'resp':
+        return n > 28 || n < 10;
+      case 'temp':
+        return n >= 39 || n <= 35;
+    }
+    return false;
   }
 
   static Future<void> raiseAlert({
@@ -505,14 +522,37 @@ class CareService {
   }
 
   // ---------------------------------------------------------------- پوختەی کۆتایی دکتۆر
+  // دکتۆر (ئارەزوومەندانە) ← چاوەڕێی ڕەزامەندی بەڕێوەبەر
   static Future<void> saveDoctorSummary(String caseId, Map<String, dynamic> c, String text, String byName) async {
     await _case(caseId).update({
-      'doctorSummary': text,
-      'doctorSummaryBy': byName,
-      'doctorSummaryAt': FieldValue.serverTimestamp(),
+      'doctorSummaryDraft': text,
+      'doctorSummaryDraftBy': byName,
+      'doctorSummaryDraftAt': FieldValue.serverTimestamp(),
     });
-    await FirebaseService.activity('پوختەی کۆتایی دکتۆر', '${c['patientName'] ?? ''} · د. $byName', caseId: caseId);
-    await FirebaseService.notify(audience: 'managers', title: 'دکتۆر پوختەی کۆتایی نووسی', body: '${c['patientName'] ?? ''} · د. $byName', caseId: caseId);
+    await FirebaseService.activity('پوختەی کۆتایی دکتۆر (داواکاری)', '${c['patientName'] ?? ''} · د. $byName', caseId: caseId);
+    await FirebaseService.notify(audience: 'managers', title: 'پوختەی کۆتایی دکتۆر چاوەڕێی ڕەزامەندی تۆیە', body: '${c['patientName'] ?? ''} · د. $byName', caseId: caseId);
+  }
+
+  static Future<void> decideDoctorSummary(String caseId, Map<String, dynamic> c, bool approve) async {
+    await _case(caseId).update({
+      if (approve) ...{
+        'doctorSummary': c['doctorSummaryDraft'] ?? '',
+        'doctorSummaryBy': c['doctorSummaryDraftBy'] ?? '',
+        'doctorSummaryAt': FieldValue.serverTimestamp(),
+      },
+      'doctorSummaryDraft': FieldValue.delete(),
+      'doctorSummaryDraftBy': FieldValue.delete(),
+      'doctorSummaryDraftAt': FieldValue.delete(),
+    });
+    final doctorUid = (c['careDoctorAccessUid'] ?? c['careDoctorUid'] ?? '').toString();
+    if (doctorUid.isNotEmpty) {
+      await FirebaseService.notify(
+        recipientUid: doctorUid,
+        title: approve ? 'پوختەکەت پەسەند کرا' : 'پوختەکەت ڕەتکرایەوە',
+        body: '${c['patientName'] ?? ''}',
+        caseId: caseId,
+      );
+    }
   }
 
   // ---------------------------------------------------------------- دکتۆر نەخۆش زیاد دەکات (بە ژمارەی مۆبایل)
@@ -678,7 +718,7 @@ class CareService {
     if (doctorUid.isNotEmpty) {
       await FirebaseService.notify(
         recipientUid: doctorUid,
-        title: 'پەیوەندی فایلێک کۆتایی هات — تکایە پوختەی کۆتایی بنووسە',
+        title: 'پەیوەندی فایلێک کۆتایی هات',
         body: '${c['patientName'] ?? ''} — $doctorHoursAfterClose کاتژمێری تر دەیبینیت',
         caseId: caseId,
       );

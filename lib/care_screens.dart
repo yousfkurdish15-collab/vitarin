@@ -1452,12 +1452,12 @@ class DailyReportSection extends StatelessWidget {
             if (vit is! Map) continue;
             final parts = [
               for (final e in vitalShortLabels.entries)
-                if ((vit[e.key] ?? '').toString().isNotEmpty) '${e.value}: ${vit[e.key]}',
+                if ((vit[e.key] ?? '').toString().isNotEmpty) '${CareService.isAbnormal(e.key, vit[e.key]) ? '🔴' : ''}${e.value}: ${vit[e.key]}',
             ];
             if (parts.isEmpty) continue;
             final at = _toDate(v.data()['closedAt']) ?? _toDate(v.data()['respondedAt']) ?? _toDate(v.data()['dispatchedAt']);
             if (at == null) continue;
-            final danger = CareService.vitalDangers(vit).isNotEmpty;
+            final danger = vit.entries.any((e) => CareService.isAbnormal(e.key.toString(), e.value));
             days.putIfAbsent(_dayKey(at), () => []).add((at, danger, '${danger ? '🚨' : '🩺'} ${parts.join(' · ')} — ${v.data()['staffName'] ?? ''}'));
           }
           if (days.isEmpty) return Padding(padding: const EdgeInsets.all(8), child: Text(tr('هێشتا هیچ شتێک تۆمار نەکراوە.'), style: const TextStyle(color: Colors.grey)));
@@ -1800,15 +1800,16 @@ class DoctorSummarySection extends StatelessWidget {
   final String caseId;
   final Map<String, dynamic> c;
   final bool isDoctor;
+  final bool isManager;
   final String myName;
-  const DoctorSummarySection({super.key, required this.caseId, required this.c, this.isDoctor = false, this.myName = ''});
+  const DoctorSummarySection({super.key, required this.caseId, required this.c, this.isDoctor = false, this.isManager = false, this.myName = ''});
 
   void _write(BuildContext context) {
-    final text = TextEditingController(text: (c['doctorSummary'] ?? '').toString());
+    final text = TextEditingController(text: (c['doctorSummaryDraft'] ?? c['doctorSummary'] ?? '').toString());
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(tr('پوختەی کۆتایی')),
+        title: Text(tr('پوختەی کۆتایی (ئارەزوومەندانە)')),
         content: TextField(
           controller: text,
           maxLines: 6,
@@ -1826,7 +1827,7 @@ class DoctorSummarySection extends StatelessWidget {
               await CareService.saveDoctorSummary(caseId, c, text.text.trim(), myName);
               if (dialogContext.mounted) Navigator.pop(dialogContext);
             },
-            child: Text(tr('پاشەکەوت'), style: const TextStyle(color: Colors.white)),
+            child: Text(tr('ناردن بۆ بەڕێوەبەر'), style: const TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -1836,10 +1837,11 @@ class DoctorSummarySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final has = (c['doctorSummary'] ?? '').toString().isNotEmpty;
-    final ended = c['doctorUntil'] is Timestamp;
-    if (!has && !isDoctor) return const SizedBox.shrink();
+    final draft = (c['doctorSummaryDraft'] ?? '').toString();
+    final showDraft = draft.isNotEmpty && (isManager || isDoctor);
+    if (!has && !showDraft && !isDoctor) return const SizedBox.shrink();
     return Card(
-      color: ended && !has ? const Color(0xFFFFF3CD) : const Color(0xFFF0FFF4),
+      color: showDraft ? const Color(0xFFFFF8E1) : const Color(0xFFF0FFF4),
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Column(
@@ -1849,13 +1851,29 @@ class DoctorSummarySection extends StatelessWidget {
             if (has) ...[
               Text('${tr('د. {0}', [c['doctorSummaryBy'] ?? ''])} · ${AppStore.formatTimestamp(c['doctorSummaryAt'])}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
               Text('${c['doctorSummary']}'),
-            ] else
-              Text(ended ? tr('پەیوەندییەکە کۆتایی هاتووە؛ تکایە پوختەی کۆتایی بنووسە.') : tr('لە کۆتایی چارەسەردا پوختەیەک بنووسە.'),
-                  style: const TextStyle(color: Colors.grey)),
+            ],
+            if (showDraft) ...[
+              const Divider(),
+              Text(tr('چاوەڕێی ڕەزامەندی بەڕێوەبەر'), style: const TextStyle(color: Colors.orange, fontSize: 12)),
+              Text(draft),
+              if (isManager)
+                Wrap(spacing: 8, children: [
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                    onPressed: () => CareService.decideDoctorSummary(caseId, c, true),
+                    child: Text(tr('ڕەزامەندی'), style: const TextStyle(color: Colors.white)),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => CareService.decideDoctorSummary(caseId, c, false),
+                    child: Text(tr('ڕەتکردنەوە'), style: const TextStyle(color: Colors.red)),
+                  ),
+                ]),
+            ],
+            if (!has && !showDraft) Text(tr('ئارەزوومەندانەیە؛ ئەگەر ویستت لە کۆتایی چارەسەردا بینووسە.'), style: const TextStyle(color: Colors.grey)),
             if (isDoctor)
               Align(
                 alignment: AlignmentDirectional.centerEnd,
-                child: TextButton.icon(onPressed: () => _write(context), icon: const Icon(Icons.edit), label: Text(has ? tr('گۆڕین') : tr('نووسین'))),
+                child: TextButton.icon(onPressed: () => _write(context), icon: const Icon(Icons.edit), label: Text(has || showDraft ? tr('گۆڕین') : tr('نووسین'))),
               ),
           ],
         ),

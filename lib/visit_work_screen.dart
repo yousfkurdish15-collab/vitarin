@@ -653,10 +653,23 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                 for (final e in _vitals.entries)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: TextField(
-                      controller: e.value,
-                      keyboardType: TextInputType.text,
-                      decoration: InputDecoration(labelText: _vitalLabels[e.key], border: const OutlineInputBorder(), isDense: true),
+                    child: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: e.value,
+                      builder: (context, val, _) {
+                        final bad = CareService.isAbnormal(e.key, AppStore.normalizeDigits(val.text));
+                        return TextField(
+                          controller: e.value,
+                          keyboardType: TextInputType.text,
+                          style: bad ? const TextStyle(color: Colors.red, fontWeight: FontWeight.bold) : null,
+                          decoration: InputDecoration(
+                            labelText: _vitalLabels[e.key],
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                            enabledBorder: bad ? const OutlineInputBorder(borderSide: BorderSide(color: Colors.red, width: 2)) : null,
+                            suffixIcon: bad ? const Icon(Icons.warning_amber, color: Colors.red) : null,
+                          ),
+                        );
+                      },
                     ),
                   ),
 

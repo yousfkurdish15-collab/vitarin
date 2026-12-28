@@ -258,10 +258,11 @@ service cloud.firestore {
             && request.resource.data.careDoctorAccessUid == ''
             && changedOnly(['careDoctorAccessUid']))
         // دکتۆر: پوختەی کۆتایی
+        // دکتۆر: پوختەی کۆتایی (ئارەزوومەندانە) وەک داواکاری ← ڕەزامەندی بەڕێوەبەر
         || (isCareDoctor()
-            && request.resource.data.doctorSummary is string
-            && request.resource.data.doctorSummary.size() <= 4000
-            && changedOnly(['doctorSummary', 'doctorSummaryBy', 'doctorSummaryAt']))
+            && request.resource.data.doctorSummaryDraft is string
+            && request.resource.data.doctorSummaryDraft.size() <= 4000
+            && changedOnly(['doctorSummaryDraft', 'doctorSummaryDraftBy', 'doctorSummaryDraftAt']))
         // ستافی سەردان: نیشانەی پێوانەی مەترسیدار
         || (isAssigned() && changedOnly(['lastAlertAt', 'lastAlertText']))
         // ستافی تاقیگە: تەنها approved_for_lab ← results_received

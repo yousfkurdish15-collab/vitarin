@@ -91,6 +91,33 @@ String vitalsText(Map<String, dynamic>? v) {
   return parts.join(' · ');
 }
 
+// پێوانەکان بە ڕەنگ: ژمارەی ناڕێک بە سوور
+class VitalsText extends StatelessWidget {
+  final Map<String, dynamic>? v;
+  final String prefix;
+  const VitalsText(this.v, {super.key, this.prefix = ''});
+
+  @override
+  Widget build(BuildContext context) {
+    final spans = <InlineSpan>[];
+    if (prefix.isNotEmpty) spans.add(TextSpan(text: prefix));
+    const labels = {'bp': ('BP', ''), 'sugar': ('Sugar', ''), 'pulse': ('Pulse', ''), 'spo2': ('SpO₂', '%'), 'resp': ('Resp', ''), 'temp': ('Temp', '°')};
+    var first = true;
+    for (final e in labels.entries) {
+      final val = (v?[e.key] ?? '').toString().trim();
+      if (val.isEmpty) continue;
+      if (!first) spans.add(const TextSpan(text: ' · '));
+      first = false;
+      final bad = CareService.isAbnormal(e.key, val);
+      spans.add(TextSpan(
+        text: '${e.value.$1}: $val${e.value.$2}',
+        style: bad ? const TextStyle(color: Colors.red, fontWeight: FontWeight.bold) : null,
+      ));
+    }
+    return Text.rich(TextSpan(children: spans, style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.black87)));
+  }
+}
+
 String medicationsText(List<Map<String, dynamic>> meds) => meds
     .map((m) => [m['name'], m['dose'], m['schedule'], m['by'] != null ? '(${m['by']})' : null]
         .where((e) => e != null && e.toString().trim().isNotEmpty)
@@ -613,7 +640,17 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
             _row(AppLocalization.get('staff_label'), '${v['staffName'] ?? ''} (${v['staffRole'] ?? ''})'),
             _row(AppLocalization.get('created_label'), AppStore.formatTimestamp(v['closedAt'] ?? v['openedAt'] ?? v['dispatchedAt'])),
             if (v['readyNow'] == false && v['readyAt'] != null) _row(AppLocalization.get('ready_at_label'), AppStore.formatTimestamp(v['readyAt'])),
-            if (vitalsText(asStringMap(v['vitals'])).isNotEmpty) _row(AppLocalization.get('vitals_label'), vitalsText(asStringMap(v['vitals']))),
+            if (vitalsText(asStringMap(v['vitals'])).isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(width: 110, child: Text('${AppLocalization.get('vitals_label')}:', style: const TextStyle(color: Colors.grey))),
+                    Expanded(child: VitalsText(asStringMap(v['vitals']))),
+                  ],
+                ),
+              ),
             if (procedures.isNotEmpty)
               _row(
                 AppLocalization.get('procedures_label'),
@@ -872,6 +909,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                     DoctorSummarySection(
                       caseId: widget.caseId,
                       c: c,
+                      isManager: _isManager,
                       isDoctor: _isDoctor && c['careDoctorAccessUid'] == myId && !widget.fromHistory,
                       myName: widget.staffAccount?.name ?? '',
                     ),
@@ -960,7 +998,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                   if (asMapList(c['medications']).isNotEmpty && !_isLab && !_isPatient && !staffLocked)
                     _section(AppLocalization.get('medications_label'), Icons.medication, Colors.teal, [Text(medicationsText(asMapList(c['medications'])))]),
                   if (vitalsText(asStringMap(c['lastVitals'])).isNotEmpty && !_isLab && !_isPatient && !staffLocked)
-                    _section(AppLocalization.get('last_vitals_label'), Icons.monitor_heart, Colors.redAccent, [Text(vitalsText(asStringMap(c['lastVitals'])))]),
+                    _section(AppLocalization.get('last_vitals_label'), Icons.monitor_heart, Colors.redAccent, [VitalsText(asStringMap(c['lastVitals']))]),
 
                   // مێژووی ٢ ڕۆژ کە بەڕێوەبەر ڕێگەی داوە ستاف ببینێت
                   if (_isStaff && !staffLocked && asMapList(c['history']).isNotEmpty)
