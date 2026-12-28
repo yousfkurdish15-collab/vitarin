@@ -785,6 +785,9 @@ class FirebaseService {
       }
       await _deleteRefs((await _db.collection('emergencies').where('patientUid', isEqualTo: u.uid).get()).docs.map((d) => d.reference).toList());
     }
+    try {
+      await _deleteRefs((await familyOf(u.uid).get()).docs.map((d) => d.reference).toList());
+    } catch (_) {}
     final refs = <DocumentReference>[users.doc(u.uid)];
     final email = u.email.trim().toLowerCase();
     if (email.isNotEmpty && !email.contains('/')) {
@@ -930,6 +933,9 @@ class FirebaseService {
     await notify(audience: 'managers', title: 'نەخۆش کاتی داواکارییەکەی گۆڕی', body: patientName, caseId: caseId);
   }
 
+  // ئەندامانی خێزانی نەخۆش (هەر یەکە دۆکیومێنتێکی جیا، بۆ ئەوەی وێنەی هەستیاری سنووری قەبارە تێنەپەڕێنێت)
+  static CollectionReference<Map<String, dynamic>> familyOf(String uid) => users.doc(uid).collection('family');
+
   static Stream<QuerySnapshot<Map<String, dynamic>>> streamMyPrescriptions(String uid) =>
       files.where('patientUid', isEqualTo: uid).where('kind', isEqualTo: 'prescription').snapshots();
 
@@ -960,8 +966,9 @@ class FirebaseService {
       'age': self ? patient.age : (forMember['age'] ?? '').toString(),
       'gender': self ? patient.gender : '',
       'bloodGroup': self ? patient.bloodGroup : '',
-      'chronicDiseases': self ? patient.chronicDiseases : const <String>[],
+      'chronicDiseases': self ? patient.chronicDiseases : ((forMember['chronicDiseases'] as List?) ?? const <String>[]),
       if (self && patient.allergies.isNotEmpty) 'allergies': patient.allergies,
+      if (!self && forMember['allergies'] is Map) 'allergies': forMember['allergies'],
       'address': self ? patient.address : '',
       'type': type,
       'service': '${type == 'lab' ? '🧪' : '💉'} ${services.join('، ')}',

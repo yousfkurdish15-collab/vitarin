@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'main.dart'; // بۆ سیستمی زمانەکان
@@ -37,6 +38,21 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
   String? _memberId; // ئەندامی پاشەکەوتکراو
   final _memberName = TextEditingController();
   final _memberAge = TextEditingController();
+  final _memberOtherDisease = TextEditingController();
+  final Set<String> _memberDiseases = {};
+  Map<String, dynamic> _memberAllergies = {};
+  int _formGen = 0; // بۆ دروستکردنەوەی بەشی هەستیاری کاتێک ئەندام دەگۆڕدرێت
+  List<Map<String, dynamic>> _family = [];
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _familySub;
+
+  @override
+  void initState() {
+    super.initState();
+    _familySub = FirebaseService.familyOf(widget.account.uid).snapshots().listen((q) {
+      if (!mounted) return;
+      setState(() => _family = [for (final d in q.docs) {...d.data(), 'id': d.id}]);
+    }, onError: (_) {});
+  }
 
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _testsStream = FirebaseService.streamLabTests();
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _myCases = FirebaseService.streamCasesOfPatient(widget.account.uid);
@@ -45,8 +61,10 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
 
   @override
   void dispose() {
+    _familySub?.cancel();
     _memberName.dispose();
     _memberAge.dispose();
+    _memberOtherDisease.dispose();
     super.dispose();
   }
 
@@ -68,7 +86,17 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
   String _hourLabel(int h) => '${h.toString().padLeft(2, '0')}:00';
   dynamic _dateTs() => _date == null ? null : AppStore.timestampOf(_date!);
 
-  List<Map<String, dynamic>> get _membersOfRelation => acc.family.where((m) => m['relation'] == _relation).toList();
+  List<Map<String, dynamic>> get _membersOfRelation => _family.where((m) => m['relation'] == _relation).toList();
+
+  void _clearMember() {
+    _memberId = null;
+    _memberName.clear();
+    _memberAge.clear();
+    _memberOtherDisease.clear();
+    _memberDiseases.clear();
+    _memberAllergies = {};
+    _formGen++;
+  }
 
   void _selectRelation(String r) {
     setState(() {
@@ -77,9 +105,7 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
       if (list.isNotEmpty) {
         _useMember(list.first);
       } else {
-        _memberId = null;
-        _memberName.clear();
-        _memberAge.clear();
+        _clearMember();
       }
     });
   }
@@ -88,10 +114,18 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
     _memberId = (m['id'] ?? '').toString();
     _memberName.text = (m['name'] ?? '').toString();
     _memberAge.text = (m['age'] ?? '').toString();
+    final known = Catalog.active(Catalog.diseases).map((d) => d.id).toSet();
+    final list = ((m['chronicDiseases'] as List?) ?? const []).map((e) => e.toString()).toList();
+    _memberDiseases
+      ..clear()
+      ..addAll(list.where(known.contains));
+    _memberOtherDisease.text = list.where((e) => !known.contains(e)).join('، ');
+    _memberAllergies = m['allergies'] is Map ? Map<String, dynamic>.from(m['allergies'] as Map) : {};
+    _formGen++;
   }
 
   Map<String, dynamic>? get _currentMember =>
-      _memberId == null ? null : acc.family.firstWhere((m) => m['id'] == _memberId, orElse: () => <String, dynamic>{});
+      _memberId == null ? null : _family.firstWhere((m) => m['id'] == _memberId, orElse: () => <String, dynamic>{});
 
   // ---------------------------------------------------------------- دووبارە داواکردنەوە
   void _repeat(Map<String, dynamic> c) {
@@ -106,11 +140,11 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
       final rel = (c['relation'] ?? 'self').toString();
       _relation = relationsKu.containsKey(rel) ? rel : 'self';
       if (_relation != 'self') {
-        final m = acc.family.firstWhere((m) => m['id'] == c['subjectKey'], orElse: () => <String, dynamic>{});
+        final m = _family.firstWhere((m) => m['id'] == c['subjectKey'], orElse: () => <String, dynamic>{});
         if (m.isNotEmpty) {
           _useMember(m);
         } else {
-          _memberId = null;
+          _clearMember();
           _memberName.text = (c['patientName'] ?? '').toString();
           _memberAge.text = (c['age'] ?? '').toString();
         }
@@ -230,11 +264,16 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
     try {
       Map<String, dynamic>? forMember;
       if (_relation != 'self') {
+        final diseases = _memberDiseases.toList();
+        final other = _memberOtherDisease.text.trim();
+        if (other.isNotEmpty) diseases.add(other);
         forMember = {
           'id': _memberId ?? 'm${DateTime.now().millisecondsSinceEpoch}',
           'relation': _relation,
           'name': AppStore.normalizeName(_memberName.text),
           'age': AppStore.parseAge(_memberAge.text)!.toString(),
+          'chronicDiseases': diseases,
+          'allergies': cleanAllergies(_memberAllergies),
           'location': saveLocation ? finalLocation : (member?['location'] ?? ''),
         };
       }
@@ -252,10 +291,11 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
       // پاشەکەوتکردنی ئەندام / شوێن بۆ جاری داهاتوو
       final update = <String, dynamic>{};
       if (forMember != null) {
-        final fam = acc.family.where((m) => m['id'] != forMember!['id']).toList()..add(forMember);
-        acc.family = fam;
-        update['family'] = fam;
-        _memberId = forMember['id'] as String;
+        final id = forMember['id'] as String;
+        _memberId = id;
+        try {
+          await FirebaseService.familyOf(acc.uid).doc(id).set({...forMember}..remove('id'));
+        } catch (_) {}
       } else if (saveLocation) {
         acc.homeLocation = finalLocation;
         update['homeLocation'] = finalLocation;
@@ -314,11 +354,7 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
                   ActionChip(
                     avatar: const Icon(Icons.person_add, size: 18),
                     label: Text(tr('کەسێکی تر')),
-                    onPressed: () => setState(() {
-                      _memberId = null;
-                      _memberName.clear();
-                      _memberAge.clear();
-                    }),
+                    onPressed: () => setState(_clearMember),
                   ),
                 ]),
               const SizedBox(height: 6),
@@ -332,6 +368,26 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(labelText: tr('تەمەنی نەخۆش'), border: const OutlineInputBorder(), isDense: true, prefixIcon: const Icon(Icons.cake_outlined)),
               ),
+              const SizedBox(height: 10),
+              // نەخۆشی درێژخایەن و هەستیاری ئەو کەسە
+              Text(AppLocalization.get('chronic_diseases'), style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              Wrap(spacing: 6, runSpacing: 4, children: [
+                for (final d in Catalog.active(Catalog.diseases))
+                  FilterChip(
+                    label: Text(d.name(AppLocalization.currentLang)),
+                    selected: _memberDiseases.contains(d.id),
+                    selectedColor: const Color(0xFFB2F5EA),
+                    onSelected: (v) => setState(() => v ? _memberDiseases.add(d.id) : _memberDiseases.remove(d.id)),
+                  ),
+              ]),
+              const SizedBox(height: 6),
+              TextField(
+                controller: _memberOtherDisease,
+                decoration: InputDecoration(labelText: AppLocalization.get('other_disease_note'), border: const OutlineInputBorder(), isDense: true),
+              ),
+              const SizedBox(height: 8),
+              AllergyEditor(key: ValueKey('al$_formGen'), value: _memberAllergies),
               const SizedBox(height: 4),
               Text(tr('شوێنی ئەم نەخۆشە لە کاتی ناردندا دیاری دەکەیت.'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
             ],

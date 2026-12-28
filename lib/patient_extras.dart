@@ -78,7 +78,8 @@ class AllergyBanner extends StatelessWidget {
 // بەشی هەستیاری بۆ تۆمارکردن و پڕۆفایل: سێ جۆر، هەر یەکێک کە دیاری کرا خانەکەی دەکرێتەوە
 class AllergyEditor extends StatefulWidget {
   final Map<String, dynamic> value; // ڕاستەوخۆ دەگۆڕدرێت
-  const AllergyEditor({super.key, required this.value});
+  final bool initiallyOpen;
+  const AllergyEditor({super.key, required this.value, this.initiallyOpen = false});
 
   @override
   State<AllergyEditor> createState() => _AllergyEditorState();
@@ -89,7 +90,7 @@ class _AllergyEditorState extends State<AllergyEditor> {
   late final _drug = TextEditingController(text: (v['drugText'] ?? '').toString());
   late final _food = TextEditingController(text: (v['foodText'] ?? '').toString());
   late final _other = TextEditingController(text: (v['otherText'] ?? '').toString());
-  late bool _open = hasAllergies(v);
+  late bool _open = hasAllergies(v) || widget.initiallyOpen;
 
   @override
   void dispose() {
@@ -101,10 +102,20 @@ class _AllergyEditorState extends State<AllergyEditor> {
 
   List<Blob> get _photos => ((v['drugPhotos'] as List?) ?? const []).whereType<Blob>().toList();
 
+  // وێنەی بچووک (≤120 KB) بۆ ئەوەی فایلی نەخۆش لە سنووری Firestore تێنەپەڕێت
   Future<void> _addPhoto(ImageSource source) async {
-    final b = await pickSmallImage(context, source: source);
+    Uint8List? b;
+    try {
+      final x = await ImagePicker().pickImage(source: source, imageQuality: 50, maxWidth: 640, maxHeight: 640);
+      if (x != null) b = await x.readAsBytes();
+    } catch (_) {}
     if (b == null || !mounted) return;
-    setState(() => v['drugPhotos'] = [..._photos, Blob(b)].take(3).toList());
+    final bytes = b;
+    if (bytes.length > 120 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('وێنەکە زۆر گەورەیە')), backgroundColor: Colors.red));
+      return;
+    }
+    setState(() => v['drugPhotos'] = [..._photos, Blob(bytes)].take(3).toList());
   }
 
   Widget _kind(String key, String label, IconData icon, TextEditingController c, String textKey, String hint) {

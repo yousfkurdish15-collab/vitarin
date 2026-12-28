@@ -23,7 +23,7 @@ class UserAccount {
   bool archived; // بەڕێوەبەر خستوویەتییە ئەرشیف (تەنها لە لیستی چالاک لادەبرێت؛ دەتوانێت بچێتە ژوورەوە)
   bool deleted; // نەخۆش خۆی ئەکاونتەکەی سڕیوەتەوە (داتاکەی ٣ ساڵ دەمێنێتەوە)
   Map<String, dynamic> allergies; // هەستیاری: دەرمان (بە وێنە)، خواردن، شتی تر
-  List<Map<String, dynamic>> family; // ئەندامانی خێزان: {id, relation, name, age, location}
+  List<Map<String, dynamic>> family; // کۆن: ئێستا لە users/{uid}/family هەڵدەگیرێن
   String homeLocation; // دوایین شوێنی پاشەکەوتکراو (ناونیشان + GPS)
 
   UserAccount({

@@ -158,6 +158,11 @@ service cloud.firestore {
 
       // تەنها بەڕێوەبەر (سەتڵ)
       allow delete: if isManager();
+
+      // ئەندامانی خێزان (داواکاری بۆ کەسێکی تر): تەنها خاوەن ئەکاونت و بەڕێوەبەر
+      match /family/{memberId} {
+        allow read, write: if isSelf(uid) || isManager();
+      }
     }
 
     // پوختەی داواکاری تۆمارکردنی ستاف: تەنها ناو، شوێن، تەمەن، مۆبایل
