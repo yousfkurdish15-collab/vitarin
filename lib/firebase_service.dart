@@ -1155,8 +1155,6 @@ class FirebaseService {
         'readyNow': readyNow,
         if (!readyNow && readyAt != null) 'readyAt': Timestamp.fromDate(readyAt),
         'respondedAt': FieldValue.serverTimestamp(),
-        if (startLat != null && startLng != null) 'startLat': startLat,
-        if (startLat != null && startLng != null) 'startLng': startLng,
       });
     } else {
       batch.update(visitsOf(caseId).doc(visitId), {
@@ -1168,6 +1166,12 @@ class FirebaseService {
       batch.update(cases.doc(caseId), _resetAssignment(visitCount));
     }
     await batch.commit();
+    // شوێنی پەرستار بۆ کرێی ڕێگا: جیا دەنووسرێت، بۆ ئەوەی قبوڵکردن هەرگیز تێک نەچێت
+    if (accept && startLat != null && startLng != null) {
+      try {
+        await visitsOf(caseId).doc(visitId).update({'startLat': startLat, 'startLng': startLng});
+      } catch (_) {}
+    }
     if (!accept) await CareService.revokeStaffHistory(patientUid, currentUid ?? '');
     await activity(accept ? 'قبوڵکردنی سەردان' : 'ڕەتکردنەوەی سەردان', patientName, caseId: caseId);
     await notify(
