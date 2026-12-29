@@ -7,6 +7,7 @@ import 'admin_service.dart';
 import 'accounts_service.dart';
 import 'accounts_screens.dart';
 import 'lab_screens.dart';
+import 'manager_delete.dart';
 import 'resident_service.dart';
 import 'resident_screens.dart';
 import 'manager_settings_screen.dart';
@@ -122,6 +123,7 @@ class ManagerDashboardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     // یاسای ١٥ خولەک: سەردانە بەسەرچووەکان بە خۆکار دادەخرێن (یەک جار لە هەر کردنەوەیەکدا)
     ResidentService.listenFlag();
+    ManagerSession.on = admin == null;
     if (admin != null) return _adminBuild(context);
     AccountsService.autoReports(); // ڕاپۆرتی مانگانە/ساڵانەی خۆکار
     if (!_swept) {

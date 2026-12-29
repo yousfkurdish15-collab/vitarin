@@ -13,6 +13,7 @@ import 'live_query.dart';
 import 'media_widgets.dart';
 import 'patient_extras.dart';
 import 'tr.dart';
+import 'manager_delete.dart';
 
 const Color _teal = Color(0xFF2C7A7B);
 
@@ -1515,7 +1516,10 @@ class CareAlertsCard extends StatelessWidget {
                 for (final d in docs.take(5))
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Text('${AppStore.formatTimestamp(d.data()['at'])} — ${d.data()['text'] ?? ''} (${d.data()['byName'] ?? ''})'),
+                    child: Row(children: [
+                      Expanded(child: Text('${AppStore.formatTimestamp(d.data()['at'])} — ${d.data()['text'] ?? ''} (${d.data()['byName'] ?? ''})')),
+                      ManagerDeleteButton(ref: d.reference, what: 'ئاگادارکردنەوەی مەترسی', label: (d.data()['text'] ?? '').toString()),
+                    ]),
                   ),
               ],
             ),
@@ -1676,7 +1680,7 @@ class PrescriptionsSection extends StatelessWidget {
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setD) => AlertDialog(
           title: Text(tr('نووسینی ڕەچەتە')),
-          content: SingleChildScrollView(
+          content: SizedBox(width: double.maxFinite, child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1707,7 +1711,7 @@ class PrescriptionsSection extends StatelessWidget {
                 TextField(controller: note, maxLines: 2, decoration: InputDecoration(labelText: tr('ئامۆژگاری / تێبینی'), border: const OutlineInputBorder())),
               ],
             ),
-          ),
+          )),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
             ElevatedButton(

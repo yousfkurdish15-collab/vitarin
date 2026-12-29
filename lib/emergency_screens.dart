@@ -14,6 +14,7 @@ import 'firebase_service.dart';
 import 'location_helper.dart';
 import 'media_widgets.dart';
 import 'tr.dart';
+import 'manager_delete.dart';
 import 'resident_service.dart';
 
 const _teal = Color(0xFF2C7A7B);
@@ -268,7 +269,9 @@ class _EmergencyListScreenState extends State<EmergencyListScreen> {
                   title: Text('${d.data()['patientName'] ?? ''} · ${d.data()['patientPhone'] ?? ''}'),
                   subtitle: Text('${_statusText((d.data()['status'] ?? '').toString())}\n${AppStore.formatTimestamp(d.data()['createdAt'])}'),
                   isThreeLine: true,
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                  trailing: widget.manager
+                      ? ManagerDeleteButton(ref: d.reference, what: 'فریاکەوتن', label: '${d.data()['patientName'] ?? ''}')
+                      : const Icon(Icons.arrow_forward_ios, size: 16),
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => EmergencyDetailScreen(id: d.id, byName: widget.byName, manager: widget.manager)),

@@ -27,6 +27,7 @@ import 'contact_service.dart';
 import 'patient_extras.dart';
 import 'lab_screens.dart';
 import 'location_helper.dart';
+import 'manager_delete.dart';
 
 enum CaseViewer { patient, manager, admin, staff, lab, doctor }
 
@@ -670,6 +671,21 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                       style: const TextStyle(fontWeight: FontWeight.bold, color: _teal, fontSize: 15)),
                 ),
                 Text(statusText, style: TextStyle(color: status == 'open' ? Colors.blue : Colors.grey)),
+                if (_isRealManager && visitId.isNotEmpty && ManagerSession.canDelete)
+                  IconButton(
+                    icon: const Icon(Icons.delete_forever, color: Colors.red),
+                    tooltip: tr('سڕینەوەی ئەم سەردانە'),
+                    onPressed: () async {
+                      if (!await confirmManagerDelete(context, tr('سەردانی ڕۆژی {0} لەگەڵ حساباتەکەی دەسڕدرێتەوە.', [v['dayNumber'] ?? '']))) return;
+                      _run(() async {
+                        try {
+                          await FirebaseService.billingOf(widget.caseId).doc(visitId).delete();
+                        } catch (_) {}
+                        await FirebaseService.visitsOf(widget.caseId).doc(visitId).delete();
+                        await FirebaseService.audit('سڕینەوەی سەردان', '${v['staffName'] ?? ''} · ڕۆژی ${v['dayNumber'] ?? ''}', targetId: widget.caseId);
+                      }, success: tr('سڕایەوە ✓'));
+                    },
+                  ),
               ],
             ),
             const SizedBox(height: 4),

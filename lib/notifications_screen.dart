@@ -5,6 +5,7 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'manager_delete.dart';
 import 'main.dart';
 import 'app_store.dart';
 import 'case_detail_screen.dart';
@@ -96,6 +97,7 @@ class NotificationsScreen extends StatelessWidget {
                   title: Text(AppLocalization.get((n['title'] ?? '').toString()), style: TextStyle(fontWeight: read ? FontWeight.normal : FontWeight.bold)),
                   subtitle: Text('${n['body'] ?? ''}\n${AppStore.formatTimestamp(n['createdAt'])}'),
                   isThreeLine: true,
+                  trailing: ManagerDeleteButton(ref: d.reference, what: 'ئاگادارکردنەوە', label: (n['title'] ?? '').toString(), log: false),
                   onTap: () {
                     if (!read) d.reference.update({'read': true}).catchError((_) {});
                     if (caseId.isNotEmpty) {

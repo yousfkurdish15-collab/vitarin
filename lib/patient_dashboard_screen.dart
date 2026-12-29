@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 // دوو کۆپی جیاواز لە AppLocalization دروست دەکات و گۆڕینی زمان تێکدەدات.
 import 'main.dart';
 import 'resident_service.dart';
+import 'manager_delete.dart';
 import 'app_store.dart';
 import 'profile_screen.dart';
 import 'settings_screen.dart';
@@ -36,6 +37,7 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ManagerSession.on = false;
     ResidentService.listenFlag(); // دکتۆری خولاوە: شاراوە تا بەڕێوەبەر دەیکاتەوە
     final bool isRtl = currentLanguage != 'en';
 

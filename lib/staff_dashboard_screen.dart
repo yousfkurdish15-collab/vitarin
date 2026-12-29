@@ -24,6 +24,7 @@ import 'admin_screens.dart';
 import 'admin_service.dart';
 import 'accounts_screens.dart';
 import 'lab_screens.dart';
+import 'manager_delete.dart';
 import 'resident_service.dart';
 import 'resident_screens.dart';
 
@@ -43,6 +44,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   @override
   void initState() {
     super.initState();
+    ManagerSession.on = false;
     AdminService.startPresence(widget.account); // کێ لە خەتە (تەنها بەڕێوەبەر دەیبینێت)
     // یاسای ١٥ خولەک: سەردانی بەسەرچوو بە خۆکار دادەخرێت
     FirebaseService.sweepExpiredVisits(staffUid: widget.account.uid);

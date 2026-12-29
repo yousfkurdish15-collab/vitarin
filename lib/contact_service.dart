@@ -29,6 +29,16 @@ class ContactService {
 
   static Stream<DocumentSnapshot<Map<String, dynamic>>> streamConversation(String id) => conversations.doc(id).snapshots();
 
+  // بەڕێوەبەر: سڕینەوەی گفتوگۆ لەگەڵ هەموو نامەکانی
+  static Future<void> deleteConversation(String id, String patientName) async {
+    final q = await messagesOf(id).get();
+    for (final m in q.docs) {
+      await m.reference.delete();
+    }
+    await conversations.doc(id).delete();
+    await FirebaseService.audit('سڕینەوەی گفتوگۆ', patientName, targetId: id);
+  }
+
   static Stream<QuerySnapshot<Map<String, dynamic>>> streamMessages(String id) =>
       messagesOf(id).orderBy('createdAt').snapshots();
 

@@ -11,6 +11,7 @@ import 'contact_service.dart';
 import 'firebase_service.dart';
 import 'media_widgets.dart';
 import 'tr.dart';
+import 'manager_delete.dart';
 
 const _teal = Color(0xFF2C7A7B);
 
@@ -120,7 +121,23 @@ class _ConvTile extends StatelessWidget {
           maxLines: 2,
         ),
         isThreeLine: manager,
-        trailing: unread ? const Badge(label: Text('!'), backgroundColor: Colors.red) : null,
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (unread) const Badge(label: Text('!'), backgroundColor: Colors.red),
+          if (manager && ManagerSession.canDelete)
+            IconButton(
+              icon: const Icon(Icons.delete_forever, color: Colors.red),
+              tooltip: tr('سڕینەوە'),
+              onPressed: () async {
+                final name = (data['patientName'] ?? '').toString();
+                if (!await confirmManagerDelete(context, tr('گفتوگۆی {0} لەگەڵ هەموو نامەکانی دەسڕدرێتەوە.', [name]))) return;
+                try {
+                  await ContactService.deleteConversation(id, name);
+                } catch (e) {
+                  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+                }
+              },
+            ),
+        ]),
         onTap: () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => ConversationScreen(account: account, type: (data['type'] ?? '').toString(), convId: id, manager: manager)),

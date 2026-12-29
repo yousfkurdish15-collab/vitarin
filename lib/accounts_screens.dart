@@ -16,6 +16,7 @@ import 'accounts_service.dart';
 import 'app_store.dart';
 import 'catalog.dart';
 import 'lab_screens.dart';
+import 'manager_delete.dart';
 import 'tr.dart';
 
 const Color _teal = Color(0xFF2C7A7B);
@@ -58,11 +59,24 @@ Future<num?> _askNumber(BuildContext context, String title, {String label = '', 
     context: context,
     builder: (dc) => AlertDialog(
       title: Text(title),
-      content: TextField(
-        controller: c,
-        keyboardType: TextInputType.number,
-        autofocus: true,
-        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const SizedBox(height: 8),
+          TextField(
+            controller: c,
+            keyboardType: TextInputType.number,
+            autofocus: true,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            decoration: InputDecoration(
+              labelText: label.isEmpty ? null : label,
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              border: const OutlineInputBorder(),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+            ),
+          ),
+        ]),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dc), child: Text(tr('پاشگەزبوونەوە'))),
@@ -599,7 +613,15 @@ class _HandoverTabState extends State<_HandoverTab> {
                     color: m['toUid'] == AccountsService.managerId ? _green : Colors.indigo),
                 title: Text('${m['fromName'] ?? ''} → ${m['toUid'] == AccountsService.managerId ? tr('بەڕێوەبەر') : tr('ئادمین: {0}', [m['toName']])}'),
                 subtitle: Text(tr('وەرگیرا لەلایەن {0} · {1}', [m['receivedByName'] ?? '', AppStore.formatTimestamp(m['receivedAt'])])),
-                trailing: Text(_m((m['amount'] as num?) ?? 0), style: const TextStyle(fontWeight: FontWeight.bold)),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(_m((m['amount'] as num?) ?? 0), style: const TextStyle(fontWeight: FontWeight.bold)),
+                  ManagerDeleteButton(
+                    ref: AccountsService.moves.doc(m['id'].toString()),
+                    what: 'ڕادەستکردنی پارە',
+                    label: '${m['fromName'] ?? ''}: ${_m((m['amount'] as num?) ?? 0)}',
+                    onDone: () => setState(() => _f = AccountsService.allMoves()),
+                  ),
+                ]),
               ),
           ]);
         },
@@ -636,7 +658,7 @@ class _ExpensesTabState extends State<_ExpensesTab> {
       builder: (dc) => StatefulBuilder(
         builder: (context, setD) => AlertDialog(
           title: Text(tr('زیادکردنی خەرجی')),
-          content: SingleChildScrollView(
+          content: SizedBox(width: double.maxFinite, child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               TextField(
                 controller: amount,
@@ -677,7 +699,7 @@ class _ExpensesTabState extends State<_ExpensesTab> {
                 ),
               ]),
             ]),
-          ),
+          )),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dc), child: Text(tr('پاشگەزبوونەوە'))),
             ElevatedButton(onPressed: () => Navigator.pop(dc, true), child: Text(tr('پاشەکەوت'))),
@@ -985,6 +1007,12 @@ class _PayrollListState extends State<_PayrollList> {
               child: ListTile(
                 title: Text('${p['name'] ?? ''} — ${_m((p['net'] as num?) ?? 0)}'),
                 subtitle: Text(p['paid'] == true ? tr('پێدرا ✓ {0}', [AppStore.formatTimestamp(p['paidAt'])]) : tr('هێشتا نەدراوە')),
+                leading: ManagerDeleteButton(
+                  ref: AccountsService.payroll.doc(p['id'].toString()),
+                  what: 'پسوولەی مووچە',
+                  label: '${p['name'] ?? ''} (${p['month'] ?? ''})',
+                  onDone: () => setState(() => _f = AccountsService.payrollMonth(widget.month)),
+                ),
                 trailing: p['paid'] == true
                     ? const Icon(Icons.check_circle, color: _green)
                     : ElevatedButton(
@@ -1067,8 +1095,12 @@ class _PercentsScreenState extends State<_PercentsScreen> {
                         context: context,
                         builder: (dc) => AlertDialog(
                           title: Text(tr('کرێی ڕێگا')),
-                          content: SingleChildScrollView(
+                          content: SizedBox(
+                            width: double.maxFinite,
+                            child: SingleChildScrollView(
                             child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              Text(tr('بۆ هەر پلەیەک: تا چەند کیلۆمەتر و نرخەکەی.'), style: const TextStyle(color: Colors.grey)),
+                              const SizedBox(height: 10),
                               for (final c in ctl)
                                 Padding(
                                   padding: const EdgeInsets.only(bottom: 8),
@@ -1096,6 +1128,7 @@ class _PercentsScreenState extends State<_PercentsScreen> {
                                   keyboardType: TextInputType.number,
                                   decoration: InputDecoration(labelText: tr('زیادەی فریاکەوتن'), border: const OutlineInputBorder(), isDense: true)),
                             ]),
+                          ),
                           ),
                           actions: [
                             TextButton(onPressed: () => Navigator.pop(dc), child: Text(tr('پاشگەزبوونەوە'))),
@@ -1409,7 +1442,15 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
               if ((p['receiptNo'] ?? '').toString().isNotEmpty) tr('واسڵ: {0}', [p['receiptNo']]),
               if (((p['discount'] as num?) ?? 0) > 0) tr('داشکاندن {0} ({1})', [_m(p['discount'] as num), p['discountReason'] ?? '']),
             ].join(' · ')),
-            trailing: IconButton(tooltip: tr('داشکاندن'), icon: const Icon(Icons.local_offer, color: Colors.orange), onPressed: () => _discount(p)),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(tooltip: tr('داشکاندن'), icon: const Icon(Icons.local_offer, color: Colors.orange), onPressed: () => _discount(p)),
+              ManagerDeleteButton(
+                ref: AccountsService.payments.doc(p['id'].toString()),
+                what: 'واسڵ',
+                label: '${p['patientName'] ?? ''} — ${_m(paymentNet(p))}',
+                onDone: _reload,
+              ),
+            ]),
           ),
         ),
     ];

@@ -19,6 +19,7 @@ import 'accounts_service.dart';
 import 'app_store.dart';
 import 'firebase_service.dart';
 import 'lab_service.dart';
+import 'manager_delete.dart';
 import 'tr.dart';
 
 const Color _teal = Color(0xFF2C7A7B);
@@ -454,7 +455,10 @@ class _ManagerLabCardState extends State<ManagerLabCard> {
           child: Padding(
             padding: const EdgeInsets.all(10),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(tr('🧪 نموونە {0}', [s['code'] ?? '']), style: const TextStyle(fontWeight: FontWeight.bold, color: _purple)),
+              Row(children: [
+                Expanded(child: Text(tr('🧪 نموونە {0}', [s['code'] ?? '']), style: const TextStyle(fontWeight: FontWeight.bold, color: _purple))),
+                ManagerDeleteButton(ref: LabService.samples.doc(widget.caseId), what: 'نموونەی تاقیگە', label: (s['code'] ?? '').toString()),
+              ]),
               Text(sampleStatusLabel(status)),
               Text(
                 [
@@ -1024,6 +1028,14 @@ class _LabAccountScreenState extends State<LabAccountScreen> {
               for (final h in history)
                 ListTile(
                   dense: true,
+                  trailing: widget.manager && h['id'] != null
+                      ? ManagerDeleteButton(
+                          ref: LabService.payouts.doc(h['id'].toString()),
+                          what: 'پارەی نێردراوی تاقیگە',
+                          label: _m((h['share'] as num?) ?? 0),
+                          onDone: () => setState(() => _f = _load()),
+                        )
+                      : null,
                   leading: const Icon(Icons.check_circle, color: _green),
                   title: Text(_m((h['share'] as num?) ?? 0)),
                   subtitle: Text(tr('{0} نموونە · {1}', [h['count'] ?? 0, AppStore.formatTimestamp(h['upTo'])])),

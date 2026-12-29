@@ -296,5 +296,5 @@ class LabService {
   }
 
   static Future<List<Map<String, dynamic>>> payoutHistory() async =>
-      (await payouts.orderBy('upTo', descending: true).limit(24).get()).docs.map((d) => d.data()).toList();
+      (await payouts.orderBy('upTo', descending: true).limit(24).get()).docs.map((d) => {...d.data(), 'id': d.id}).toList();
 }

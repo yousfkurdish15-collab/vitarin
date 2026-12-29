@@ -1094,4 +1094,11 @@ const Map<String, List<String>> _tr = {
   '📍 شوێن (GPS) نەبوو، دووری ڕێگا دیاری بکە:': ['📍 لا يوجد موقع (GPS)، حدد مسافة الطريق:', '📍 No location (GPS); choose the travel distance:'],
   'دووری': ['المسافة', 'Distance'],
   'تکایە دووری ڕێگا دیاری بکە': ['يرجى تحديد مسافة الطريق', 'Please choose the travel distance'],
+  'بۆ هەر پلەیەک: تا چەند کیلۆمەتر و نرخەکەی.': ['لكل مرحلة: حتى كم كيلومتر وسعرها.', 'For each tier: up to how many km and its price.'],
+  'سڕینەوەی ئەم سەردانە': ['حذف هذه الزيارة', 'Delete this visit'],
+  'سەردانی ڕۆژی {0} لەگەڵ حساباتەکەی دەسڕدرێتەوە.': ['ستُحذف زيارة اليوم {0} مع حساباتها.', 'The day {0} visit and its billing will be deleted.'],
+  'گفتوگۆی {0} لەگەڵ هەموو نامەکانی دەسڕدرێتەوە.': ['ستُحذف محادثة {0} مع كل رسائلها.', '{0}\'s conversation and all its messages will be deleted.'],
+  'ئەمە ئەکاونتی {0}ە — لە بەشی بەکارهێنەران بیدۆزەرەوە': ['هذا حساب {0} — ابحث عنه في قسم المستخدمين', 'This is {0}\'s account — find it in the users section'],
+  'ئەم فایلە نەماوە (سڕاوەتەوە) یان فایل نییە': ['هذا الملف لم يعد موجوداً (محذوف) أو ليس ملفاً', 'This file no longer exists (deleted) or is not a file'],
+  'فایلی {0} لەگەڵ هەموو سەردان، حسابات و ئەنجامەکانی دەسڕدرێتەوە.': ['سيُحذف ملف {0} مع كل الزيارات والحسابات والنتائج.', '{0}\'s file will be deleted with all visits, billing and results.'],
 };
