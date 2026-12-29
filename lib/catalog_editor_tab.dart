@@ -3,7 +3,9 @@
 // چارەسەر، نەخۆشی درێژخایەن، بەدواداچوون و ڕۆڵی ستاف.
 
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import 'catalog.dart';
 import 'app_store.dart';
 import 'firebase_service.dart';
@@ -39,6 +41,7 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
     _pricesSub?.cancel();
     super.dispose();
   }
+
   // تەنها کردارەکانی پەرستار نرخیان هەیە؛ خزمەتگوزارییەکان تەنها داواکارین
   bool _hasPrice(String list) => list == Catalog.procedures;
 
@@ -68,17 +71,16 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
     final withDesc = list == Catalog.treatments;
     final withFlags = list == Catalog.followUps;
     final withPrice = _hasPrice(list);
-    final priceC = TextEditingController(
-        text: existing != null && (_prices[existing.id] ?? 0) > 0 ? _prices[existing.id]!.toStringAsFixed(0) : '');
+    final priceC = TextEditingController(text: existing != null && (_prices[existing.id] ?? 0) > 0 ? _prices[existing.id]!.toStringAsFixed(0) : '');
 
     Widget field(TextEditingController c, String label, {TextDirection? dir}) => Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: TextField(
-            controller: c,
-            textDirection: dir,
-            decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
-          ),
-        );
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        controller: c,
+        textDirection: dir,
+        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+      ),
+    );
 
     showDialog(
       context: context,
@@ -105,10 +107,7 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                       child: TextField(
                         controller: priceC,
                         keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          labelText: tr('نرخی بنەڕەتی (دینار) — نەخۆش نایبینێت'),
-                          border: OutlineInputBorder(),
-                        ),
+                        decoration: InputDecoration(labelText: tr('نرخی بنەڕەتی (دینار) — نەخۆش نایبینێت'), border: OutlineInputBorder()),
                       ),
                     ),
                   if (withFlags) ...[
@@ -127,10 +126,7 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                       onChanged: (v) => setDialogState(() => needsDoctor = v ?? false),
                     ),
                   ],
-                  Text(
-                    tr('ئەگەر وەرگێڕان نەنووسرا، ناوی کوردی بۆ هەموو زمانەکان پیشان دەدرێت.'),
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
-                  ),
+                  Text(tr('ئەگەر وەرگێڕان نەنووسرا، ناوی کوردی بۆ هەموو زمانەکان پیشان دەدرێت.'), style: TextStyle(fontSize: 12, color: Colors.grey)),
                 ],
               ),
             ),
@@ -158,18 +154,15 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                 );
                 Navigator.pop(dialogContext);
                 final price = num.tryParse(AppStore.normalizeDigits(priceC.text.trim()));
-                _run(
-                  () async {
-                    String id = item.id;
-                    if (existing == null) {
-                      id = await Catalog.add(item);
-                    } else {
-                      await Catalog.update(item);
-                    }
-                    if (withPrice && price != null && id.isNotEmpty) await FirebaseService.setServicePrice(id, price);
-                  },
-                  success: existing == null ? tr('خاڵەکە زیاد کرا ✓') : tr('خاڵەکە گۆڕدرا ✓'),
-                );
+                _run(() async {
+                  String id = item.id;
+                  if (existing == null) {
+                    id = await Catalog.add(item);
+                  } else {
+                    await Catalog.update(item);
+                  }
+                  if (withPrice && price != null && id.isNotEmpty) await FirebaseService.setServicePrice(id, price);
+                }, success: existing == null ? tr('خاڵەکە زیاد کرا ✓') : tr('خاڵەکە گۆڕدرا ✓'));
               },
               child: Text(tr('پاشەکەوتکردن'), style: TextStyle(color: Colors.white)),
             ),
@@ -224,7 +217,9 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
             ),
             Expanded(
               child: items.isEmpty
-                  ? Center(child: Text(tr('هیچ خاڵێک نییە'), style: TextStyle(color: Colors.grey)))
+                  ? Center(
+                      child: Text(tr('هیچ خاڵێک نییە'), style: TextStyle(color: Colors.grey)),
+                    )
                   : ListView.builder(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       itemCount: items.length,
@@ -248,45 +243,51 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                                 color: item.active ? null : Colors.grey,
                               ),
                             ),
-                            subtitle: Text(item.active ? extras.join(' · ') : tr('شاردراوە — فایلە کۆنەکان ناوەکەیان دەمێنێت')),
-                            onTap: () => _editDialog(existing: item),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                IconButton(
-                                  icon: const Icon(Icons.arrow_upward, size: 20),
-                                  onPressed: index == 0 ? null : () => _run(() => Catalog.move(item, -1)),
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.arrow_downward, size: 20),
-                                  onPressed: index == items.length - 1 ? null : () => _run(() => Catalog.move(item, 1)),
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.delete_forever, color: Colors.red),
-                                  tooltip: tr('سڕینەوەی تەواو'),
-                                  onPressed: () async {
-                                    final choice = await askTrash(context,
-                                        title: item.nameKu,
-                                        canArchive: item.active,
-                                        deleteInfo: tr('ئەم خاڵە بە تەواوی لە لیستەکە دەسڕدرێتەوە.'));
-                                    if (choice == TrashChoice.archive) {
-                                      _run(() => Catalog.setActive(item, false), success: tr('خرایە ئەرشیف ✓'));
-                                    } else if (choice == TrashChoice.delete) {
-                                      _run(() => Catalog.delete(item), success: tr('خاڵەکە سڕایەوە'));
-                                    }
-                                  },
-                                ),
-                                IconButton(
-                                  icon: Icon(item.active ? Icons.visibility_off : Icons.visibility,
-                                      color: item.active ? Colors.red : Colors.green),
-                                  tooltip: item.active ? tr('لابردن (شاردنەوە)') : tr('گەڕاندنەوە'),
-                                  onPressed: () => _run(
-                                    () => Catalog.setActive(item, !item.active),
-                                    success: item.active ? tr('خاڵەکە لابرا') : tr('خاڵەکە گەڕێنرایەوە'),
-                                  ),
+                                Text(item.active ? extras.join(' · ') : tr('شاردراوە — فایلە کۆنەکان ناوەکەیان دەمێنێت')),
+                                Wrap(
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(Icons.arrow_upward, size: 20),
+                                      onPressed: index == 0 ? null : () => _run(() => Catalog.move(item, -1)),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.arrow_downward, size: 20),
+                                      onPressed: index == items.length - 1 ? null : () => _run(() => Catalog.move(item, 1)),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.delete_forever, color: Colors.red),
+                                      tooltip: tr('سڕینەوەی تەواو'),
+                                      onPressed: () async {
+                                        final choice = await askTrash(
+                                          context,
+                                          title: item.nameKu,
+                                          canArchive: item.active,
+                                          deleteInfo: tr('ئەم خاڵە بە تەواوی لە لیستەکە دەسڕدرێتەوە.'),
+                                        );
+                                        if (choice == TrashChoice.archive) {
+                                          _run(() => Catalog.setActive(item, false), success: tr('خرایە ئەرشیف ✓'));
+                                        } else if (choice == TrashChoice.delete) {
+                                          _run(() => Catalog.delete(item), success: tr('خاڵەکە سڕایەوە'));
+                                        }
+                                      },
+                                    ),
+                                    IconButton(
+                                      icon: Icon(item.active ? Icons.visibility_off : Icons.visibility, color: item.active ? Colors.red : Colors.green),
+                                      tooltip: item.active ? tr('لابردن (شاردنەوە)') : tr('گەڕاندنەوە'),
+                                      onPressed: () => _run(
+                                        () => Catalog.setActive(item, !item.active),
+                                        success: item.active ? tr('خاڵەکە لابرا') : tr('خاڵەکە گەڕێنرایەوە'),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
+                            onTap: () => _editDialog(existing: item),
                           ),
                         );
                       },
