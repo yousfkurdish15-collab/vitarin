@@ -16,6 +16,13 @@ sed -i 's#<application#<uses-permission android:name="android.permission.INTERNE
 # Firebase پێویستی بە ئەندرۆیدی ٦ (API 23) یان نوێترە
 G=app/android/app/build.gradle.kts
 if [ -f "$G" ]; then sed -i 's/minSdk = flutter.minSdkVersion/minSdk = maxOf(23, flutter.minSdkVersion)/' "$G"; fi
+# lint ـی Android لەگەڵ firebase_core تێک دەچێت (هەڵەی ناو lint خۆی)، بۆیە دەیوەستێنین
+cat >> app/android/build.gradle.kts <<'K'
+
+gradle.taskGraph.whenReady {
+    allTasks.filter { it.name.startsWith("lintVital") }.forEach { it.enabled = false }
+}
+K
 # ئایکۆنی ئەپ لە لۆگۆی ڤیتارین
 for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
   cp assets/images/logo.png "app/android/app/src/main/res/mipmap-$d/ic_launcher.png"
