@@ -1177,4 +1177,7 @@ const Map<String, List<String>> _tr = {
   'داواکارییەکەت پەسەند نەکرا': ['لم تتم الموافقة على طلبك', 'Your request was not approved'],
   'بۆ زانیاری زیاتر پەیوەندی بە بەڕێوەبەرەوە بکە.': ['للمزيد من المعلومات تواصل مع المدير.', 'Contact the manager for more information.'],
   'چاوەڕێی پەسەندکردنی بەڕێوەبەر بکە. کاتێک پەسەند کرا، لێرە یەکسەر ئاگادار دەکرێیتەوە و دەچیتە ناو بەشی ستاف. پێویست ناکات دووبارە بچیتە ژوورەوە.': ['انتظر موافقة المدير. عند الموافقة ستُبلَّغ هنا فوراً وتدخل قسم الموظفين. لا حاجة لتسجيل الدخول مجدداً.', 'Wait for the manager to approve. Once approved you will be told here right away and taken to the staff section. No need to log in again.'],
+  'وەشانی نوێ هەیە': ['يوجد إصدار جديد', 'A new version is available'],
+  'وەشانێکی نوێی ڤیتارین ئامادەیە. «دابەزاندن» لێبدە، پاشان فایلەکە بکەرەوە و Install (یان Update) لێبدە. داتاکانت نافەوتێن.': ['إصدار جديد من ڤيتارين جاهز. اضغط «تنزيل» ثم افتح الملف واضغط Install (أو Update). بياناتك لن تضيع.', 'A new version of Vitarin is ready. Tap "Download", then open the file and tap Install (or Update). Your data is safe.'],
+  'دابەزاندن': ['تنزيل', 'Download'],
 };

@@ -8,6 +8,7 @@ import 'patient_dashboard_screen.dart';
 import 'manager_dashboard_screen.dart';
 import 'staff_dashboard_screen.dart';
 import 'staff_pending_screen.dart';
+import 'app_update.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -51,6 +52,8 @@ class _SplashScreenState extends State<SplashScreen>
       FirebaseService.restoreSession(),
       Future.delayed(const Duration(milliseconds: 1800)), // پەڕەی سەرەتا (کورتکرایەوە)
     ]);
+    if (!mounted) return;
+    await checkApkUpdate(context); // ئەندرۆید: «وەشانی نوێ هەیە»
     if (!mounted) return;
     final AuthOutcome? session = results[0] as AuthOutcome?;
 

@@ -74,7 +74,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: apk
-          path: app/build/app/outputs/flutter-apk/app-release.apk
+          path: |
+            app/build/app/outputs/flutter-apk/app-release.apk
+            app/build/app/outputs/flutter-apk/apk-version.json
 
   package:
     needs: [web, android]
@@ -91,7 +93,7 @@ jobs:
           name: apk
           path: apkdir
       - run: |
-          if [ -f apkdir/app-release.apk ]; then cp apkdir/app-release.apk site/vitarin.apk; fi
+          if [ -f apkdir/app-release.apk ]; then cp apkdir/app-release.apk site/vitarin.apk; cp apkdir/apk-version.json site/apk-version.json; fi
           ls -la site | head
       - uses: actions/upload-pages-artifact@v3
         with:
