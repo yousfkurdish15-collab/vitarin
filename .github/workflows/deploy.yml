@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  web:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -47,12 +47,59 @@ jobs:
           if [[ "$REPO" == *.github.io ]]; then BASE="/"; else BASE="/$REPO/"; fi
           flutter build web --release --base-href "$BASE"
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-artifact@v4
         with:
+          name: web
           path: app/build/web
 
+  # ئەپی ئەندرۆید (APK) بۆ تاقیکردنەوە: لە ماڵپەڕەکە دادەبەزێت (vitarin.apk)
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Build APK
+        run: bash tools/build_android.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: app/build/app/outputs/flutter-apk/app-release.apk
+
+  package:
+    needs: [web, android]
+    if: ${{ always() && needs.web.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: site
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.android.result == 'success' }}
+        with:
+          name: apk
+          path: apkdir
+      - run: |
+          if [ -f apkdir/app-release.apk ]; then cp apkdir/app-release.apk site/vitarin.apk; fi
+          ls -la site | head
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
   deploy:
-    needs: build
+    needs: package
+    if: ${{ always() && needs.package.result == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
