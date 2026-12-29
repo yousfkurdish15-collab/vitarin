@@ -1035,6 +1035,87 @@ class _PercentsScreenState extends State<_PercentsScreen> {
             Text(tr('ڕێژەی سەدی لە کۆی واسڵی هەر سەردانێک (دوای داشکاندن). دەتوانیت بۆ هەر ستافێک بە جیا لە حسابەکەیدا بیگۆڕیت. ئادمین و دکتۆری پسپۆڕ ناژمێردرێن.'),
                 style: const TextStyle(color: Colors.grey)),
             const SizedBox(height: 8),
+            FutureBuilder<Map<String, dynamic>>(
+              future: AccountsService.travelConfig(),
+              builder: (context, tc) {
+                final cfg = tc.data;
+                if (cfg == null) return const SizedBox.shrink();
+                final tiers = (cfg['tiers'] as List).cast<Map<String, dynamic>>();
+                num prev = 0;
+                final lines = <String>[];
+                for (final t in tiers) {
+                  lines.add(tr('{0} تا {1} کم: {2}', [prev, t['km'], _m((t['price'] as num?) ?? 0)]));
+                  prev = (t['km'] as num?) ?? 0;
+                }
+                return Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.directions_car, color: _teal),
+                    title: Text(tr('کرێی ڕێگا (بەپێی کیلۆمەتر)')),
+                    subtitle: Text([
+                      ...lines,
+                      tr('شەو (١١ی شەو تا ٧ی بەیانی): +{0}', [_m(cfg['night'] as num)]),
+                      tr('فریاکەوتن: +{0}', [_m(cfg['emergency'] as num)]),
+                    ].join('\n')),
+                    trailing: const Icon(Icons.edit, color: _teal),
+                    onTap: () async {
+                      final ctl = [
+                        for (final t in tiers) (TextEditingController(text: '${t['km']}'), TextEditingController(text: '${t['price']}')),
+                      ];
+                      final night = TextEditingController(text: '${cfg['night']}');
+                      final em = TextEditingController(text: '${cfg['emergency']}');
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (dc) => AlertDialog(
+                          title: Text(tr('کرێی ڕێگا')),
+                          content: SingleChildScrollView(
+                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              for (final c in ctl)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Row(children: [
+                                    Expanded(
+                                        child: TextField(
+                                            controller: c.$1,
+                                            keyboardType: TextInputType.number,
+                                            decoration: InputDecoration(labelText: tr('تا (کم)'), border: const OutlineInputBorder(), isDense: true))),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                        child: TextField(
+                                            controller: c.$2,
+                                            keyboardType: TextInputType.number,
+                                            decoration: InputDecoration(labelText: tr('بڕ (دینار)'), border: const OutlineInputBorder(), isDense: true))),
+                                  ]),
+                                ),
+                              TextField(
+                                  controller: night,
+                                  keyboardType: TextInputType.number,
+                                  decoration: InputDecoration(labelText: tr('زیادەی شەو'), border: const OutlineInputBorder(), isDense: true)),
+                              const SizedBox(height: 8),
+                              TextField(
+                                  controller: em,
+                                  keyboardType: TextInputType.number,
+                                  decoration: InputDecoration(labelText: tr('زیادەی فریاکەوتن'), border: const OutlineInputBorder(), isDense: true)),
+                            ]),
+                          ),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(dc), child: Text(tr('پاشگەزبوونەوە'))),
+                            ElevatedButton(onPressed: () => Navigator.pop(dc, true), child: Text(tr('پاشەکەوت'))),
+                          ],
+                        ),
+                      );
+                      if (ok != true) return;
+                      num n(TextEditingController c) => num.tryParse(AppStore.normalizeDigits(c.text.trim())) ?? 0;
+                      final newTiers = [
+                        for (final c in ctl)
+                          if (n(c.$1) > 0) {'km': n(c.$1), 'price': n(c.$2)},
+                      ];
+                      await AccountsService.setTravelConfig(newTiers, n(night), n(em));
+                      setState(() {});
+                    },
+                  ),
+                );
+              },
+            ),
             FutureBuilder<num>(
               future: AccountsService.sampleFee(),
               builder: (context, fee) => Card(

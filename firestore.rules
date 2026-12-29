@@ -366,7 +366,7 @@ service cloud.firestore {
                   || resource.data.response == 'accepted'
                   || request.time < resource.data.respondBy)
               && request.resource.data.status in ['open', 'closed', 'cancelled']
-              && changedOnly(['response', 'stage', 'readyNow', 'readyAt', 'respondedAt', 'openedAt',
+              && changedOnly(['response', 'stage', 'readyNow', 'readyAt', 'respondedAt', 'openedAt', 'startLat', 'startLng',
                               'vitals', 'procedures', 'medications', 'note', 'photos', 'labTests', 'payment',
                               'closeRequestedAt', 'closeDeadline', 'status', 'followUp', 'closedAt',
                               'lateClose', 'lateReason', 'sectionNotes', 'autoClosed',

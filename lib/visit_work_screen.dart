@@ -114,6 +114,12 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
   bool get _isLabCase => widget.caseData['type'] == 'lab';
   bool get _isRecollect => _visit['recollect'] == true; // دووبارە وەرگرتنی نموونە: بێ پارە
   num _sampleFee = 0; // نرخی سەحب (بەڕێوەبەر دیاری دەکات)
+  // کرێی ڕێگا: لە شوێنی پەرستار (کاتی قبوڵکردن) تا شوێنی نەخۆش
+  Map<String, dynamic> _travelCfg = const {};
+  double? _travelKm;
+  num _travelExtra = 0;
+  String _travelExtraText = '';
+  bool get _travelManual => _travelKm == null;
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _labTestsStream = FirebaseService.streamLabTests();
 
   num get _billTotal => _bill.fold<num>(0, (s, l) => s + _num(l.amount.text));
@@ -159,7 +165,81 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
     for (final pid in _procedures.keys) {
       _addLine(Catalog.nameOf(Catalog.procedures, pid, 'ku'), _servicePrices[pid] ?? 0, source: 'procedure', refId: pid);
     }
+    // کرێی ڕێگا: یەک جار بۆ هەر سەردانێک
+    if (_travelKm != null) {
+      _addLine(_travelName(), _travelPrice(_travelKm!), source: 'travel', refId: 'travel');
+    } else {
+      _addLine('کرێی ڕێگا (دووری دیاری نەکرا)', 0, source: 'travel', refId: 'travel');
+    }
   }
+
+  List<Map<String, dynamic>> get _tiers =>
+      ((_travelCfg['tiers'] as List?) ?? AccountsService.defaultTravelTiers).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+
+  num _travelPrice(double km) => AccountsService.tierPrice(_tiers, km) + _travelExtra;
+
+  String _travelName() => 'کرێی ڕێگا (${_travelKm!.toStringAsFixed(1)} کم$_travelExtraText)';
+
+  void _computeTravel() {
+    final v = _visit;
+    final t = v['readyAt'] ?? v['appointmentAt'] ?? v['respondedAt'];
+    final when = t is Timestamp ? t.toDate() : DateTime.now();
+    _travelExtra = 0;
+    final parts = <String>[];
+    if (AccountsService.isNight(when)) {
+      _travelExtra += (_travelCfg['night'] as num?) ?? AccountsService.defaultNightExtra;
+      parts.add('شەو');
+    }
+    if (v['emergency'] == true) {
+      _travelExtra += (_travelCfg['emergency'] as num?) ?? AccountsService.defaultEmergencyExtra;
+      parts.add('فریاکەوتن');
+    }
+    _travelExtraText = parts.isEmpty ? '' : ' + ${parts.join(' + ')}';
+    final to = AccountsService.parseLatLng((widget.caseData['location'] ?? '').toString());
+    final lat = v['startLat'], lng = v['startLng'];
+    _travelKm = (to != null && lat is num && lng is num)
+        ? AccountsService.distanceKm(lat.toDouble(), lng.toDouble(), to.$1, to.$2)
+        : null;
+  }
+
+  // ئەگەر GPS نەبوو: پەرستار پلەی دووری هەڵدەبژێرێت (بەڕێوەبەر لە واسڵدا «دەستی» دەبینێت)
+  Widget _manualTravelPicker() {
+    final i = _bill.indexWhere((l) => l.source == 'travel');
+    if (i < 0 || !_travelManual) return const SizedBox.shrink();
+    double prev = 0;
+    final items = <DropdownMenuItem<int>>[];
+    for (var k = 0; k < _tiers.length; k++) {
+      final km = ((_tiers[k]['km'] as num?) ?? 0).toDouble();
+      items.add(DropdownMenuItem(
+        value: k,
+        child: Text(tr('{0} تا {1} کم', [prev.toStringAsFixed(0), km.toStringAsFixed(0)])),
+      ));
+      prev = km;
+    }
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(color: Colors.orange.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(tr('📍 شوێن (GPS) نەبوو، دووری ڕێگا دیاری بکە:'), style: const TextStyle(fontWeight: FontWeight.bold)),
+        DropdownButton<int>(
+          isExpanded: true,
+          hint: Text(tr('دووری')),
+          value: _manualTier,
+          items: items,
+          onChanged: (k) => setState(() {
+            _manualTier = k;
+            if (k == null) return;
+            final km = ((_tiers[k]['km'] as num?) ?? 0).toDouble();
+            _bill[i].name.text = 'کرێی ڕێگا (دەستی: تا ${km.toStringAsFixed(0)} کم$_travelExtraText)';
+            _bill[i].amount.text = (AccountsService.tierPrice(_tiers, km) + _travelExtra).toStringAsFixed(0);
+          }),
+        ),
+      ]),
+    );
+  }
+
+  int? _manualTier;
   String get _stage => (_visit['stage'] ?? VisitStage.working).toString();
 
   @override
@@ -216,6 +296,12 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
         final cfg = (await AccountsService.settings.get()).data();
         _sampleFee = (cfg?['sampleFee'] as num?) ?? 0;
       } catch (_) {}
+      try {
+        _travelCfg = await AccountsService.travelConfig();
+      } catch (_) {
+        _travelCfg = {'tiers': AccountsService.defaultTravelTiers, 'night': AccountsService.defaultNightExtra, 'emergency': AccountsService.defaultEmergencyExtra};
+      }
+      _computeTravel();
       final bill = await FirebaseService.loadBilling(widget.caseId, widget.visitId);
       if (bill != null) {
         for (final i in (bill['items'] as List?) ?? const []) {
@@ -413,6 +499,10 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
     final received = _num(_receivedController.text);
     if (_billTotal <= 0) {
       _snack(tr('تکایە نرخی خاڵەکان بنووسە'), Colors.orange);
+      return;
+    }
+    if (_travelManual && _bill.any((l) => l.source == 'travel' && _num(l.amount.text) <= 0)) {
+      _snack(tr('تکایە دووری ڕێگا دیاری بکە'), Colors.orange);
       return;
     }
     if (received != _billTotal) _receivedController.text = _billTotal.toStringAsFixed(0);
@@ -925,6 +1015,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                 _title(tr('حسابات (تەنها ستاف و بەڕێوەبەر دەیبینن)'), Icons.payments),
                 Text(tr('نرخی هەر کارێک بنووسە. کۆی گشتی خۆکار کۆ دەکرێتەوە.'), style: TextStyle(fontSize: 12, color: Colors.grey)),
                 const SizedBox(height: 6),
+                _manualTravelPicker(),
                 for (var i = 0; i < _bill.length; i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
@@ -943,15 +1034,20 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                           flex: 2,
                           child: TextField(
                             controller: _bill[i].amount,
+                            // کرێی ڕێگا و سەحب خۆکارن؛ پەرستار ناتوانێت بیانگۆڕێت
+                            readOnly: _bill[i].source == 'travel' || _bill[i].source == 'sample',
                             keyboardType: TextInputType.number,
                             onChanged: (_) => setState(() {}),
                             decoration: InputDecoration(labelText: tr('دینار'), border: OutlineInputBorder(), isDense: true),
                           ),
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline, color: Colors.red),
-                          onPressed: () => setState(() => _bill.removeAt(i).dispose()),
-                        ),
+                        if (_bill[i].source != 'travel' && _bill[i].source != 'sample')
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline, color: Colors.red),
+                            onPressed: () => setState(() => _bill.removeAt(i).dispose()),
+                          )
+                        else
+                          const SizedBox(width: 48, child: Icon(Icons.lock, size: 18, color: Colors.grey)),
                       ],
                     ),
                   ),

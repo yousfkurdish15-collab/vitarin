@@ -26,6 +26,7 @@ import 'emergency_screens.dart';
 import 'contact_service.dart';
 import 'patient_extras.dart';
 import 'lab_screens.dart';
+import 'location_helper.dart';
 
 enum CaseViewer { patient, manager, admin, staff, lab, doctor }
 
@@ -292,6 +293,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
     final history = await FirebaseService.recentHistoryOf((c['patientUid'] ?? '').toString(), widget.caseId);
     if (!mounted) return;
     bool includeHistory = true;
+    bool emergency = false;
     DateTime? appointment = widget.suggestedAppointment;
     final ok = await showDialog<bool>(
       context: context,
@@ -311,6 +313,13 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                 title: Text(tr('پیشاندانی مێژووی ٢ ڕۆژی کۆتایی نەخۆش ({0} فایل)', [history.length])),
                 subtitle: Text(tr('پێوانەکان، دەرمان و بەدواداچوون')),
                 onChanged: history.isEmpty ? null : (v) => setDialogState(() => includeHistory = v ?? false),
+              ),
+              CheckboxListTile(
+                value: emergency,
+                activeColor: Colors.red,
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr('🚨 فریاکەوتنە (کرێی زیادەی فریاکەوتن)')),
+                onChanged: (v) => setDialogState(() => emergency = v ?? false),
               ),
               // کاتی سەردان (بۆ بەدواداچوون): فایلەکە ٢ کاتژمێر پێشتر بۆ ستاف دەکرێتەوە
               ListTile(
@@ -359,6 +368,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
         history: includeHistory ? history : const [],
         patientName: (c['patientName'] ?? '').toString(),
         appointmentAt: appointment,
+        emergency: emergency,
       ),
       success: tr('نێردرا بۆ {0} ✓', [staff.name]),
     );
@@ -422,6 +432,9 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
       readyAt = DateTime(now.year, now.month, now.day, time.hour, time.minute);
       if (readyAt.isBefore(now)) readyAt = readyAt.add(const Duration(days: 1));
     }
+    // شوێنی پەرستار بۆ هەژمارکردنی کرێی ڕێگا تا ماڵی نەخۆش
+    final pos = await getCurrentPositionOrShowError(context);
+    if (!mounted) return;
     _run(
       () => FirebaseService.respondToVisit(
         caseId: widget.caseId,
@@ -430,6 +443,8 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
         accept: true,
         readyNow: choice == 'now',
         readyAt: readyAt,
+        startLat: pos?.latitude,
+        startLng: pos?.longitude,
         staffName: widget.staffAccount?.name ?? '',
         patientName: (c['patientName'] ?? '').toString(),
       ),

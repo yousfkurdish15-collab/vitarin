@@ -1061,6 +1061,7 @@ class FirebaseService {
     required List<Map<String, dynamic>> history,
     required String patientName,
     DateTime? appointmentAt,
+    bool emergency = false,
   }) async {
     final visitRef = visitsOf(caseId).doc();
     final batch = _db.batch();
@@ -1077,6 +1078,7 @@ class FirebaseService {
       'note': '',
       'dispatchedAt': FieldValue.serverTimestamp(),
       if (appointmentAt != null) 'appointmentAt': Timestamp.fromDate(appointmentAt),
+      if (emergency) 'emergency': true, // +کرێی فریاکەوتن
     });
     batch.update(cases.doc(caseId), {
       'status': CaseStatus.assigned,
@@ -1129,6 +1131,8 @@ class FirebaseService {
     DateTime? readyAt,
     required String staffName,
     required String patientName,
+    double? startLat, // شوێنی پەرستار کاتی قبوڵکردن (بۆ کرێی ڕێگا)
+    double? startLng,
   }) async {
     String patientUid = '';
     if (!accept) {
@@ -1151,6 +1155,8 @@ class FirebaseService {
         'readyNow': readyNow,
         if (!readyNow && readyAt != null) 'readyAt': Timestamp.fromDate(readyAt),
         'respondedAt': FieldValue.serverTimestamp(),
+        if (startLat != null && startLng != null) 'startLat': startLat,
+        if (startLat != null && startLng != null) 'startLng': startLng,
       });
     } else {
       batch.update(visitsOf(caseId).doc(visitId), {

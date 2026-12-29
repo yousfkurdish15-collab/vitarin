@@ -1,3 +1,4 @@
+import 'dart:math';
 // accounts_service.dart
 // بەشی حسابات (بڕیاری خاوەن پڕۆژە ٢٠٢٦-١٢-٢٨):
 //   • قەرز نییە: هەموو سەردانێک بە تەواوی واسڵ دەکرێت، تەنها کاش
@@ -83,6 +84,62 @@ class AccountsService {
       ...defaultPercents,
       if (m is Map) for (final e in m.entries) e.key.toString(): (e.value as num?) ?? 0,
     };
+  }
+
+  // ---------------------------------------------------------------- کرێی ڕێگا (بڕیاری خاوەن ٢٠٢٦-١٢-٢٩)
+  // لە شوێنی پەرستار (کاتی قبوڵکردن) تا شوێنی نەخۆش؛ تەنها ناو شار
+  static const defaultTravelTiers = [
+    {'km': 3, 'price': 8000},
+    {'km': 6, 'price': 13000},
+    {'km': 10, 'price': 16000},
+    {'km': 15, 'price': 20000},
+  ];
+  static const defaultNightExtra = 2000; // ١١ی شەو تا ٧ی بەیانی
+  static const defaultEmergencyExtra = 3000;
+
+  static Future<Map<String, dynamic>> travelConfig() async {
+    final d = (await settings.get()).data() ?? const {};
+    final t = d['travel'] is Map ? Map<String, dynamic>.from(d['travel'] as Map) : <String, dynamic>{};
+    final tiers = ((t['tiers'] as List?) ?? defaultTravelTiers).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+      ..sort((a, b) => ((a['km'] as num?) ?? 0).compareTo((b['km'] as num?) ?? 0));
+    return {
+      'tiers': tiers,
+      'night': (t['night'] as num?) ?? defaultNightExtra,
+      'emergency': (t['emergency'] as num?) ?? defaultEmergencyExtra,
+    };
+  }
+
+  static Future<void> setTravelConfig(List<Map<String, dynamic>> tiers, num night, num emergency) async {
+    await settings.set({
+      'travel': {'tiers': tiers, 'night': night, 'emergency': emergency}
+    }, SetOptions(merge: true));
+    await FirebaseService.audit('نرخی کرێی ڕێگا',
+        '${tiers.map((t) => '≤${t['km']}کم: ${t['price']}').join('، ')} · شەو +$night · فریاکەوتن +$emergency');
+  }
+
+  static bool isNight(DateTime t) => t.hour >= 23 || t.hour < 7;
+
+  // دووری ڕاستەوخۆ (کیلۆمەتر)
+  static double distanceKm(double lat1, double lng1, double lat2, double lng2) {
+    const r = 6371.0;
+    double rad(double d) => d * pi / 180;
+    final dLat = rad(lat2 - lat1), dLng = rad(lng2 - lng1);
+    final a = sin(dLat / 2) * sin(dLat / 2) + cos(rad(lat1)) * cos(rad(lat2)) * sin(dLng / 2) * sin(dLng / 2);
+    return r * 2 * atan2(sqrt(a), sqrt(1 - a));
+  }
+
+  static (double, double)? parseLatLng(String s) {
+    final m = RegExp(r'(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)').firstMatch(s);
+    if (m == null) return null;
+    return (double.parse(m.group(1)!), double.parse(m.group(2)!));
+  }
+
+  // نرخی پلە بەپێی کیلۆمەتر؛ زیاتر لە دوایین پلە ← دوایین نرخ (دەرەوەی شار نییە)
+  static num tierPrice(List<Map<String, dynamic>> tiers, double km) {
+    for (final t in tiers) {
+      if (km <= ((t['km'] as num?) ?? 0)) return (t['price'] as num?) ?? 0;
+    }
+    return tiers.isEmpty ? 0 : ((tiers.last['price'] as num?) ?? 0);
   }
 
   static Future<num> sampleFee() async => ((await settings.get()).data()?['sampleFee'] as num?) ?? 0;
