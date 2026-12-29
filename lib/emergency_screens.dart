@@ -807,7 +807,7 @@ class _StaffDutyButtonState extends State<StaffDutyButton> {
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           child: ActionChip(
-            backgroundColor: active ? Colors.green : Colors.white24,
+            backgroundColor: active ? Colors.green : const Color(0xFF1A5455),
             side: BorderSide.none,
             avatar: Icon(active ? Icons.circle : Icons.circle_outlined, size: 14, color: Colors.white),
             label: Text(

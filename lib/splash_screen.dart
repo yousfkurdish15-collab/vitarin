@@ -7,6 +7,7 @@ import 'firebase_service.dart';
 import 'patient_dashboard_screen.dart';
 import 'manager_dashboard_screen.dart';
 import 'staff_dashboard_screen.dart';
+import 'staff_pending_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -59,6 +60,8 @@ class _SplashScreenState extends State<SplashScreen>
     } else if (session?.result == AuthResult.staff &&
         session?.account != null) {
       next = StaffDashboardScreen(account: session!.account!);
+    } else if (session?.result == AuthResult.staffPending && session?.account != null) {
+      next = StaffPendingScreen(uid: session!.account!.uid, name: session.account!.name);
     } else if (session?.result == AuthResult.ok && session?.account != null) {
       next = PatientDashboardScreen(account: session!.account!);
     }

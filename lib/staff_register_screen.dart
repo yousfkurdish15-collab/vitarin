@@ -5,6 +5,7 @@ import 'firebase_service.dart';
 import 'catalog.dart';
 import 'main.dart';
 import 'sms_verify.dart';
+import 'staff_pending_screen.dart';
 
 class StaffRegisterScreen extends StatefulWidget {
   final String selectedLanguage; 
@@ -112,24 +113,15 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
       return;
     }
 
-    final navigator = Navigator.of(context);
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(t['reqTitle']!),
-        content: Text(t['reqDesc']!),
-        actions: [
-          TextButton(
-            onPressed: () {
-              navigator.pop(); // داخستنی ئاگادارییەکە
-              navigator.pop(); // گەڕانەوە بۆ شاشەی پێشوو
-            },
-            child: Text(t['ok']!),
-          ),
-        ],
-      ),
-    );
+    // ڕاستەوخۆ دەچێتە شاشەی چاوەڕوانی و لە ژوورەوە دەمێنێتەوە تا بەڕێوەبەر پەسەندی دەکات
+    final uid = FirebaseService.currentUid;
+    if (uid == null) {
+      _snack(t['reqDesc']!, Colors.green);
+      Navigator.of(context).pop();
+      return;
+    }
+    Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => StaffPendingScreen(uid: uid, name: draft.name)), (route) => false);
   }
 
   @override

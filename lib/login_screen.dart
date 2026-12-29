@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'patient_dashboard_screen.dart';
 import 'manager_dashboard_screen.dart';
 import 'staff_dashboard_screen.dart';
+import 'staff_pending_screen.dart';
 import 'firebase_service.dart';
 import 'admin_screens.dart';
 import 'tr.dart';
@@ -99,6 +100,11 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         (route) => false,
       );
+      return;
+    }
+    if (outcome.result == AuthResult.staffPending && outcome.account != null) {
+      Navigator.pushAndRemoveUntil(
+          context, MaterialPageRoute(builder: (_) => StaffPendingScreen(uid: outcome.account!.uid, name: outcome.account!.name)), (route) => false);
       return;
     }
     final isStaffInfo = outcome.result == AuthResult.staffPending;

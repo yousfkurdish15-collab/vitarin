@@ -419,8 +419,7 @@ class FirebaseService {
         await notify(audience: 'managers', title: 'داواکاری ستافی نوێ', body: '${draft.name} داوای تۆمارکردنی کردووە');
       },
     );
-    // ستاف تا پەسەند نەکرێت ناتوانێت ئەپ بەکاربهێنێت، بۆیە دەردەکرێت
-    if (outcome.result == AuthResult.ok) await _auth.signOut();
+    // ستاف لە ژوورەوە دەمێنێتەوە لەسەر شاشەی چاوەڕوانی (StaffPendingScreen) تا پەسەند دەکرێت
     return outcome;
   }
 
@@ -639,7 +638,7 @@ class FirebaseService {
         await _auth.signOut();
         return null;
       }
-      return (outcome.result == AuthResult.ok || outcome.result == AuthResult.staff) ? outcome : null;
+      return (outcome.result == AuthResult.ok || outcome.result == AuthResult.staff || outcome.result == AuthResult.staffPending) ? outcome : null;
     } catch (_) {
       return null;
     }
@@ -678,8 +677,8 @@ class FirebaseService {
     }
     if (account.role == 'staff') {
       if (account.status == 'approved') return AuthOutcome(AuthResult.staff, account: account);
-      await _auth.signOut();
-      return const AuthOutcome(AuthResult.staffPending);
+      // چاوەڕوانی پەسەندکردن: لە ژوورەوە دەمێنێتەوە و شاشەی چاوەڕوانی دەبینێت
+      return AuthOutcome(AuthResult.staffPending, account: account);
     }
     return AuthOutcome(AuthResult.ok, account: account);
   }
