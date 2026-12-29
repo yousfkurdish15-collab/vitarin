@@ -1,4 +1,7 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart'; // ئەم فایلە بە فەرمانی `flutterfire configure` دروست دەبێت
@@ -764,9 +767,37 @@ class AppLocalization {
   }
 }
 
+Future<void> _preload(String asset) {
+  final done = Completer<void>();
+  final stream = AssetImage(asset).resolve(ImageConfiguration.empty);
+  late final ImageStreamListener l;
+  l = ImageStreamListener((_, __) {
+    if (!done.isCompleted) done.complete();
+    stream.removeListener(l);
+  }, onError: (_, __) {
+    if (!done.isCompleted) done.complete();
+  });
+  stream.addListener(l);
+  return done.future.timeout(const Duration(seconds: 6), onTimeout: () {});
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  if (!kIsWeb) {
+    // ئەندرۆید: ئەپەکە هەموو شاشەکە دەگرێت، شریتی سەرەوە و خوارەوە ڕوونن (نەک شین)
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarContrastEnforced: false,
+    ));
+  }
+  // لۆگۆکانی پەڕەی سەرەتا پێشوەختە ئامادە دەکرێن، بۆ ئەوەی لە ناکاو دەرنەکەون
+  await Future.wait([
+    Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform),
+    _preload('assets/images/logo_leaves.png'),
+    _preload('assets/images/logo_word.png'),
+  ]);
   Catalog.start(); // گوێگرتن لە لیستە گۆڕاوەکان (چارەسەر، نەخۆشی، ...)
   await AppLocalization.loadSaved();
   runApp(const MyApp());

@@ -48,7 +48,7 @@ class _SplashScreenState extends State<SplashScreen>
     }
     final results = await Future.wait([
       FirebaseService.restoreSession(),
-      Future.delayed(const Duration(seconds: 4)), // پەڕەی سەرەتا چەند چرکەیەک
+      Future.delayed(const Duration(milliseconds: 1800)), // پەڕەی سەرەتا (کورتکرایەوە)
     ]);
     if (!mounted) return;
     final AuthOutcome? session = results[0] as AuthOutcome?;
@@ -85,8 +85,8 @@ class _SplashScreenState extends State<SplashScreen>
           Align(
             alignment: const Alignment(0, -0.22),
             child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: 1),
-              duration: const Duration(milliseconds: 1200),
+              tween: Tween(begin: 1, end: 1),
+              duration: const Duration(milliseconds: 1),
               curve: Curves.easeOutBack,
               builder: (context, v, child) => Opacity(
                 opacity: v.clamp(0.0, 1.0),

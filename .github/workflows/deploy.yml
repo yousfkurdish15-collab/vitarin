@@ -35,8 +35,8 @@ jobs:
           rm -rf app/lib app/test
           cp -r lib assets pubspec.yaml app/
           python3 tools/make_options.py firebase-config.txt app/lib/firebase_options.dart
-          sed -i 's#<title>.*</title>#<title>Vitarin</title>#' app/web/index.html
-          sed -i 's#"name": "vitarin"#"name": "Vitarin"#; s#"short_name": "vitarin"#"short_name": "Vitarin"#' app/web/manifest.json
+          # لۆگۆ، پەڕەی چاوەڕوانی و پڕکردنەوەی تەواوی شاشە (tools/web)
+          cp -r tools/web/. app/web/
           cd app
           flutter pub get
 

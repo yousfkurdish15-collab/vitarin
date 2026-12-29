@@ -23,10 +23,21 @@ gradle.taskGraph.whenReady {
     allTasks.filter { it.name.startsWith("lintVital") }.forEach { it.enabled = false }
 }
 K
-# ئایکۆنی ئەپ لە لۆگۆی ڤیتارین
-for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-  cp assets/images/logo.png "app/android/app/src/main/res/mipmap-$d/ic_launcher.png"
+# ئایکۆنی ئەپ و پەڕەی چاوەڕوانی بە لۆگۆی ڤیتارین (tools/android)
+R=app/android/app/src/main/res
+cp -r tools/android/. "$R"/
+for f in "$R/drawable/launch_background.xml" "$R/drawable-v21/launch_background.xml"; do
+  cat > "$f" <<'X'
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@android:color/white" />
+    <item><bitmap android:gravity="center" android:src="@drawable/splash_logo" /></item>
+</layer-list>
+X
 done
+# پاشبنەمای سپی لە کاتی دەستپێکردن (نەک ڕەش/شین)
+sed -i 's#?android:colorBackground#@android:color/white#' "$R/values/styles.xml" "$R/values-night/styles.xml"
+sed -i 's#Theme.Black.NoTitleBar#Theme.Light.NoTitleBar#' "$R/values-night/styles.xml"
 cd app
 flutter pub get
 flutter build apk --release
