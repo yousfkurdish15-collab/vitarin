@@ -226,12 +226,10 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                       itemBuilder: (context, index) {
                         final item = items[index];
                         final extras = <String>[
-                          if (item.nameAr.isNotEmpty) item.nameAr,
-                          if (item.nameEn.isNotEmpty) item.nameEn,
                           if (item.needsDays) tr('ژمارەی ڕۆژ'),
                           if (item.needsDoctor) tr('ناوی دکتۆر'),
-                          if (_hasPrice(item.list) && (_prices[item.id] ?? 0) > 0) tr('💰 {0} دینار', [_prices[item.id]!.toStringAsFixed(0)]),
                         ];
+                        final price = _hasPrice(item.list) && (_prices[item.id] ?? 0) > 0 ? _prices[item.id]!.toStringAsFixed(0) : null;
                         return Card(
                           color: item.active ? null : Colors.grey.shade200,
                           child: ListTile(
@@ -246,7 +244,23 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                             subtitle: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(item.active ? extras.join(' · ') : tr('شاردراوە — فایلە کۆنەکان ناوەکەیان دەمێنێت')),
+                                if (!item.active) Text(tr('شاردراوە — فایلە کۆنەکان ناوەکەیان دەمێنێت')),
+                                // ڕیزێک: عەرەبی لە ڕاست، ئینگلیزی لە ناوەڕاست، نرخ و دینار لە چەپ
+                                if (item.active)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Row(children: [
+                                      Expanded(child: Text(item.nameAr, textAlign: TextAlign.start)),
+                                      Expanded(child: Text(item.nameEn, textAlign: TextAlign.center, textDirection: TextDirection.ltr)),
+                                      Expanded(
+                                        child: price == null
+                                            ? const SizedBox()
+                                            : Text('$price ${tr('دینار')}',
+                                                textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2C7A7B))),
+                                      ),
+                                    ]),
+                                  ),
+                                if (item.active && extras.isNotEmpty) Text(extras.join(' · '), style: const TextStyle(color: Colors.grey)),
                                 Wrap(
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
