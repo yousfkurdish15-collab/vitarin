@@ -97,7 +97,7 @@ class NotificationsScreen extends StatelessWidget {
                   title: Text(AppLocalization.get((n['title'] ?? '').toString()), style: TextStyle(fontWeight: read ? FontWeight.normal : FontWeight.bold)),
                   subtitle: Text('${n['body'] ?? ''}\n${AppStore.formatTimestamp(n['createdAt'])}'),
                   isThreeLine: true,
-                  trailing: ManagerDeleteButton(ref: d.reference, what: 'ئاگادارکردنەوە', label: (n['title'] ?? '').toString(), log: false),
+                  trailing: ManagerDeleteButton(ref: d.reference, what: 'ئاگادارکردنەوە', label: (n['title'] ?? '').toString(), log: false, edit: false),
                   onTap: () {
                     if (!read) d.reference.update({'read': true}).catchError((_) {});
                     if (caseId.isNotEmpty) {

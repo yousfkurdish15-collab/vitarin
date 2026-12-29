@@ -28,6 +28,7 @@ import 'patient_extras.dart';
 import 'lab_screens.dart';
 import 'location_helper.dart';
 import 'manager_delete.dart';
+import 'manager_edit.dart';
 
 enum CaseViewer { patient, manager, admin, staff, lab, doctor }
 
@@ -671,7 +672,19 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                       style: const TextStyle(fontWeight: FontWeight.bold, color: _teal, fontSize: 15)),
                 ),
                 Text(statusText, style: TextStyle(color: status == 'open' ? Colors.blue : Colors.grey)),
-                if (_isRealManager && visitId.isNotEmpty && ManagerSession.canDelete)
+                if (_isRealManager && visitId.isNotEmpty && ManagerSession.canDelete) ...[
+                  IconButton(
+                    icon: const Icon(Icons.edit, color: _teal),
+                    tooltip: tr('دەستکاری سەردان'),
+                    onPressed: () => Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => ManagerEditScreen(ref: FirebaseService.visitsOf(widget.caseId).doc(visitId), what: 'سەردان'))),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.receipt_long, color: Colors.orange),
+                    tooltip: tr('دەستکاری حساباتی سەردان'),
+                    onPressed: () => Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => ManagerEditScreen(ref: FirebaseService.billingOf(widget.caseId).doc(visitId), what: 'حساباتی سەردان'))),
+                  ),
                   IconButton(
                     icon: const Icon(Icons.delete_forever, color: Colors.red),
                     tooltip: tr('سڕینەوەی ئەم سەردانە'),
@@ -686,6 +699,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                       }, success: tr('سڕایەوە ✓'));
                     },
                   ),
+                ],
               ],
             ),
             const SizedBox(height: 4),
@@ -738,6 +752,13 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
         title: Text(AppLocalization.get('case_file_title')),
         centerTitle: true,
         actions: [
+          if (_isRealManager && ManagerSession.canDelete)
+            IconButton(
+              icon: const Icon(Icons.edit),
+              tooltip: tr('دەستکاری ئەم فایلە'),
+              onPressed: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => ManagerEditScreen(ref: FirebaseService.cases.doc(widget.caseId), what: 'فایل'))),
+            ),
           if (_isRealManager)
             IconButton(
               icon: const Icon(Icons.delete_forever),
@@ -1101,7 +1122,11 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  Text(AppLocalization.get('lab_results_label'), style: const TextStyle(fontWeight: FontWeight.bold, color: _teal)),
+                                  Row(children: [
+                                    Expanded(child: Text(AppLocalization.get('lab_results_label'), style: const TextStyle(fontWeight: FontWeight.bold, color: _teal))),
+                                    if (_isRealManager && ManagerSession.canDelete)
+                                      ManagerEditButton(ref: FirebaseService.labResultsOf(widget.caseId), what: 'ئەنجامی تاقیگە'),
+                                  ]),
                                   LabResultsView(
                                     r: r,
                                     forPatient: _isPatient,

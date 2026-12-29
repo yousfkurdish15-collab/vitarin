@@ -10,6 +10,7 @@ import 'firebase_service.dart';
 import 'live_query.dart';
 import 'tr.dart';
 import 'manager_delete.dart';
+import 'manager_edit.dart';
 
 const Color _teal = Color(0xFF2C7A7B);
 
@@ -233,7 +234,7 @@ class AuditLogScreen extends StatelessWidget {
                     ref: docs[i].reference,
                     what: 'تۆمار',
                     label: (a['action'] ?? '').toString(),
-                    log: false,
+                    log: false, edit: false,
                   ),
                   onTap: target.isEmpty ? null : () => _openTarget(context, target),
                 ),
@@ -328,7 +329,9 @@ class _ReportCasesScreenState extends State<ReportCasesScreen> {
                     ].where((x) => x.isNotEmpty).join('\n')),
                     isThreeLine: true,
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CaseDetailScreen(caseId: d.id, viewer: CaseViewer.manager))),
-                    trailing: IconButton(
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      ManagerEditButton(ref: FirebaseService.cases.doc(d.id), what: 'فایل'),
+                      IconButton(
                       icon: const Icon(Icons.delete_forever, color: Colors.red),
                       tooltip: tr('سڕینەوە'),
                       onPressed: () async {
@@ -342,6 +345,7 @@ class _ReportCasesScreenState extends State<ReportCasesScreen> {
                         }
                       },
                     ),
+                    ]),
                   ),
                 ),
             ]),

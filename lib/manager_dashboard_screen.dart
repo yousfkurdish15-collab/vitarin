@@ -8,6 +8,7 @@ import 'accounts_service.dart';
 import 'accounts_screens.dart';
 import 'lab_screens.dart';
 import 'manager_delete.dart';
+import 'manager_edit.dart';
 import 'resident_service.dart';
 import 'resident_screens.dart';
 import 'manager_settings_screen.dart';
@@ -488,6 +489,8 @@ class _UsersTabState extends State<_UsersTab> {
                                     tooltip: u.blocked ? tr('لابردنی بلۆک') : tr('بلۆککردن'),
                                     onPressed: () => _confirmBlock(u),
                                   ),
+                                if (ManagerSession.canDelete)
+                                  ManagerEditButton(ref: FirebaseService.users.doc(u.uid), what: 'ئەکاونت'),
                                 // بلۆککراو سەتڵی نییە: لە بەشی بلۆک دەمێنێتەوە تا بلۆکەکەی لادەبرێت
                                 if (!u.blocked) IconButton(
                                   icon: const Icon(Icons.delete_forever, color: Colors.red),
@@ -825,6 +828,8 @@ class _PatientFilesTabState extends State<_PatientFilesTab> {
                         onPressed: () => _run(context, () => FirebaseService.archiveFile(docs[index].id, (f['patientName'] ?? '').toString(), false),
                             success: tr('لە ئەرشیف گەڕێنرایەوە ✓')),
                       ),
+                    if (ManagerSession.canDelete)
+                      ManagerEditButton(ref: FirebaseService.files.doc(docs[index].id), what: 'فایلی کەسی'),
                     IconButton(
                       icon: const Icon(Icons.delete_forever, color: Colors.red),
                       tooltip: tr('سڕینەوە'),

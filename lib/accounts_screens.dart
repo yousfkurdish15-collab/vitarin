@@ -17,6 +17,7 @@ import 'app_store.dart';
 import 'catalog.dart';
 import 'lab_screens.dart';
 import 'manager_delete.dart';
+import 'manager_edit.dart';
 import 'tr.dart';
 
 const Color _teal = Color(0xFF2C7A7B);
@@ -755,6 +756,9 @@ class _ExpensesTabState extends State<_ExpensesTab> {
                           : const Icon(Icons.shopping_cart, color: Colors.red),
                       title: Text('${tr((d.data()['category'] ?? '').toString())} — ${_m((d.data()['amount'] as num?) ?? 0)}'),
                       subtitle: Text('${AppStore.formatTimestamp(d.data()['date'])}${(d.data()['note'] ?? '').toString().isNotEmpty ? '\n${d.data()['note']}' : ''}'),
+                      // دەستلێدان: دەستکاری خەرجی
+                      onTap: () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => ManagerEditScreen(ref: AccountsService.expenses.doc(d.id), what: 'خەرجی'))),
                       trailing: IconButton(
                         icon: const Icon(Icons.delete_outline, color: Colors.red),
                         onPressed: () async {
@@ -1424,10 +1428,13 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
           dense: true,
           leading: Text(((a['amount'] as num) >= 0) ? '🎁' : '➖', style: const TextStyle(fontSize: 18)),
           title: Text('${_m((a['amount'] as num).abs())} — ${a['reason'] ?? ''}'),
-          trailing: IconButton(
-            icon: const Icon(Icons.delete_outline, color: Colors.red),
-            onPressed: () => _run(() => AccountsService.deleteAdjustment(a), tr('سڕایەوە ✓')),
-          ),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            ManagerEditButton(ref: AccountsService.adjustments.doc(a['id'].toString()), what: 'پاداشت / بڕین', onDone: _reload),
+            IconButton(
+              icon: const Icon(Icons.delete_outline, color: Colors.red),
+              onPressed: () => _run(() => AccountsService.deleteAdjustment(a), tr('سڕایەوە ✓')),
+            ),
+          ]),
         ),
       const SizedBox(height: 8),
       Text(tr('واسڵەکانی ئەم مانگە'), style: const TextStyle(fontWeight: FontWeight.bold)),

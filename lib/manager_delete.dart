@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import 'admin_service.dart';
 import 'firebase_service.dart';
+import 'manager_edit.dart';
 import 'tr.dart';
 
 // تەنها کاتێک بەڕێوەبەر چووەتە ژوورەوە (نەک ئادمین، ستاف، دکتۆر یان نەخۆش)
@@ -56,17 +57,23 @@ class ManagerDeleteButton extends StatelessWidget {
   final String label; // ناونیشانی ئەو شتە
   final VoidCallback? onDone;
   final bool log;
-  const ManagerDeleteButton({super.key, required this.ref, required this.what, required this.label, this.onDone, this.log = true});
+  final bool edit; // دوگمەی دەستکاریش (بەڕێوەبەر)
+  const ManagerDeleteButton({super.key, required this.ref, required this.what, required this.label, this.onDone, this.log = true, this.edit = true});
 
   @override
   Widget build(BuildContext context) {
     if (!ManagerSession.canDelete) return const SizedBox.shrink();
-    return IconButton(
+    final del = IconButton(
       icon: const Icon(Icons.delete_forever, color: Colors.red),
       tooltip: tr('سڕینەوە'),
       onPressed: () async {
         if (await managerDelete(context, ref, what: what, label: label, log: log)) onDone?.call();
       },
     );
+    if (!edit) return del;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      ManagerEditButton(ref: ref as DocumentReference<Map<String, dynamic>>, what: what, onDone: onDone),
+      del,
+    ]);
   }
 }
