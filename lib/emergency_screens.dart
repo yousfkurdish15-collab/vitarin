@@ -595,16 +595,26 @@ class _EmergencyBannerState extends State<EmergencyBanner> {
         builder: (c) => AlertDialog(
           backgroundColor: const Color(0xFFFFEBEE),
           title: Row(children: [const Icon(Icons.emergency, color: _red, size: 30), const SizedBox(width: 8), Expanded(child: Text(tr('🚨 فریاکەوتن!')))]),
-          content: SingleChildScrollView(child: emergencyInfo(c, e)),
+          content: SizedBox(width: double.maxFinite, child: SingleChildScrollView(child: emergencyInfo(c, e))),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('داخستن'))),
+            // ستاف: «ئامادەم»؛ بەڕێوەبەر/ئادمین: کردنەوەی وردەکاری
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: _red),
-              onPressed: () {
+              onPressed: () async {
                 Navigator.pop(c);
-                _open(id);
+                final staff = widget.staff;
+                if (staff == null) {
+                  _open(id);
+                  return;
+                }
+                try {
+                  await ContactService.markReady(id, staff);
+                } catch (err) {
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [err])), backgroundColor: Colors.red));
+                }
               },
-              child: Text(tr('بینین'), style: const TextStyle(color: Colors.white)),
+              child: Text(widget.staff == null ? tr('بینین') : tr('ئامادەم'), style: const TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -670,7 +680,7 @@ class _EmergencyBannerState extends State<EmergencyBanner> {
                           context: context,
                           builder: (c) => AlertDialog(
                             title: Text(tr('🚨 فریاکەوتن')),
-                            content: SingleChildScrollView(child: emergencyInfo(c, d.data())),
+                            content: SizedBox(width: double.maxFinite, child: SingleChildScrollView(child: emergencyInfo(c, d.data()))),
                             actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('داخستن')))],
                           ),
                         ),

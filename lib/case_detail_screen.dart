@@ -29,6 +29,7 @@ import 'lab_screens.dart';
 import 'location_helper.dart';
 import 'manager_delete.dart';
 import 'manager_edit.dart';
+import 'patient_private_screens.dart' show askAccountPassword;
 
 enum CaseViewer { patient, manager, admin, staff, lab, doctor }
 
@@ -1064,7 +1065,15 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                       child: ListTile(
                         leading: const Icon(Icons.lock, color: _teal),
                         title: Text(tr('ئەنجامەکان ئامادەن')),
-                        subtitle: Text(tr('لە پرۆفایل ← «ئەنجامی فەحسەکانم» بە پاسۆردەکەت دەیانبینیت.')),
+                        subtitle: Text(tr('دەستی لێ بدە و پاسۆردەکەت بنووسە بۆ بینینی ئەنجامەکان.')),
+                        trailing: const Icon(Icons.chevron_left),
+                        onTap: () async {
+                          final nav = Navigator.of(context);
+                          if (await askAccountPassword(context)) {
+                            nav.pushReplacement(MaterialPageRoute(
+                                builder: (_) => CaseDetailScreen(caseId: widget.caseId, viewer: CaseViewer.patient, unlocked: true)));
+                          }
+                        },
                       ),
                     ),
 

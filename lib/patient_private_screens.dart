@@ -143,6 +143,11 @@ class _PatientLabResultsScreenState extends State<PatientLabResultsScreen> {
                       leading: const Icon(Icons.hourglass_top, color: Colors.orange),
                       title: Text(((d.data()['labTests'] as List?) ?? const []).join('، ')),
                       subtitle: Text('${d.data()['patientName'] ?? ''} · ${AppStore.formatTimestamp(d.data()['createdAt'])}'),
+                      trailing: const Icon(Icons.chevron_left),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => CaseDetailScreen(caseId: d.id, viewer: CaseViewer.patient)),
+                      ),
                     ),
                   ),
                 const SizedBox(height: 10),
