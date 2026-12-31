@@ -10,6 +10,9 @@ import 'location_helper.dart';
 import 'emergency_screens.dart';
 import 'patient_extras.dart';
 import 'tr.dart';
+import 'contact_screens.dart';
+import 'notifications_screen.dart';
+import 'case_detail_screen.dart' show CaseViewer;
 
 // داواکاری خزمەتگوزاری (2026-12-28):
 // ١. بۆ کێیە؟ (خۆم، دایکم، باوکم ...) — بۆ کەسێکی تر: ناوی سیانی، تەمەن، شوێنی خۆی
@@ -361,13 +364,13 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
               const SizedBox(height: 6),
               TextField(
                 controller: _memberName,
-                decoration: InputDecoration(labelText: tr('ناوی سیانی نەخۆش'), border: const OutlineInputBorder(), isDense: true, prefixIcon: const Icon(Icons.badge_outlined)),
+                decoration: InputDecoration(labelText: tr('ناوی سیانی نەخۆش'), border: const OutlineInputBorder(), isDense: true, prefixIcon: vIcon(Icons.badge_outlined, VC.navy, size: 34)),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: _memberAge,
                 keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: tr('تەمەنی نەخۆش'), border: const OutlineInputBorder(), isDense: true, prefixIcon: const Icon(Icons.cake_outlined)),
+                decoration: InputDecoration(labelText: tr('تەمەنی نەخۆش'), border: const OutlineInputBorder(), isDense: true, prefixIcon: vIcon(Icons.cake_outlined, VC.navy, size: 34)),
               ),
               const SizedBox(height: 10),
               // نەخۆشی درێژخایەن و هەستیاری ئەو کەسە
@@ -422,7 +425,7 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
         return Card(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: ExpansionTile(
-            leading: const Icon(Icons.replay, color: _teal),
+            leading: vIcon(Icons.replay, VC.purple),
             title: Text(tr('دووبارە داواکردنەوە'), style: const TextStyle(fontWeight: FontWeight.bold)),
             subtitle: Text(tr('هەمان داواکاری جاری پێشوو بە یەک دەستلێدان'), style: const TextStyle(fontSize: 12)),
             children: [
@@ -482,36 +485,111 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
     );
   }
 
-  // کارتی بەخێرهاتن (وەک ڤێرتێکس): ڕەنگی سەوزی تێکەڵاو + لۆگۆ
+  // بانەری سەرەوە (وەک دیزاینەکە): سەوزی کاڵی تێکەڵاو بە شەپۆل، ناو و دڵ
   Widget _hero() => Container(
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+        height: 165,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(26),
-          gradient: const LinearGradient(begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd, colors: [Color(0xFF2C7A7B), Color(0xFF3FA796)]),
-          boxShadow: const [BoxShadow(color: Color(0x402C7A7B), blurRadius: 18, offset: Offset(0, 8))],
+          borderRadius: BorderRadius.circular(28),
+          gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF19A7A6), Color(0xFF0B86A0), Color(0xFF6FD3CB)]),
+          boxShadow: const [BoxShadow(color: Color(0x400B7FA0), blurRadius: 20, offset: Offset(0, 9))],
         ),
-        child: Row(
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
           children: [
-            Expanded(
+            Positioned.fill(child: CustomPaint(painter: _HeroWaves())),
+            const PositionedDirectional(end: 4, top: 14, child: HeartArt(size: 118)),
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(22, 18, 160, 18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(tr('سڵاو، {0} 👋', [acc.name.split(' ').first]), style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 6),
-                  Text(tr('چ خزمەتگوزارییەکت پێویستە؟ ستافی ڤیتارین دێتە ماڵەکەت.'), style: const TextStyle(color: Color(0xE6FFFFFF), fontSize: 13, height: 1.5)),
+                  Text(acc.name, maxLines: 2, style: const TextStyle(color: Colors.white, fontSize: 24, height: 1.3, fontWeight: FontWeight.w800, shadows: [Shadow(color: Color(0x33000000), blurRadius: 6)])),
+                  const SizedBox(height: 10),
+                  Container(width: 56, height: 3, decoration: BoxDecoration(color: Colors.white70, borderRadius: BorderRadius.circular(2))),
                 ],
               ),
             ),
-            const SizedBox(width: 10),
-            Container(
-              width: 64,
-              height: 64,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-              child: Image.asset('assets/images/logo_leaves.png', fit: BoxFit.contain),
-            ),
           ],
         ),
+      );
+
+  // ڕیزی چوار کارتەکە: چارەسەر، فەحس، فریاکەوتن، نامە بۆ بەڕێوەبەر
+  Widget _kindTiles() => Row(
+        children: [
+          Expanded(child: VTile(icon: Icons.vaccines, color: VC.navy, label: tr('چارەسەر'), selected: _kind == 'treatment', onTap: () => setState(() => _kind = 'treatment'))),
+          const SizedBox(width: 10),
+          Expanded(child: VTile(icon: Icons.biotech, color: VC.purple, label: tr('فەحس'), selected: _kind == 'lab', onTap: () => setState(() => _kind = 'lab'))),
+          const SizedBox(width: 10),
+          Expanded(
+            child: VTile(
+              icon: Icons.emergency,
+              color: VC.red,
+              label: tr('فریاکەوتن'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PatientEmergencyScreen(account: acc))),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: VTile(
+              icon: Icons.forum,
+              color: VC.green,
+              label: tr('نامەکان'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ContactManagerScreen(account: acc))),
+            ),
+          ),
+        ],
+      );
+
+  static const _svcColors = [VC.navy, VC.blue, VC.teal, VC.red, VC.purple, VC.green];
+  static const _svcIcons = [Icons.vaccines, Icons.home_rounded, Icons.healing, Icons.favorite, Icons.medication, Icons.monitor_heart];
+
+  // خزمەتگوزارییەکان بە شێوەی تۆڕی دوو ستوونی
+  Widget _serviceGrid(List treatments, String lang) => LayoutBuilder(
+        builder: (context, box) {
+          final w = (box.maxWidth - 12) / 2;
+          return Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (final (i, t) in treatments.indexed)
+                SizedBox(
+                  width: w,
+                  child: GestureDetector(
+                    onTap: () => setState(() => _selected.contains(t.id) ? _selected.remove(t.id) : _selected.add(t.id)),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+                      decoration: BoxDecoration(
+                        color: _selected.contains(t.id) ? _svcColors[i % _svcColors.length].withValues(alpha: 0.08) : Colors.white,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: _selected.contains(t.id) ? _svcColors[i % _svcColors.length] : Colors.transparent, width: 1.8),
+                        boxShadow: const [BoxShadow(color: Color(0x1410242B), blurRadius: 12, offset: Offset(0, 5))],
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Icon(_selected.contains(t.id) ? Icons.check_circle : Icons.radio_button_unchecked, size: 22, color: _selected.contains(t.id) ? _svcColors[i % _svcColors.length] : VC.lineDark),
+                              const Spacer(),
+                            ],
+                          ),
+                          sIcon(_svcIcons[i % _svcIcons.length], _svcColors[i % _svcColors.length], 40),
+                          const SizedBox(height: 8),
+                          Text(t.name(lang), textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: VC.ink)),
+                          if (t.desc(lang).isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(t.desc(lang), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: VC.muted)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
       );
 
   @override
@@ -520,8 +598,13 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
     final count = _kind == 'lab' ? _selectedTests.length : _selected.length;
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(
-        title: Text(tr('داواکاری خزمەتگوزاری')),
+      appBar: VAppBar(
+        gradient: true,
+        title: ColorFiltered(
+          colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+          child: Image.asset('assets/images/logo_word.png', height: 36, semanticLabel: tr('داواکاری خزمەتگوزاری')),
+        ),
+        actions: [NotificationBell(create: () => FirebaseService.streamMyNotifications(acc.uid), viewer: CaseViewer.patient)],
         centerTitle: true,
       ),
       body: Stack(
@@ -537,47 +620,18 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
                   const SizedBox(height: 6),
                   _hero(),
                   const SizedBox(height: 14),
-                  EmergencyBigButton(account: acc),
+                  _kindTiles(),
                   const SizedBox(height: 14),
                   _forWhom(),
                   _repeatSection(),
                   const SizedBox(height: 8),
-                  SegmentedButton<String>(
-                    segments: [
-                      ButtonSegment(value: 'treatment', icon: const Icon(Icons.medical_services), label: Text(tr('چارەسەر'))),
-                      ButtonSegment(value: 'lab', icon: const Icon(Icons.science), label: Text(tr('فەحس'))),
-                    ],
-                    selected: {_kind},
-                    onSelectionChanged: (s) => setState(() => _kind = s.first),
-                  ),
                   const SizedBox(height: 10),
                   if (_kind == 'treatment') ...[
-                    Text(AppLocalization.get('choose_services_hint'), style: const TextStyle(color: VC.muted)),
                     const SizedBox(height: 8),
+                    Row(children: [Text(tr('خزمەتگوزارییەکان'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: VC.ink)), const SizedBox(width: 8), sIcon(Icons.grid_view_rounded, VC.navy, 24)]),
+                    const SizedBox(height: 10),
                     if (treatments.isEmpty) Center(child: Text(AppLocalization.get('no_treatments'))),
-                    for (final t in treatments)
-                      Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        color: _selected.contains(t.id) ? VC.tealSoft : Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18),
-                          side: BorderSide(color: _selected.contains(t.id) ? VC.teal : Colors.transparent, width: 1.5),
-                        ),
-                        child: CheckboxListTile(
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                          secondary: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(color: _selected.contains(t.id) ? Colors.white : VC.tealSoft, borderRadius: BorderRadius.circular(12)),
-                            child: const Icon(Icons.vaccines_outlined, color: _teal, size: 22),
-                          ),
-                          activeColor: _teal,
-                          value: _selected.contains(t.id),
-                          title: Text(t.name(lang), style: const TextStyle(fontWeight: FontWeight.bold, color: _teal)),
-                          subtitle: t.desc(lang).isEmpty ? null : Text(t.desc(lang)),
-                          onChanged: (v) => setState(() => v == true ? _selected.add(t.id) : _selected.remove(t.id)),
-                        ),
-                      ),
+                    _serviceGrid(treatments, lang),
                   ] else
                     _labList(),
                   const SizedBox(height: 10),
@@ -641,4 +695,33 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
       ),
     );
   }
+}
+
+// شەپۆلی سپیی کاڵ لە ناو بانەرەکەدا
+class _HeroWaves extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size s) {
+    final p = Paint()..color = Colors.white.withValues(alpha: 0.14);
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, s.height * 0.72)
+        ..quadraticBezierTo(s.width * 0.3, s.height * 0.52, s.width * 0.62, s.height * 0.80)
+        ..quadraticBezierTo(s.width * 0.85, s.height * 0.98, s.width, s.height * 0.78)
+        ..lineTo(s.width, s.height)
+        ..lineTo(0, s.height)
+        ..close(),
+      p,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, s.height * 0.12)
+        ..quadraticBezierTo(s.width * 0.35, s.height * 0.32, s.width * 0.7, 0)
+        ..lineTo(0, 0)
+        ..close(),
+      p,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

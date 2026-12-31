@@ -69,7 +69,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                   Card(
                     color: Colors.white,
                     child: ListTile(
-                      leading: const Icon(Icons.warning_amber, color: VC.red),
+                      leading: vIcon(Icons.warning_amber, VC.red),
                       title: Text(tr('فایلی {0} بە خۆکار داخرا', [d.data()['patientName'] ?? ''])),
                       subtitle: Text(tr('{0} خولەک دوای واسڵ دانەخرا. تکایە هۆکارەکەی بنووسە (پێویستە).', [FirebaseService.closeMinutes])),
                       trailing: ElevatedButton(
@@ -253,11 +253,11 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           length: tabs.length,
           child: Scaffold(
             backgroundColor: VC.bg,
-            appBar: AppBar(
+            appBar: VAppBar(
               title: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(tr('سڵاو، {0} 👋', [widget.account.name]), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  Text(widget.account.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                   Text(roleName, style: const TextStyle(fontSize: 12, color: VC.muted, fontWeight: FontWeight.w600)),
                 ],
               ),

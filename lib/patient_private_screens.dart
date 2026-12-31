@@ -58,7 +58,7 @@ Future<bool> askAccountPassword(BuildContext context) async {
                 decoration: InputDecoration(
                   labelText: AppLocalization.get('password_label'),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                  prefixIcon: const Icon(Icons.lock_outline, color: _teal),
+                  prefixIcon: vIcon(Icons.lock_outline, VC.navy, size: 34),
                 ),
                 onSubmitted: (_) => checking ? null : check(),
               ),
@@ -105,7 +105,7 @@ class _PatientLabResultsScreenState extends State<PatientLabResultsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(title: Text(tr('ئەنجامی فەحسەکانم')), centerTitle: true),
+      appBar: VAppBar(title: Text(tr('ئەنجامی فەحسەکانم')), centerTitle: true),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _stream,
         builder: (context, snapshot) {
@@ -141,7 +141,7 @@ class _PatientLabResultsScreenState extends State<PatientLabResultsScreen> {
                   Card(
                     color: VC.orangeSoft,
                     child: ListTile(
-                      leading: const Icon(Icons.hourglass_top, color: VC.orange),
+                      leading: vIcon(Icons.hourglass_top, VC.orange),
                       title: Text(((d.data()['labTests'] as List?) ?? const []).join('، ')),
                       subtitle: Text('${d.data()['patientName'] ?? ''} · ${AppStore.formatTimestamp(d.data()['createdAt'])}'),
                       trailing: const Icon(Icons.chevron_left),
@@ -251,13 +251,19 @@ class PrivateSectionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       child: ListTile(
-        leading: CircleAvatar(backgroundColor: _teal.withValues(alpha: 0.12), child: Icon(icon, color: _teal)),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
-        trailing: const Icon(Icons.lock_outline, color: VC.muted),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        leading: Container(
+          width: 50,
+          height: 50,
+          decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFFDDF3F1), Color(0xFFBFE8E4)])),
+          child: Center(child: sIcon(icon, VC.teal, 28)),
+        ),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, color: VC.ink)),
+        subtitle: Text(subtitle, style: const TextStyle(fontSize: 12, color: VC.slate)),
+        trailing: sIcon(Icons.lock, VC.navy, 26),
         onTap: onOpen,
       ),
     );
@@ -284,11 +290,11 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(leading: const Icon(Icons.camera_alt), title: Text(tr('کامێرا')), onTap: () => Navigator.pop(sheetContext, 'camera')),
-            ListTile(leading: const Icon(Icons.photo_library), title: Text(tr('گەلەری')), onTap: () => Navigator.pop(sheetContext, 'gallery')),
+            ListTile(leading: vIcon(Icons.camera_alt, VC.blue), title: Text(tr('کامێرا')), onTap: () => Navigator.pop(sheetContext, 'camera')),
+            ListTile(leading: vIcon(Icons.photo_library, VC.blue), title: Text(tr('گەلەری')), onTap: () => Navigator.pop(sheetContext, 'gallery')),
             if (widget.account.photo != null)
               ListTile(
-                leading: const Icon(Icons.delete, color: VC.red),
+                leading: vIcon(Icons.delete, VC.red),
                 title: Text(tr('لابردنی وێنە'), style: const TextStyle(color: VC.red)),
                 onTap: () => Navigator.pop(sheetContext, 'remove'),
               ),
@@ -332,11 +338,17 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
     return Center(
       child: Stack(
         children: [
-          CircleAvatar(
-            radius: widget.radius,
-            backgroundColor: _teal.withValues(alpha: 0.1),
-            backgroundImage: photo != null ? MemoryImage(photo) : null,
-            child: photo == null ? Icon(Icons.person, size: widget.radius * 1.15, color: _teal) : null,
+          Container(
+            width: widget.radius * 2.3,
+            height: widget.radius * 2.3,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFDCEFFB), Color(0xFFA9D4F0)]),
+              border: Border.all(color: Colors.white, width: 4),
+              boxShadow: const [BoxShadow(color: Color(0x3317507A), blurRadius: 18, offset: Offset(0, 8))],
+              image: photo != null ? DecorationImage(image: MemoryImage(photo), fit: BoxFit.cover) : null,
+            ),
+            child: photo == null ? Center(child: sIcon(Icons.person, VC.navy, widget.radius * 1.4)) : null,
           ),
           Positioned(
             bottom: 0,
@@ -344,8 +356,8 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
             child: InkWell(
               onTap: _busy ? null : _change,
               child: CircleAvatar(
-                radius: 17,
-                backgroundColor: _teal,
+                radius: 18,
+                backgroundColor: VC.green,
                 child: _busy
                     ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                     : const Icon(Icons.camera_alt, size: 18, color: Colors.white),
@@ -374,7 +386,7 @@ class StaffProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(title: Text(tr('پڕۆفایلی من')), centerTitle: true),
+      appBar: VAppBar(title: Text(tr('پڕۆفایلی من')), centerTitle: true),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

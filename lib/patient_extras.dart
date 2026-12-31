@@ -179,7 +179,7 @@ class _AllergyEditorState extends State<AllergyEditor> {
       child: ExpansionTile(
         initiallyExpanded: _open,
         onExpansionChanged: (x) => setState(() => _open = x),
-        leading: const Icon(Icons.warning_amber, color: VC.red),
+        leading: vIcon(Icons.warning_amber, VC.red),
         title: Text(tr('هەستیاری (ئەلێرجی)'), style: const TextStyle(fontWeight: FontWeight.bold)),
         subtitle: Text(hasAllergies(v) ? tr('هەستیاری دیاری کراوە') : tr('ئەگەر هەستیاریت هەیە لێرە دیاری بکە'), style: const TextStyle(fontSize: 12)),
         childrenPadding: const EdgeInsets.symmetric(horizontal: 12),

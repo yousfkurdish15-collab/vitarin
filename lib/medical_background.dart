@@ -251,6 +251,73 @@ class _RegistrationPainter extends CustomPainter {
       }
     }
 
+    // ٢-ب. شەپۆلی سەوز لە گۆشەی سەرەوەی چەپ + پەڵەی شینی کاڵ لە لای ڕاست (وەک دیزاینە نوێیەکە)
+    final top = Path()
+      ..moveTo(0, 0)
+      ..lineTo(w * 0.46, 0)
+      ..cubicTo(w * 0.34, h * 0.05 + math.sin(a) * 4, w * 0.16, h * 0.10, 0, h * 0.20)
+      ..close();
+    canvas.drawPath(
+      top,
+      Paint()
+        ..shader = const LinearGradient(colors: [Color(0xFF1F7F7A), Color(0xFF6CCFC0)], begin: Alignment.topLeft, end: Alignment.bottomRight)
+            .createShader(Rect.fromLTWH(0, 0, w * 0.5, h * 0.2)),
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * 0.46, 0)
+        ..lineTo(w * 0.62, 0)
+        ..cubicTo(w * 0.45, h * 0.07, w * 0.2, h * 0.14, 0, h * 0.27)
+        ..lineTo(0, h * 0.20)
+        ..cubicTo(w * 0.16, h * 0.10, w * 0.34, h * 0.05, w * 0.46, 0)
+        ..close(),
+      Paint()..color = const Color(0x3355C2B0),
+    );
+    for (final b in [
+      [1.05, 0.34, 0.42],
+      [1.0, 0.62, 0.30],
+      [-0.05, 0.70, 0.26],
+    ]) {
+      canvas.drawCircle(
+        Offset(w * b[0], h * b[1] + math.sin(a + b[1] * 5) * 6),
+        w * b[2],
+        Paint()
+          ..shader = RadialGradient(colors: [const Color(0xFFBFE6F0).withValues(alpha: 0.55), const Color(0xFFBFE6F0).withValues(alpha: 0)])
+              .createShader(Rect.fromCircle(center: Offset(w * b[0], h * b[1]), radius: w * b[2])),
+      );
+    }
+
+    // ٢-ج. گەڵای سەوزی بچووک کە بە هێواشی دەلەرنەوە
+    for (final l in [
+      [0.12, 0.17, 22.0, -0.6],
+      [0.05, 0.22, 10.0, -0.3],
+      [0.88, 0.32, 18.0, 0.5],
+      [0.10, 0.47, 24.0, -0.8],
+      [0.91, 0.45, 18.0, 0.7],
+      [0.08, 0.77, 14.0, -0.5],
+      [0.90, 0.80, 20.0, 0.6],
+    ]) {
+      final c = Offset(w * l[0], h * l[1] + math.sin(a + l[0] * 9) * 5);
+      final sz = l[2];
+      canvas.save();
+      canvas.translate(c.dx, c.dy);
+      canvas.rotate(l[3] + math.sin(a + l[1] * 7) * 0.12);
+      final leaf = Path()
+        ..moveTo(-sz, 0)
+        ..quadraticBezierTo(0, -sz * 0.85, sz, 0)
+        ..quadraticBezierTo(0, sz * 0.85, -sz, 0)
+        ..close();
+      canvas.drawPath(
+        leaf,
+        Paint()
+          ..shader = const LinearGradient(colors: [Color(0xFF8BD36A), Color(0xFF2E9E5B)]).createShader(Rect.fromCircle(center: Offset.zero, radius: sz)),
+      );
+      canvas.drawLine(Offset(-sz * 0.8, 0), Offset(sz * 0.8, 0), Paint()
+        ..color = Colors.white.withValues(alpha: 0.55)
+        ..strokeWidth = 1);
+      canvas.restore();
+    }
+
     // ٣. شەپۆلی سەوز لە خوارەوەی ڕاست
     for (var i = 0; i < 3; i++) {
       final shift = math.sin(a + i * 0.8) * 10;

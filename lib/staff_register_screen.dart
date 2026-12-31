@@ -210,7 +210,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
 
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(
+      appBar: VAppBar(
         title: Text(t['appBarTitle']!, textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
         centerTitle: true,
       ),
@@ -231,7 +231,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
                 return DropdownButtonFormField<String>(
                   value: value,
                   decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.badge_outlined, color: VC.teal),
+                    prefixIcon: vIcon(Icons.badge_outlined, VC.navy, size: 34),
                     labelText: t['roleLabel'],
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                   ),
@@ -244,7 +244,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
             TextField(
               controller: _nameController,
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.person_outline, color: VC.teal),
+                prefixIcon: vIcon(Icons.person_outline, VC.navy, size: 34),
                 labelText: t['nameLabel'],
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -254,7 +254,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
               controller: _passwordController,
               obscureText: true,
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.lock_outline, color: VC.teal),
+                prefixIcon: vIcon(Icons.lock_outline, VC.navy, size: 34),
                 labelText: t['passLabel'],
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -264,7 +264,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
               controller: _phoneController,
               keyboardType: TextInputType.phone,
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.phone_outlined, color: VC.teal),
+                prefixIcon: vIcon(Icons.phone_outlined, VC.navy, size: 34),
                 labelText: t['phoneLabel'],
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -275,7 +275,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
               keyboardType: TextInputType.emailAddress,
               textDirection: TextDirection.ltr,
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.email_outlined, color: VC.teal),
+                prefixIcon: vIcon(Icons.email_outlined, VC.navy, size: 34),
                 labelText: AppLocalization.get('email_optional'),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -289,7 +289,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
                 if (d != null) setState(() => _ageController.text = d);
               },
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.cake_outlined, color: VC.teal),
+                prefixIcon: vIcon(Icons.cake_outlined, VC.navy, size: 34),
                 suffixIcon: const Icon(Icons.calendar_month, color: VC.teal),
                 labelText: tr('ڕۆژی لەدایکبوون'),
                 helperText: AppStore.parseAge(_ageController.text) == null ? null : tr('تەمەن: {0} ساڵ', [AppStore.parseAge(_ageController.text)]),
@@ -300,7 +300,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
             TextField(
               controller: _addressController,
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.location_on_outlined, color: VC.teal),
+                prefixIcon: vIcon(Icons.location_on_outlined, VC.teal, size: 34),
                 labelText: t['addressLabel'],
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),

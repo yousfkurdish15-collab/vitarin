@@ -92,7 +92,7 @@ class _PatientCasesScreenState extends State<PatientCasesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(
+      appBar: VAppBar(
         title: Text(AppLocalization.get('my_visits')),
         centerTitle: true,
         actions: [

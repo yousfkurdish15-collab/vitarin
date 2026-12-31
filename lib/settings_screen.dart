@@ -563,7 +563,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(
+      appBar: VAppBar(
         title: Text(
           getLocalizedText('settings_title'),
           style: const TextStyle(color: VC.ink, fontWeight: FontWeight.bold, fontSize: 18),
@@ -583,7 +583,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 // ناو
                 ListTile(
-                  leading: const Icon(Icons.person_outline, color: VC.teal),
+                  leading: vIcon(Icons.person_outline, VC.blue),
                   title: Text(getLocalizedText('edit_name')),
                   subtitle: Text(name, style: const TextStyle(color: VC.muted)),
                   trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: VC.muted),
@@ -597,7 +597,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 // ژمارە مۆبایل
                 ListTile(
-                  leading: const Icon(Icons.phone_outlined, color: VC.teal),
+                  leading: vIcon(Icons.phone_outlined, VC.green),
                   title: Text(getLocalizedText('edit_phone')),
                   subtitle: Text(phone, style: const TextStyle(color: VC.muted)),
                   // ژمارە ناسنامەی چوونەژوورەوەیە لە Firebase، بۆیە ناگۆڕدرێت
@@ -609,7 +609,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 // تەمەن
                 ListTile(
-                  leading: const Icon(Icons.cake_outlined, color: VC.teal),
+                  leading: vIcon(Icons.cake_outlined, VC.purple),
                   title: Text(getLocalizedText('edit_age')),
                   subtitle: Text(age, style: const TextStyle(color: VC.muted)),
                   trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: VC.muted),
@@ -623,7 +623,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 // رەگەز (ئێستا بەپێی زمان دەگۆڕێت)
                 ListTile(
-                  leading: const Icon(Icons.wc, color: VC.teal),
+                  leading: vIcon(Icons.wc, VC.teal),
                   title: Text(getLocalizedText('edit_gender')),
                   subtitle: Text(displayGender, style: const TextStyle(color: VC.muted)),
                   trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: VC.muted),
@@ -632,7 +632,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 // گرووپی خوێن
                 ListTile(
-                  leading: const Icon(Icons.bloodtype_outlined, color: VC.teal),
+                  leading: vIcon(Icons.bloodtype_outlined, VC.red),
                   title: Text(getLocalizedText('edit_blood')),
                   subtitle: Text(bloodGroup, style: const TextStyle(color: VC.muted)),
                   trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: VC.muted),
@@ -641,7 +641,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 // پاسۆرد
                 ListTile(
-                  leading: const Icon(Icons.lock_outline, color: VC.teal),
+                  leading: vIcon(Icons.lock_outline, VC.orange),
                   title: Text(getLocalizedText('edit_password')),
                   subtitle: const Text('••••••••', style: TextStyle(color: VC.muted)),
                   trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: VC.muted),
@@ -659,7 +659,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 // لۆکەیشن GPS
                 ListTile(
-                  leading: const Icon(Icons.location_on_outlined, color: VC.teal),
+                  leading: vIcon(Icons.location_on_outlined, VC.blue),
                   title: Text(getLocalizedText('edit_location')),
                   subtitle: Text(address, style: const TextStyle(color: VC.muted)),
                   // دوگمەی GPS ـی ڕاستەقینە (پێشتر تەنها نووسینی دەستی هەبوو)
@@ -682,7 +682,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 // نەخۆشییە درێژخایەنەکان (ئێستا دەقەکەی بەپێی زمان دەگۆڕێت)
                 ListTile(
-                  leading: const Icon(Icons.medical_services_outlined, color: VC.teal),
+                  leading: vIcon(Icons.medical_services_outlined, VC.teal),
                   title: Text(getLocalizedText('edit_diseases')),
                   subtitle: Text('${diseases.length} ${getLocalizedText('diseases_count')}', style: const TextStyle(color: VC.muted)),
                   trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: VC.muted),
@@ -691,7 +691,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 // زمان
                 ListTile(
-                  leading: const Icon(Icons.language, color: VC.teal),
+                  leading: vIcon(Icons.language, VC.purple),
                   title: Text(getLocalizedText('edit_language')),
                   subtitle: Text(currentLanguage == 'ku' ? 'کوردی' : (currentLanguage == 'ar' ? 'العربية' : 'English'), style: const TextStyle(color: VC.muted)),
                   trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: VC.muted),
@@ -709,7 +709,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               boxShadow: [BoxShadow(color: VC.ink.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 2))],
             ),
             child: ListTile(
-              leading: const Icon(Icons.support_agent, color: VC.teal),
+              leading: vIcon(Icons.support_agent, VC.green),
               title: Text(tr('پەیوەندی بە بەڕێوەبەر'), style: const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: Text(tr('ڕەخنە و گلەیی، یان قسەکردنی ڕاستەوخۆ'), style: const TextStyle(color: VC.muted)),
               trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: VC.muted),
@@ -726,7 +726,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.logout, color: VC.orange),
+                  leading: vIcon(Icons.logout, VC.orange),
                   title: Text(getLocalizedText('logout'), style: const TextStyle(color: VC.orange, fontWeight: FontWeight.bold)),
                   onTap: () => _showConfirmDialog(
                     'دەرچوون / Logout', 
@@ -737,7 +737,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.delete_forever, color: VC.red),
+                  leading: vIcon(Icons.delete_forever, VC.red),
                   title: Text(getLocalizedText('delete_account'), style: const TextStyle(color: VC.red, fontWeight: FontWeight.bold)),
                   // بە پاسۆرد: ئەکاونت، فایل و داواکارییەکان لە Firebase دەسڕێنەوە
                   onTap: () => _showPasswordActionDialog(

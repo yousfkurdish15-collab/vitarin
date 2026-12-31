@@ -256,7 +256,7 @@ class ResidentToolsCard extends StatelessWidget {
       referred
           ? Card(
               color: VC.redSoft,
-              child: ListTile(leading: const Icon(Icons.local_hospital, color: VC.red), title: Text(tr('🏥 نێردرا بۆ نەخۆشخانە'))),
+              child: ListTile(leading: vIcon(Icons.local_hospital, VC.red), title: Text(tr('🏥 نێردرا بۆ نەخۆشخانە'))),
             )
           : OutlinedButton.icon(
               style: OutlinedButton.styleFrom(padding: const EdgeInsets.all(12), side: const BorderSide(color: VC.red)),
@@ -350,7 +350,7 @@ class _ResidentQuestionsTabState extends State<ResidentQuestionsTab> {
                 Card(
                   color: VC.orangeSoft,
                   child: ListTile(
-                    leading: const Icon(Icons.info, color: VC.orange),
+                    leading: vIcon(Icons.info, VC.orange),
                     title: Text(tr('تۆ ئێستا ئەکتیڤ نیت. پرسیارەکان بۆ دکتۆری ئەکتیڤ دەنێردرێن.')),
                   ),
                 ),

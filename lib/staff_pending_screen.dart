@@ -62,7 +62,7 @@ class _StaffPendingScreenState extends State<StaffPendingScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(
+      appBar: VAppBar(
         automaticallyImplyLeading: false,
         title: Text(tr('چاوەڕوانی پەسەندکردن')),
         actions: [IconButton(icon: const Icon(Icons.logout), tooltip: tr('چوونەدەرەوە'), onPressed: _logout)],

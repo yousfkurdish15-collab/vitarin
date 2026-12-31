@@ -84,7 +84,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(
+      appBar: VAppBar(
         title: Text(
           AppLocalization.get('profile_title'),
           style: const TextStyle(color: VC.ink, fontWeight: FontWeight.bold, fontSize: 18),
@@ -112,11 +112,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Center(
             child: Text(
               widget.name.isNotEmpty ? widget.name : AppLocalization.get('name'),
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: VC.teal),
+              style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: VC.navy),
               textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
             ),
           ),
-          const SizedBox(height: 25),
+          if (widget.account?.role == 'patient') ...[
+            const SizedBox(height: 4),
+            Center(child: Text(tr('نەخۆش'), style: const TextStyle(color: VC.slate, fontWeight: FontWeight.w600))),
+          ],
+          const SizedBox(height: 22),
 
           // بەشە تایبەتەکان: بە پاسۆردی ئەکاونت دەکرێنەوە
           if (widget.account != null) ...[
@@ -147,20 +151,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Container(
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: VC.ink.withValues(alpha: 0.04),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: const [BoxShadow(color: Color(0x1A17507A), blurRadius: 14, offset: Offset(0, 6))],
             ),
             child: Column(
               children: [
                 // ناوی سیانی
                 ListTile(
-                  leading: const Icon(Icons.badge_outlined, color: VC.teal),
+                  leading: sIcon(Icons.badge_outlined, VC.blue, 30),
                   title: Text(AppLocalization.get('name'), style: const TextStyle(color: VC.muted, fontSize: 14), textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
                   subtitle: Text(
                     widget.name.isNotEmpty ? widget.name : AppLocalization.get('not_recorded'),
@@ -172,7 +170,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                 // ژمارە مۆبایل
                 ListTile(
-                  leading: const Icon(Icons.phone_outlined, color: VC.teal),
+                  leading: sIcon(Icons.phone_outlined, VC.green, 30),
                   title: Text(AppLocalization.get('phone_label'), style: const TextStyle(color: VC.muted, fontSize: 14), textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
                   subtitle: Text(
                     widget.phone.isNotEmpty ? widget.phone : AppLocalization.get('not_recorded'),
@@ -184,7 +182,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                 // تەمەن
                 ListTile(
-                  leading: const Icon(Icons.cake_outlined, color: VC.teal),
+                  leading: sIcon(Icons.cake_outlined, VC.purple, 30),
                   title: Text(AppLocalization.get('age'), style: const TextStyle(color: VC.muted, fontSize: 14), textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
                   subtitle: Text(
                     widget.age.isNotEmpty ? widget.age : AppLocalization.get('not_recorded'),
@@ -196,7 +194,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                 // ڕەگەز
                 ListTile(
-                  leading: const Icon(Icons.wc, color: VC.teal),
+                  leading: sIcon(Icons.wc, VC.teal, 30),
                   title: Text(AppLocalization.get('gender'), style: const TextStyle(color: VC.muted, fontSize: 14), textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
                   subtitle: Text(
                     localizedGender,
@@ -208,7 +206,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                 // گرووپی خوێن
                 ListTile(
-                  leading: const Icon(Icons.bloodtype_outlined, color: VC.red),
+                  leading: sIcon(Icons.bloodtype_outlined, VC.red, 30),
                   title: Text(AppLocalization.get('blood_group'), style: const TextStyle(color: VC.muted, fontSize: 14), textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
                   subtitle: Text(
                     widget.bloodGroup.isNotEmpty ? widget.bloodGroup : AppLocalization.get('not_recorded'),
@@ -220,7 +218,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                 // ناونیشان / شار
                 ListTile(
-                  leading: const Icon(Icons.location_on_outlined, color: VC.teal),
+                  leading: sIcon(Icons.location_on_outlined, VC.blue, 30),
                   title: Text(AppLocalization.get('district'), style: const TextStyle(color: VC.muted, fontSize: 14), textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
                   subtitle: Text(
                     localizedCity,
@@ -245,14 +243,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: VC.ink.withValues(alpha: 0.04),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: const [BoxShadow(color: Color(0x1A17507A), blurRadius: 14, offset: Offset(0, 6))],
             ),
             child: widget.chronicDiseases.isEmpty
                 ? Row(

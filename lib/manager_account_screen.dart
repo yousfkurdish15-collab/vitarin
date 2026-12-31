@@ -51,7 +51,7 @@ class _ManagerAccountScreenState extends State<ManagerAccountScreen> {
     double grandTotal = roleFinances.values.fold(0, (sum, val) => sum + val);
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: VAppBar(
         title: Text(tr('حساباتی ستاف و کۆی گشتی / Finance & Accounts')),
         centerTitle: true,
       ),

@@ -175,7 +175,7 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
+      appBar: VAppBar(
         title: Text(tr('ڕێکخستنەکانی بەڕێوەبەر')),
         centerTitle: true,
       ),
@@ -189,7 +189,7 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
           const SizedBox(height: 10),
           Card(
             child: ListTile(
-              leading: const Icon(Icons.lock, color: VC.teal),
+              leading: vIcon(Icons.lock, VC.orange),
               title: Text(tr('گۆڕینی پاسۆردی بەڕێوەبەر')),
               subtitle: Text(tr('پاسۆردی ئەکاونتی بەڕێوەبەر لە Firebase')),
               trailing: const Icon(Icons.arrow_forward_ios, size: 16),
@@ -230,7 +230,7 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
           const SizedBox(height: 10),
           Card(
             child: ListTile(
-              leading: const Icon(Icons.auto_delete_outlined, color: VC.red),
+              leading: vIcon(Icons.auto_delete_outlined, VC.red),
               title: Text(tr('سڕینەوەی فایلە بەسەرچووەکان')),
               subtitle: Text(tr('تەنها ئەوانەی زیاتر لە ٣ ساڵە هەڵگیراون')),
               trailing: const Icon(Icons.arrow_forward_ios, size: 16),

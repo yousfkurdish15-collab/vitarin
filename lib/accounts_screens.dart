@@ -245,7 +245,7 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
+      appBar: VAppBar(
         title: Text(tr('حسابی من')),
         actions: [IconButton(icon: const Icon(Icons.refresh), onPressed: _reload)],
       ),
@@ -265,7 +265,7 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
                 Card(
                   color: VC.orangeSoft,
                   child: ListTile(
-                    leading: const Icon(Icons.notifications_active, color: VC.orange),
+                    leading: vIcon(Icons.notifications_active, VC.orange),
                     title: Text(tr('سەری مانگە: تکایە هەموو پارەکەت ڕادەست بکە.')),
                   ),
                 ),
@@ -455,7 +455,7 @@ class _CashRequestsListState extends State<CashRequestsList> {
               Card(
                 color: VC.orangeSoft,
                 child: ListTile(
-                  leading: const Icon(Icons.payments, color: VC.orange),
+                  leading: vIcon(Icons.payments, VC.orange),
                   title: Text('${d.data()['fromName'] ?? ''}: ${_m((d.data()['amount'] as num?) ?? 0)}'),
                   subtitle: Text(AppStore.formatTimestamp(d.data()['createdAt'])),
                   trailing: ElevatedButton(
@@ -497,7 +497,7 @@ class AccountsScreen extends StatelessWidget {
     return DefaultTabController(
       length: 4,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: VAppBar(
           title: Text(tr('حسابات')),
           actions: [
             IconButton(
@@ -1177,7 +1177,7 @@ class _PercentsScreenState extends State<_PercentsScreen> {
   Widget build(BuildContext context) {
     final roles = {Catalog.roleNurse: tr('پەرستار'), 'role_resident': tr('دکتۆری نیشتەجێی خولاوە'), Catalog.roleLab: tr('تاقیگە')};
     return Scaffold(
-      appBar: AppBar(title: Text(tr('ڕێژەی حەقی ستاف')), ),
+      appBar: VAppBar(title: Text(tr('ڕێژەی حەقی ستاف')), ),
       body: FutureBuilder<Map<String, num>>(
         future: _f,
         builder: (context, snap) {
@@ -1207,7 +1207,7 @@ class _PercentsScreenState extends State<_PercentsScreen> {
                   }
                   return Card(
                     child: ListTile(
-                      leading: const Icon(Icons.directions_car, color: _teal),
+                      leading: vIcon(Icons.directions_car, VC.blue),
                       title: Text(tr('کرێی ڕێگا (بەپێی کیلۆمەتر)')),
                       subtitle: Text(
                         [
@@ -1294,7 +1294,7 @@ class _PercentsScreenState extends State<_PercentsScreen> {
                 future: AccountsService.sampleFee(),
                 builder: (context, fee) => Card(
                   child: ListTile(
-                    leading: const Icon(Icons.bloodtype, color: VC.red),
+                    leading: vIcon(Icons.bloodtype, VC.red),
                     title: Text(tr('نرخی سەحب (وەرگرتنی نموونە)')),
                     subtitle: Text(tr('لە هەر فایلێکی فەحسدا خۆکار دەچێتە واسڵ؛ پارەی فەحس بۆ پەرستار حیساب ناکرێت.')),
                     trailing: Text(
@@ -1499,7 +1499,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.user.name), ),
+      appBar: VAppBar(title: Text(widget.user.name), ),
       body: FutureBuilder<_MyData>(
         future: _f,
         builder: (context, snap) {
@@ -1581,7 +1581,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
     return [
       Card(
         child: ListTile(
-          leading: const Icon(Icons.percent, color: _teal),
+          leading: vIcon(Icons.percent, VC.green),
           title: Text(tr('ڕێژەی حەق: {0}%', [d.percent])),
           subtitle: Text(tr('دەستلێدان بۆ گۆڕین (تایبەت بەم ستافە)')),
           onTap: () async {

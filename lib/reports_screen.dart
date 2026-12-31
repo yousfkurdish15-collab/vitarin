@@ -91,7 +91,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(
+      appBar: VAppBar(
         title: Text(tr('ڕاپۆرتەکان')),
         centerTitle: true,
         actions: [
@@ -226,7 +226,7 @@ class AuditLogScreen extends StatelessWidget {
               final target = (a['caseId'] ?? a['targetId'] ?? '').toString();
               return Card(
                 child: ListTile(
-                  leading: const Icon(Icons.history_edu, color: _teal),
+                  leading: vIcon(Icons.history_edu, VC.purple),
                   title: Text((a['action'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
                   subtitle: Text('$who${details.isNotEmpty ? '$details\n' : ''}${AppStore.formatTimestamp(a['createdAt'])}'),
                   isThreeLine: true,
@@ -269,7 +269,7 @@ class AuditLogScreen extends StatelessWidget {
       length: 2,
       child: Scaffold(
         backgroundColor: VC.bg,
-        appBar: AppBar(
+        appBar: VAppBar(
           title: Text(tr('تۆماری کارەکان')),
           centerTitle: true,
           bottom: TabBar(
@@ -309,7 +309,7 @@ class _ReportCasesScreenState extends State<ReportCasesScreen> {
     final list = _docs.where((d) => !_gone.contains(d.id)).toList();
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(title: Text('${widget.title} (${list.length})'), centerTitle: true),
+      appBar: VAppBar(title: Text('${widget.title} (${list.length})'), centerTitle: true),
       body: list.isEmpty
           ? Center(child: Text(tr('هیچ فایلێک نییە'), style: const TextStyle(color: VC.muted)))
           : ListView(padding: const EdgeInsets.all(10), children: [

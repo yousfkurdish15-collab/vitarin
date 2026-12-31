@@ -203,7 +203,7 @@ class ManagerDashboardScreen extends StatelessWidget {
     return DefaultTabController(
       length: 6,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: VAppBar(
           // لە مۆبایلدا ٨ ئایکۆنەکە جێیان نابێتەوە: ڕیزەکە بە پەنجە ڕادەکێشرێت. لە شاشەی گەورەدا ناونیشانیش دیارە.
           title: Text(wide ? tr('داشبۆردی بەڕێوەبەر - ڤیتارین') : tr('داشبۆردی بەڕێوەبەر')),
           actions: wide ? icons : null,
@@ -276,7 +276,7 @@ extension _AdminDashboard on ManagerDashboardScreen {
     final cases = AdminMode.anyCase;
     final none = AdminMode.perms?.isEmpty ?? true;
     return Scaffold(
-      appBar: AppBar(
+      appBar: VAppBar(
         title: Text(tr('ئادمین: {0}', [a.name])),
         actions: wide ? icons : null,
         bottom: wide ? null : HeaderBottom(icons: icons, tabs: const PreferredSize(preferredSize: Size.zero, child: SizedBox())),
@@ -1022,7 +1022,7 @@ class _LabTestsTabState extends State<_LabTestsTab> {
                             return Card(
                               margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                               child: ListTile(
-                                leading: const Icon(Icons.science, color: _teal),
+                                leading: vIcon(Icons.science, VC.purple),
                                 title: Text(names[index], style: const TextStyle(fontWeight: FontWeight.bold)),
                                 subtitle: Text(tr('نرخ: {0} دینار', [(prices[t.id] ?? 0).toStringAsFixed(0)])),
                                 onTap: () => _editPrice(t.id, names[index], prices[t.id] ?? 0),

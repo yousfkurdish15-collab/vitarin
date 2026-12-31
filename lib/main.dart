@@ -870,8 +870,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(
-      ),
+      appBar: const VAppBar(wave: false),
       extendBodyBehindAppBar: true,
       body: Stack(
         children: [
@@ -894,9 +893,14 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 40),
               
               // دوگمەی خۆتۆمارکردنی نەخۆش
-              SizedBox(
+              Container(
                 width: double.infinity,
-                height: 60,
+                height: 62,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(22),
+                  gradient: const LinearGradient(colors: [Color(0xFF0E7C86), Color(0xFF17A59B)]),
+                  boxShadow: const [BoxShadow(color: Color(0x550E7C86), blurRadius: 18, offset: Offset(0, 8))],
+                ),
                 child: ElevatedButton(
                   onPressed: () {
                     Navigator.push(
@@ -911,11 +915,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     });
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: VC.teal,
-                    elevation: 4,
-                    shadowColor: const Color(0x552C7A7B),
+                    backgroundColor: Colors.transparent,
+                    shadowColor: Colors.transparent,
+                    elevation: 0,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(22),
                     ),
                   ),
                   child: Row(

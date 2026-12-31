@@ -574,7 +574,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
           maxLines: 2,
           decoration: InputDecoration(
             labelText: _sectionNoteLabels[key],
-            prefixIcon: Icon(Icons.edit_note, color: _teal),
+            prefixIcon: vIcon(Icons.edit_note, VC.navy, size: 34),
             border: const OutlineInputBorder(),
             isDense: true,
           ),
@@ -700,12 +700,12 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
   // دووبارە وەرگرتنی نموونە: هیچ پارە و واسڵێک نییە
   Widget _recollectView() => Scaffold(
         backgroundColor: VC.bg,
-        appBar: AppBar(title: Text('${widget.caseData['patientName']}')),
+        appBar: VAppBar(title: Text('${widget.caseData['patientName']}')),
         body: ListView(padding: const EdgeInsets.all(14), children: [
           Card(
             color: VC.orangeSoft,
             child: ListTile(
-              leading: const Icon(Icons.replay, color: VC.orange),
+              leading: vIcon(Icons.replay, VC.orange),
               title: Text(tr('دووبارە وەرگرتنی نموونە — بێ پارە و بێ واسڵ')),
             ),
           ),
@@ -780,7 +780,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
 
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(
+      appBar: VAppBar(
         title: Text('${widget.caseData['patientName']}'),
         actions: [
           IconButton(icon: const Icon(Icons.save), tooltip: tr('پاشەکەوتکردن'), onPressed: _saving || _loading ? null : _save),
@@ -1084,7 +1084,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                   maxLines: 2,
                   decoration: InputDecoration(
                     labelText: tr('تێبینی حسابات'),
-                    prefixIcon: Icon(Icons.edit_note, color: _teal),
+                    prefixIcon: vIcon(Icons.edit_note, VC.navy, size: 34),
                     border: OutlineInputBorder(),
                     isDense: true,
                   ),

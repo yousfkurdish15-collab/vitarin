@@ -328,7 +328,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
               // کاتی سەردان (بۆ بەدواداچوون): فایلەکە ٢ کاتژمێر پێشتر بۆ ستاف دەکرێتەوە
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.schedule, color: _teal),
+                leading: vIcon(Icons.schedule, VC.purple),
                 title: Text(appointment == null ? tr('کاتی سەردان (ئارەزوومەندانە)') : AppStore.formatDate(appointment!)),
                 subtitle: Text(tr('ئەگەر دیاری بکەیت، فایلەکە {0} کاتژمێر پێش ئەو کاتە بۆ ستاف دەکرێتەوە.', [FirebaseService.staffOpenHoursBefore]),
                     style: const TextStyle(fontSize: 12)),
@@ -418,11 +418,11 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
         children: [
           SimpleDialogOption(
             onPressed: () => Navigator.pop(dialogContext, 'now'),
-            child: ListTile(leading: Icon(Icons.directions_run, color: _teal), title: Text(tr('ئێستا ئامادەم (Ready now)'))),
+            child: ListTile(leading: vIcon(Icons.directions_run, VC.blue), title: Text(tr('ئێستا ئامادەم (Ready now)'))),
           ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(dialogContext, 'later'),
-            child: ListTile(leading: Icon(Icons.schedule, color: _teal), title: Text(tr('کاتێکی داهاتوو دیاری دەکەم'))),
+            child: ListTile(leading: vIcon(Icons.schedule, VC.purple), title: Text(tr('کاتێکی داهاتوو دیاری دەکەم'))),
           ),
         ],
       ),
@@ -749,7 +749,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(
+      appBar: VAppBar(
         title: Text(AppLocalization.get('case_file_title')),
         centerTitle: true,
         actions: [
@@ -912,7 +912,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                     Card(
                       color: VC.orangeSoft,
                       child: ListTile(
-                        leading: const Icon(Icons.lock_clock, color: VC.orange),
+                        leading: vIcon(Icons.lock_clock, VC.orange),
                         title: Text(tr('فایلی نەخۆش لە {0} بۆت دەکرێتەوە', [AppStore.formatTimestamp(c['staffViewFrom'])]),
                             style: const TextStyle(fontWeight: FontWeight.bold)),
                         subtitle: Text(tr('{0} کاتژمێر پێش کاتی سەردان. ئێستا دەتوانیت وەڵامی داواکارییەکە بدەیتەوە.', [FirebaseService.staffOpenHoursBefore])),
@@ -932,7 +932,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                     Card(
                       color: VC.line,
                       child: ListTile(
-                        leading: const Icon(Icons.history, color: VC.slate),
+                        leading: vIcon(Icons.history, VC.purple),
                         title: Text(tr('فایلی پێشووی نەخۆش (تەنها بۆ بینین)')),
                       ),
                     ),
@@ -1003,7 +1003,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                     Card(
                       color: VC.blueSoft,
                       child: ListTile(
-                        leading: const Icon(Icons.medical_information, color: _teal),
+                        leading: vIcon(Icons.medical_information, VC.teal),
                         title: Text(tr('🩺 پەیوەست بە د. {0}', [c['careDoctorName'] ?? ''])),
                         subtitle: Text(c['doctorUntil'] is Timestamp
                             ? tr('پەیوەندی کۆتایی هات؛ تا {0} دەیبینێت', [AppStore.formatTimestamp(c['doctorUntil'])])
@@ -1028,7 +1028,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                       child: Column(
                         children: [
                           ListTile(
-                            leading: const Icon(Icons.monitor_heart, color: _teal),
+                            leading: vIcon(Icons.monitor_heart, VC.red),
                             title: Text(tr('فایلی چاودێری چالاک'), style: const TextStyle(fontWeight: FontWeight.bold)),
                             subtitle: Text(tr('لە بەشی فایلەکانی نەخۆشدا دەردەکەوێت.')),
                           ),
@@ -1063,7 +1063,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                   if (_isPatient && isLabCase && labStatus == LabStatus.released && !widget.unlocked)
                     Card(
                       child: ListTile(
-                        leading: const Icon(Icons.lock, color: _teal),
+                        leading: vIcon(Icons.lock, VC.orange),
                         title: Text(tr('ئەنجامەکان ئامادەن')),
                         subtitle: Text(tr('دەستی لێ بدە و پاسۆردەکەت بنووسە بۆ بینینی ئەنجامەکان.')),
                         trailing: const Icon(Icons.chevron_left),
@@ -1081,7 +1081,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                     Card(
                       color: VC.purpleSoft,
                       child: ListTile(
-                        leading: const Icon(Icons.event_repeat, color: VC.purple),
+                        leading: vIcon(Icons.event_repeat, VC.purple),
                         title: Text(AppLocalization.get('follow_up_label'), style: const TextStyle(fontWeight: FontWeight.bold)),
                         subtitle: Text(followUpText(fu, visitCount)),
                       ),

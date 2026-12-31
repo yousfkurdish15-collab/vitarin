@@ -39,7 +39,7 @@ class ContactManagerScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(title: Text(tr('پەیوەندی بە بەڕێوەبەر')), centerTitle: true),
+      appBar: VAppBar(title: Text(tr('پەیوەندی بە بەڕێوەبەر')), centerTitle: true),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         _option(context, Icons.rate_review, VC.orange, tr('ڕەخنە و گلەیی'),
             tr('ڕەخنەکەت بنووسە؛ بەڕێوەبەر دەیبینێت و وەڵامت دەداتەوە.'), ContactService.typeComplaint),
@@ -68,7 +68,7 @@ class _PatientConversationsScreenState extends State<PatientConversationsScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(title: Text(_isChat ? tr('قسەکردن لەگەڵ بەڕێوەبەر') : tr('ڕەخنە و گلەیی')), centerTitle: true),
+      appBar: VAppBar(title: Text(_isChat ? tr('قسەکردن لەگەڵ بەڕێوەبەر') : tr('ڕەخنە و گلەیی')), centerTitle: true),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _stream,
         builder: (context, snap) {
@@ -388,7 +388,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     if (_id == null) {
       return Scaffold(
         backgroundColor: const Color(0xFFF1F5F5),
-        appBar: AppBar(title: Text(title), centerTitle: true),
+        appBar: VAppBar(title: Text(title), centerTitle: true),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -408,7 +408,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
         final canWrite = open && (widget.manager || _isChat);
         return Scaffold(
           backgroundColor: const Color(0xFFF1F5F5),
-          appBar: AppBar(
+          appBar: VAppBar(
             title: Text(widget.manager && conv != null ? '${conv['patientName'] ?? ''}' : title),
             centerTitle: true,
             actions: [
@@ -482,7 +482,7 @@ class ManagerInboxScreen extends StatelessWidget {
       initialIndex: initialTab,
       child: Scaffold(
         backgroundColor: VC.bg,
-        appBar: AppBar(
+        appBar: VAppBar(
           title: Text(tr('نامەکانی نەخۆشەکان')),
           centerTitle: true,
           bottom: TabBar(

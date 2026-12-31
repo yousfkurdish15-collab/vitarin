@@ -759,7 +759,7 @@ class _LabResultsEntryScreenState extends State<LabResultsEntryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('ئەنجامی {0}', [widget.s['code'] ?? ''])), ),
+      appBar: VAppBar(title: Text(tr('ئەنجامی {0}', [widget.s['code'] ?? ''])), ),
       body: ListView(padding: const EdgeInsets.all(14), children: [
         for (var i = 0; i < _tests.length; i++)
           Padding(
@@ -1047,6 +1047,6 @@ class _LabAccountScreenState extends State<LabAccountScreen> {
       },
     );
     if (widget.embedded) return body;
-    return Scaffold(appBar: AppBar(title: Text(tr('حسابی تاقیگە')), ), body: body);
+    return Scaffold(appBar: VAppBar(title: Text(tr('حسابی تاقیگە')), ), body: body);
   }
 }

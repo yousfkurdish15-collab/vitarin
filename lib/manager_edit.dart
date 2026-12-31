@@ -143,7 +143,7 @@ class _ManagerEditScreenState extends State<ManagerEditScreen> {
   Widget _field(String key, dynamic value, void Function(dynamic) set, {int depth = 0}) {
     final label = fieldLabel(key);
     if (value is Blob) {
-      return ListTile(dense: true, leading: const Icon(Icons.image, color: VC.muted), title: Text(label), subtitle: Text(tr('وێنە / دەنگ (وەک خۆی دەمێنێت)')));
+      return ListTile(dense: true, leading: vIcon(Icons.image, VC.blue), title: Text(label), subtitle: Text(tr('وێنە / دەنگ (وەک خۆی دەمێنێت)')));
     }
     if (value is GeoPoint || value is DocumentReference || value is FieldValue) {
       return ListTile(dense: true, title: Text(label), subtitle: Text('$value'));
@@ -233,7 +233,7 @@ class _ManagerEditScreenState extends State<ManagerEditScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(
+      appBar: VAppBar(
         title: Text(tr('دەستکاری {0}', [tr(widget.what)])),
         actions: [
           IconButton(

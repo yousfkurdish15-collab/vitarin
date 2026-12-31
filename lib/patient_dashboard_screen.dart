@@ -81,36 +81,33 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
             boxShadow: const [BoxShadow(color: Color(0x2410242B), blurRadius: 24, offset: Offset(0, 8))],
           ),
           clipBehavior: Clip.antiAlias,
-          child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          selectedItemColor: VC.teal,
-          unselectedItemColor: VC.muted,
+          child: NavigationBar(
+          selectedIndex: _currentIndex,
           backgroundColor: Colors.white,
           elevation: 0,
-          type: BottomNavigationBarType.fixed,
-          // شەش تاب: نووسینی بچووکتر بۆ ئەوەی لە مۆبایلی بچووکدا جێی ببێتەوە
-          selectedFontSize: 11,
-          unselectedFontSize: 10,
-          onTap: (index) => setState(() => _currentIndex = index),
-          items: [
-            BottomNavigationBarItem(
+          height: 68,
+          indicatorColor: VC.tealSoft,
+          indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          onDestinationSelected: (index) => setState(() => _currentIndex = index),
+          destinations: [
+            NavigationDestination(
               icon: const Icon(Icons.settings_outlined),
-              activeIcon: const Icon(Icons.settings),
+              selectedIcon: const Icon(Icons.settings),
               label: currentLanguage == 'ku' ? 'ڕێکخستنەکان' : (currentLanguage == 'ar' ? 'الإعدادات' : 'Settings'),
             ),
-            BottomNavigationBarItem(
+            NavigationDestination(
               icon: const Icon(Icons.medical_services_outlined),
-              activeIcon: const Icon(Icons.medical_services),
+              selectedIcon: const Icon(Icons.medical_services),
               label: AppLocalization.get('treatment_label'),
             ),
-            BottomNavigationBarItem(
+            NavigationDestination(
               icon: const Icon(Icons.assignment_outlined),
-              activeIcon: const Icon(Icons.assignment),
+              selectedIcon: const Icon(Icons.assignment),
               label: AppLocalization.get('my_visits'),
             ),
-            BottomNavigationBarItem(
+            NavigationDestination(
               icon: const Icon(Icons.person_outline),
-              activeIcon: const Icon(Icons.person),
+              selectedIcon: const Icon(Icons.person),
               label: AppLocalization.get('profile_title'),
             ),
           ],

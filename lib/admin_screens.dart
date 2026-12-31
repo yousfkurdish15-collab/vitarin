@@ -103,7 +103,7 @@ class _AdminSectionScreenState extends State<AdminSectionScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('بەشی ئادمین')), centerTitle: true),
+      appBar: VAppBar(title: Text(tr('بەشی ئادمین')), centerTitle: true),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: _teal,
         onPressed: _add,
@@ -248,7 +248,7 @@ class _AdminDetailScreenState extends State<AdminDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.user.name), centerTitle: true),
+      appBar: VAppBar(title: Text(widget.user.name), centerTitle: true),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: _me,
         builder: (context, meSnap) {
@@ -263,7 +263,7 @@ class _AdminDetailScreenState extends State<AdminDetailScreen> {
                 Card(
                   color: VC.bg,
                   child: ListTile(
-                    leading: const Icon(Icons.badge, color: _teal),
+                    leading: vIcon(Icons.badge, VC.blue),
                     title: Text(u.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                     subtitle: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
                       stream: _session,
@@ -478,7 +478,7 @@ class _AdminGateState extends State<AdminGate> {
   }
 
   Widget _codeScreen(bool expired) => Scaffold(
-        appBar: AppBar(title: Text(widget.account.name), centerTitle: true),
+        appBar: VAppBar(title: Text(widget.account.name), centerTitle: true),
         body: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
@@ -571,7 +571,7 @@ class _OnlineStaffScreenState extends State<OnlineStaffScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('کێ لە خەتە')), centerTitle: true),
+      appBar: VAppBar(title: Text(tr('کێ لە خەتە')), centerTitle: true),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _presence,
         builder: (context, pSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -744,7 +744,7 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
   Widget build(BuildContext context) {
     final p = _patient;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('زیادکردنی نەخۆش')), centerTitle: true),
+      appBar: VAppBar(title: Text(tr('زیادکردنی نەخۆش')), centerTitle: true),
       body: AbsorbPointer(
         absorbing: _busy,
         child: ListView(padding: const EdgeInsets.all(14), children: [
@@ -768,7 +768,7 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
             Card(
               color: VC.tealSoft,
               child: ListTile(
-                leading: const Icon(Icons.person, color: _teal),
+                leading: vIcon(Icons.person, VC.blue),
                 title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                 subtitle: Text('${p.phone}${p.age.isNotEmpty ? ' · ${tr('تەمەن: {0}', [p.age])}' : ''}${p.blocked ? ' · ${tr('بلۆک کراوە')}' : ''}'),
               ),

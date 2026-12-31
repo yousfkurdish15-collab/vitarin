@@ -116,7 +116,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(title: Text(AppLocalization.get('login_title')), centerTitle: true),
+      appBar: VAppBar(title: Text(AppLocalization.get('login_title')), centerTitle: true),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20.0),
         child: Column(
@@ -128,7 +128,7 @@ class _LoginScreenState extends State<LoginScreen> {
               keyboardType: TextInputType.emailAddress,
               textDirection: TextDirection.ltr,
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.person_outline, color: VC.teal),
+                prefixIcon: vIcon(Icons.person_outline, VC.navy, size: 34),
                 labelText: AppLocalization.get('phone_or_email'),
                 hintText: '0770xxxxxxx / name@gmail.com',
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -139,7 +139,7 @@ class _LoginScreenState extends State<LoginScreen> {
               controller: _passwordController,
               obscureText: true,
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.lock_outline, color: VC.teal),
+                prefixIcon: vIcon(Icons.lock_outline, VC.navy, size: 34),
                 labelText: AppLocalization.get('password'),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),

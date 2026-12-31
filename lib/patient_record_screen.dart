@@ -48,7 +48,7 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
       length: 2,
       child: Scaffold(
         backgroundColor: VC.bg,
-        appBar: AppBar(
+        appBar: VAppBar(
           title: Text(p.name),
           centerTitle: true,
           bottom: TabBar(

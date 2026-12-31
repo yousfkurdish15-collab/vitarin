@@ -54,7 +54,7 @@ class _NoteWithPhotosState extends State<NoteWithPhotos> {
           minLines: 2,
           decoration: InputDecoration(
             labelText: widget.label,
-            prefixIcon: const Icon(Icons.edit_note, color: _teal),
+            prefixIcon: vIcon(Icons.edit_note, VC.navy, size: 34),
             border: const OutlineInputBorder(),
             isDense: true,
           ),
@@ -226,7 +226,7 @@ class _CarePlanScreenState extends State<CarePlanScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(title: Text(tr('هێشتنەوەی فایل بە چالاکی')), centerTitle: true),
+      appBar: VAppBar(title: Text(tr('هێشتنەوەی فایل بە چالاکی')), centerTitle: true),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
@@ -338,7 +338,7 @@ class _CarePlanScreenState extends State<CarePlanScreen> {
                 Card(
                   color: VC.tealSoft,
                   child: ListTile(
-                    leading: const Icon(Icons.verified_user, color: _teal),
+                    leading: vIcon(Icons.verified_user, VC.blue),
                     title: Text(tr('د. {0}', [_doctor!['name']])),
                     trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _doctor = null)),
                   ),
@@ -347,7 +347,7 @@ class _CarePlanScreenState extends State<CarePlanScreen> {
                 TextField(
                   controller: _doctorSearch,
                   onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(labelText: tr('ناوی دکتۆرەکە بنووسە'), prefixIcon: const Icon(Icons.search), border: const OutlineInputBorder(), isDense: true),
+                  decoration: InputDecoration(labelText: tr('ناوی دکتۆرەکە بنووسە'), prefixIcon: vIcon(Icons.search, VC.navy, size: 34), border: const OutlineInputBorder(), isDense: true),
                 ),
                 FutureBuilder<List<Map<String, dynamic>>>(
                   future: _doctors,
@@ -362,7 +362,7 @@ class _CarePlanScreenState extends State<CarePlanScreen> {
                         for (final d in list.take(8))
                           ListTile(
                             dense: true,
-                            leading: const Icon(Icons.person, color: _teal),
+                            leading: vIcon(Icons.person, VC.blue),
                             title: Text(tr('د. {0}', [d['name']])),
                             subtitle: d['resident'] == true ? Text(tr('دکتۆری نیشتەجێی خولاوە')) : null,
                             onTap: () => setState(() => _doctor = d),
@@ -815,7 +815,7 @@ class _DosesList extends StatelessWidget {
             for (final d in docs)
               ListTile(
                 dense: true,
-                leading: const Icon(Icons.check_circle, color: VC.green, size: 18),
+                leading: vIcon(Icons.check_circle, VC.green),
                 title: Text('${d.data()['name']} ${d.data()['dose'] ?? ''}'),
                 subtitle: Text('${AppStore.formatTimestamp(d.data()['givenAt'])} · ${d.data()['staffName'] ?? ''}'),
               ),
@@ -938,7 +938,7 @@ class CareLabRequestsSection extends StatelessWidget {
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.schedule, color: _teal),
+                  leading: vIcon(Icons.schedule, VC.purple),
                   title: Text(at == null ? tr('کات و بەرواری وەرگرتنی نموونە') : AppStore.formatDate(at!)),
                   onTap: () async {
                     final now = DateTime.now();
@@ -995,7 +995,7 @@ class ActiveCareScheduleScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(title: Text(tr('خشتەی فایلە چالاکەکان')), centerTitle: true),
+      appBar: VAppBar(title: Text(tr('خشتەی فایلە چالاکەکان')), centerTitle: true),
       body: LiveQuery(
         create: CareService.streamActiveCare,
         builder: (context, snap) {
@@ -1017,7 +1017,7 @@ class ActiveCareScheduleScreen extends StatelessWidget {
               for (final r in rows)
                 Card(
                   child: ListTile(
-                    leading: const Icon(Icons.alarm, color: VC.orange),
+                    leading: vIcon(Icons.alarm, VC.orange),
                     title: Text('${r.$2['patientName'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold)),
                     subtitle: Text('${AppStore.formatDate(r.$3)}\n${careKinds[(r.$2['carePlan'] as Map?)?['kind']] ?? ''}'),
                     isThreeLine: true,
@@ -1234,7 +1234,7 @@ class DoctorLinkRequestsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(title: Text(tr('داواکاری دکتۆرەکان')), centerTitle: true),
+      appBar: VAppBar(title: Text(tr('داواکاری دکتۆرەکان')), centerTitle: true),
       body: LiveQuery(
         create: CareService.streamPendingLinks,
         builder: (context, snap) {
@@ -1386,7 +1386,7 @@ class PatientHistorySection extends StatelessWidget {
         if (docs.isEmpty) return const SizedBox.shrink();
         return Card(
           child: ExpansionTile(
-            leading: const Icon(Icons.history_edu, color: _teal),
+            leading: vIcon(Icons.history_edu, VC.purple),
             title: Text(tr('📚 مێژووی نەخۆش ({0} فایلی پێشوو)', [docs.length]), style: const TextStyle(fontWeight: FontWeight.bold)),
             subtitle: Text(tr('فایلە کۆنەکان بە کات و بەروار؛ بۆ بینین لێیان بدە'), style: const TextStyle(fontSize: 12)),
             children: [
@@ -1921,7 +1921,7 @@ class _DoctorPatientScreenState extends State<DoctorPatientScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(title: Text(tr('فایلی نەخۆش')), centerTitle: true),
+      appBar: VAppBar(title: Text(tr('فایلی نەخۆش')), centerTitle: true),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: _stream,
         builder: (context, snap) {
@@ -2003,7 +2003,7 @@ class PreviousNurseWork extends StatelessWidget {
           color: VC.bg,
           child: ExpansionTile(
             initiallyExpanded: true,
-            leading: const Icon(Icons.assignment_return, color: _teal),
+            leading: vIcon(Icons.assignment_return, VC.orange),
             title: Text(tr('📋 کار و تێبینی پەرستارانی پێشوو'), style: const TextStyle(fontWeight: FontWeight.bold)),
             subtitle: Text(tr('{0} سەردانی پێشوو لەم فایلەدا', [docs.length]), style: const TextStyle(fontSize: 12)),
             childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 10),

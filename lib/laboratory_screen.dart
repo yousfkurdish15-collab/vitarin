@@ -102,7 +102,7 @@ class _LaboratoryScreenState extends State<LaboratoryScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(
+      appBar: VAppBar(
         title: Text(AppLocalization.get('laboratory_title')),
         centerTitle: true,
       ),

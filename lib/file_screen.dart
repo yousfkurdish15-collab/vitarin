@@ -92,7 +92,7 @@ class _FileScreenState extends State<FileScreen> {
                   decoration: InputDecoration(
                     labelText: AppLocalization.get('password_label'),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                    prefixIcon: const Icon(Icons.lock_outline, color: VC.teal),
+                    prefixIcon: vIcon(Icons.lock_outline, VC.navy, size: 34),
                   ),
                   onSubmitted: (_) => checking ? null : check(),
                 ),
@@ -280,7 +280,7 @@ class _FileScreenState extends State<FileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final appBar = AppBar(
+    final appBar = VAppBar(
       title: Text(tr('ڕەچەتە و فەحسەکانی خۆم')),
       centerTitle: true,
       actions: _isAuthenticated

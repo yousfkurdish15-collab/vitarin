@@ -147,7 +147,7 @@ class _PatientEmergencyScreenState extends State<PatientEmergencyScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VC.redSoft,
-      appBar: AppBar(title: Text(tr('🚨 فریاکەوتنی خێرا')), centerTitle: true),
+      appBar: VAppBar(title: Text(tr('🚨 فریاکەوتنی خێرا')), centerTitle: true),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _stream,
         builder: (context, snap) {
@@ -236,7 +236,7 @@ class _EmergencyListScreenState extends State<EmergencyListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(
+      appBar: VAppBar(
         title: Text(tr('🚨 فریاکەوتنەکان')),
         centerTitle: true,
         actions: [
@@ -452,7 +452,7 @@ class _EmergencyDetailScreenState extends State<EmergencyDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VC.bg,
-      appBar: AppBar(title: Text(tr('🚨 فریاکەوتن')), centerTitle: true),
+      appBar: VAppBar(title: Text(tr('🚨 فریاکەوتن')), centerTitle: true),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: _stream,
         builder: (context, snap) {
@@ -525,7 +525,7 @@ class _OnDutyScreenState extends State<OnDutyScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('ستافی خەفەر')), centerTitle: true),
+      appBar: VAppBar(title: Text(tr('ستافی خەفەر')), centerTitle: true),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _duty,
         builder: (context, dutySnap) {
