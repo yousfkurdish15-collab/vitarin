@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'tr.dart';
 import 'login_screen.dart'; // بۆ دیالۆگی بەڕێوەبەر و پەیامەکانی Firebase
 import 'app_store.dart';
 import 'firebase_service.dart';
@@ -87,6 +88,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
       email: email,
       staffRole: chosenRole,
       age: age.toString(),
+      birthDate: _ageController.text.trim(),
       address: _addressController.text.trim(),
     );
     final pre = await FirebaseService.precheckRegistration(draft);
@@ -150,7 +152,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
         'phoneLabel': 'ژمارەی مۆبایل',
         'ageLabel': 'تەمەن',
         'addressLabel': 'شوێن (شار و گەڕەک)',
-        'ageError': 'تکایە تەمەنێکی دروست بنووسە (لانیکەم ١٨)',
+        'ageError': 'تکایە ڕۆژی لەدایکبوونت هەڵبژێرە (لانیکەم ١٨ ساڵ)',
         'submitBtn': 'ناردنی داواکاری یان چوونەژوورەوە',
         'fillAll': 'تکایە هەموو خانەکان بە دروستی پڕبکەرەوە',
         'nameError': 'تکایە ناوی سیانی (لانیکەم ٣ ناو) داخل بکە',
@@ -169,7 +171,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
         'phoneLabel': 'رقم الهاتف',
         'ageLabel': 'العمر',
         'addressLabel': 'الموقع (المدينة والحي)',
-        'ageError': 'يرجى إدخال عمر صحيح (١٨ على الأقل)',
+        'ageError': 'يرجى اختيار تاريخ الميلاد (١٨ سنة على الأقل)',
         'submitBtn': 'إرسال الطلب أو تسجيل الدخول',
         'fillAll': 'يرجى ملء جميع الحقول بشكل صحيح',
         'nameError': 'يرجى إدخال الاسم الثلاثي (3 أسماء على الأقل)',
@@ -188,7 +190,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
         'phoneLabel': 'Phone Number',
         'ageLabel': 'Age',
         'addressLabel': 'Location (city and district)',
-        'ageError': 'Please enter a valid age (at least 18)',
+        'ageError': 'Please choose your date of birth (at least 18)',
         'submitBtn': 'Submit Request / Login',
         'fillAll': 'Please fill all fields correctly',
         'nameError': 'Please enter your full name (at least 3 words)',
@@ -281,10 +283,16 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: _ageController,
-              keyboardType: TextInputType.number,
+              readOnly: true,
+              onTap: () async {
+                final d = await AppStore.pickBirthDate(context, _ageController.text);
+                if (d != null) setState(() => _ageController.text = d);
+              },
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.cake_outlined, color: Color(0xFF2C7A7B)),
-                labelText: t['ageLabel'],
+                suffixIcon: const Icon(Icons.calendar_month, color: Color(0xFF2C7A7B)),
+                labelText: tr('ڕۆژی لەدایکبوون'),
+                helperText: AppStore.parseAge(_ageController.text) == null ? null : tr('تەمەن: {0} ساڵ', [AppStore.parseAge(_ageController.text)]),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),

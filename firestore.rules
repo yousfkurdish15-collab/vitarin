@@ -195,7 +195,7 @@ service cloud.firestore {
       // خاوەن تەنها زانیارییە کەسییەکانی خۆی دەگۆڕێت؛ ڕۆڵ، ژمارە، دۆخ و بلۆک نا
       allow update: if isManager() || (isSelf(uid)
         && resource.data.get('blocked', false) == false
-        && changedOnly(['name', 'email', 'age', 'gender', 'bloodGroup', 'address', 'chronicDiseases',
+        && changedOnly(['name', 'email', 'age', 'birthDate', 'gender', 'bloodGroup', 'address', 'chronicDiseases',
                         'photo', 'deleted', 'deletedAt', 'allergies', 'family', 'homeLocation'])
         && request.resource.data.get('deleted', false) in [true, false]);
 

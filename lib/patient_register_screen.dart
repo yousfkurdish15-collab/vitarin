@@ -1,6 +1,7 @@
 import 'patient_extras.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'tr.dart';
 import 'package:image_picker/image_picker.dart';
 import 'location_helper.dart';
 import 'patient_dashboard_screen.dart';
@@ -55,12 +56,12 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
         'pass_hint': 'نموونە: abcd1234',
         'pass_error1': 'تکایە پاسۆرد دابنە',
         'pass_error2': 'پاسۆرد دەبێت لانیکەم ٦ پیت بێت و پیت و ژمارەی تێدابێت!',
-        'age_invalid': 'تەمەن دەبێت ژمارەیەک بێت لە نێوان ١ و ١٢٠',
+        'age_invalid': 'ڕۆژی لەدایکبوون دروست نییە',
         'phone_label': 'ژمارەی مۆبایل (پێویستە)',
         'phone_error': 'ئەم بەشەت جێهێشتووە! تکایە ژمارەی مۆبایل بنووسە',
         'phone_format_error': 'ژمارەکە دروست نییە (نموونە: 07701234567)',
         'age_label': 'تەمەن (بە ژمارە یان موالید)',
-        'age_error': 'تکایە تەمەن پڕبکەرەوە',
+        'age_error': 'تکایە ڕۆژی لەدایکبوونت هەڵبژێرە',
         'gender_label': 'ڕەگەز',
         'male': 'نێر (Male)',
         'female': 'مێ (Female)',
@@ -84,12 +85,12 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
         'pass_hint': 'مثال: abcd1234',
         'pass_error1': 'يرجى إدخال كلمة المرور',
         'pass_error2': 'كلمة المرور يجب أن تكون ٦ أحرف على الأقل وتحتوي على أحرف وأرقام!',
-        'age_invalid': 'العمر يجب أن يكون رقماً بين ١ و ١٢٠',
+        'age_invalid': 'تاريخ الميلاد غير صحيح',
         'phone_label': 'رقم الهاتف (مطلوب)',
         'phone_error': 'لقد تركت هذا الحقل فارغاً! يرجى إدخال رقم الهاتف',
         'phone_format_error': 'الرقم غير صحيح (مثال: 07701234567)',
         'age_label': 'العمر (رقم أو سنة الميلاد)',
-        'age_error': 'يرجى إدخال العمر',
+        'age_error': 'يرجى اختيار تاريخ الميلاد',
         'gender_label': 'الجنس',
         'male': 'ذكر (Male)',
         'female': 'أنثى (Female)',
@@ -113,12 +114,12 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
         'pass_hint': 'Example: abcd1234',
         'pass_error1': 'Please enter a password',
         'pass_error2': 'Password must be at least 6 characters with letters and numbers!',
-        'age_invalid': 'Age must be a number between 1 and 120',
+        'age_invalid': 'Date of birth is not valid',
         'phone_label': 'Phone Number (Required)',
         'phone_error': 'You left this field empty! Please enter phone number',
         'phone_format_error': 'Invalid number (e.g. 07701234567)',
         'age_label': 'Age or Birth Year',
-        'age_error': 'Please enter age',
+        'age_error': 'Please choose your date of birth',
         'gender_label': 'Gender',
         'male': 'Male',
         'female': 'Female',
@@ -216,6 +217,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
       phone: _phoneController.text,
       email: _emailController.text.trim(),
       age: AppStore.parseAge(_ageController.text)!.toString(),
+      birthDate: _ageController.text.trim(),
       gender: _selectedGender!,
       bloodGroup: _selectedBloodGroup!,
       address: _addressController.text.trim(),
@@ -368,12 +370,19 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
               const SizedBox(height: 15),
 
               // تەمەن
+              // ڕۆژی لەدایکبوون (نەک ژمارەی تەمەن): تەمەن خۆی هەژمار دەکرێت
               TextFormField(
                 controller: _ageController,
-                keyboardType: TextInputType.number,
+                readOnly: true,
+                onTap: () async {
+                  final d = await AppStore.pickBirthDate(context, _ageController.text);
+                  if (d != null) setState(() => _ageController.text = d);
+                },
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.cake_outlined, color: Color(0xFF2C7A7B)),
-                  labelText: getLocalizedText('age_label'),
+                  suffixIcon: const Icon(Icons.calendar_month, color: Color(0xFF2C7A7B)),
+                  labelText: tr('ڕۆژی لەدایکبوون'),
+                  helperText: AppStore.parseAge(_ageController.text) == null ? null : tr('تەمەن: {0} ساڵ', [AppStore.parseAge(_ageController.text)]),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 validator: (value) {

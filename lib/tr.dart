@@ -1180,4 +1180,7 @@ const Map<String, List<String>> _tr = {
   'وەشانی نوێ هەیە': ['يوجد إصدار جديد', 'A new version is available'],
   'وەشانێکی نوێی ڤیتارین ئامادەیە. «دابەزاندن» لێبدە، پاشان فایلەکە بکەرەوە و Install (یان Update) لێبدە. داتاکانت نافەوتێن.': ['إصدار جديد من ڤيتارين جاهز. اضغط «تنزيل» ثم افتح الملف واضغط Install (أو Update). بياناتك لن تضيع.', 'A new version of Vitarin is ready. Tap "Download", then open the file and tap Install (or Update). Your data is safe.'],
   'دابەزاندن': ['تنزيل', 'Download'],
+  'ڕۆژی لەدایکبوون': ['تاريخ الميلاد', 'Date of birth'],
+  'تەمەن: {0} ساڵ': ['العمر: {0} سنة', 'Age: {0} years'],
+  'ڕۆژی لەدایکبوونت هەڵبژێرە': ['اختر تاريخ ميلادك', 'Choose your date of birth'],
 };

@@ -4,6 +4,8 @@
 
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'tr.dart';
 
 class UserAccount {
   String uid;
@@ -15,6 +17,7 @@ class UserAccount {
   String status; // بۆ ستاف: 'pending' یان 'approved'
   String staffRole; // بۆ ستاف: پەرستار، دکتۆر ...
   String age;
+  String birthDate; // ڕۆژی لەدایکبوون YYYY-MM-DD (تەمەن لێیەوە هەژمار دەکرێت)
   String gender;
   String bloodGroup;
   String address;
@@ -36,6 +39,7 @@ class UserAccount {
     this.status = '',
     this.staffRole = '',
     this.age = '',
+    this.birthDate = '',
     this.gender = '',
     this.bloodGroup = '',
     this.address = '',
@@ -60,7 +64,9 @@ class UserAccount {
       role: (m['role'] ?? 'patient').toString(),
       status: (m['status'] ?? '').toString(),
       staffRole: (m['staffRole'] ?? '').toString(),
-      age: (m['age'] ?? '').toString(),
+      // ئەگەر ڕۆژی لەدایکبوون هەبێت، تەمەن هەمیشە نوێ هەژمار دەکرێت
+      age: AppStore.parseAge((m['birthDate'] ?? '').toString())?.toString() ?? (m['age'] ?? '').toString(),
+      birthDate: (m['birthDate'] ?? '').toString(),
       gender: (m['gender'] ?? '').toString(),
       bloodGroup: (m['bloodGroup'] ?? '').toString(),
       address: (m['address'] ?? '').toString(),
@@ -79,6 +85,7 @@ class UserAccount {
         'name': name,
         'email': email,
         'age': age,
+        if (birthDate.isNotEmpty) 'birthDate': birthDate,
         'gender': gender,
         'bloodGroup': bloodGroup,
         'address': address,
@@ -150,7 +157,43 @@ class AppStore {
   }
 
   // تەمەن: تەنها ژمارە لە نێوان ١ و ١٢٠
+  // ڕۆژی لەدایکبوون (YYYY-MM-DD) → تەمەن
+  static DateTime? parseBirthDate(String input) {
+    final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(normalizeDigits(input.trim()));
+    if (m == null) return null;
+    return DateTime(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!));
+  }
+
+  static int ageFromBirth(DateTime b, [DateTime? now]) {
+    final n = now ?? DateTime.now();
+    var a = n.year - b.year;
+    if (n.month < b.month || (n.month == b.month && n.day < b.day)) a--;
+    return a;
+  }
+
+  static String formatBirthDate(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  // هەڵبژاردنی ڕۆژی لەدایکبوون: سەرەتا ساڵ، پاشان مانگ و ڕۆژ
+  static Future<String?> pickBirthDate(BuildContext context, String current) async {
+    final now = DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: parseBirthDate(current) ?? DateTime(now.year - 30, 1, 1),
+      firstDate: DateTime(now.year - 120),
+      lastDate: now,
+      initialDatePickerMode: DatePickerMode.year,
+      helpText: tr('ڕۆژی لەدایکبوونت هەڵبژێرە'),
+    );
+    return d == null ? null : formatBirthDate(d);
+  }
+
   static int? parseAge(String input) {
+    final b = parseBirthDate(input);
+    if (b != null) {
+      final a = ageFromBirth(b);
+      return (a < 0 || a > 120) ? null : a;
+    }
     final n = int.tryParse(normalizePhone(input).replaceAll('+', ''));
     if (n == null || n < 1 || n > 120) return null;
     return n;
