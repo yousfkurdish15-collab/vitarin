@@ -485,32 +485,36 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
     );
   }
 
-  // بانەری سەرەوە (وەک دیزاینەکە): سەوزی کاڵی تێکەڵاو بە شەپۆل، ناو و دڵ
-  Widget _hero() => Container(
-        height: 165,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(28),
-          gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF19A7A6), Color(0xFF0B86A0), Color(0xFF6FD3CB)]),
-          boxShadow: const [BoxShadow(color: Color(0x400B7FA0), blurRadius: 20, offset: Offset(0, 9))],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          children: [
-            Positioned.fill(child: CustomPaint(painter: _HeroWaves())),
-            const PositionedDirectional(end: 4, top: 14, child: HeartArt(size: 118)),
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(22, 18, 160, 18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(acc.name, maxLines: 2, style: const TextStyle(color: Colors.white, fontSize: 24, height: 1.3, fontWeight: FontWeight.w800, shadows: [Shadow(color: Color(0x33000000), blurRadius: 6)])),
-                  const SizedBox(height: 10),
-                  Container(width: 56, height: 3, decoration: BoxDecoration(color: Colors.white70, borderRadius: BorderRadius.circular(2))),
-                ],
+  // بانەری سەرەوە: هەمان وێنەی دیزاینەکە (دڵ و ستێتۆسکۆپ)، ناوی نەخۆش لە شوێنی نووسینەکە
+  Widget _hero() => ClipRRect(
+        borderRadius: BorderRadius.circular(26),
+        child: AspectRatio(
+          aspectRatio: 1512 / 784,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset('assets/images/hero_banner.jpg', fit: BoxFit.cover),
+              Positioned(
+                left: 18,
+                top: 0,
+                bottom: 0,
+                width: MediaQuery.sizeOf(context).width * 0.46,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      acc.name,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white, fontSize: 24, height: 1.35, fontWeight: FontWeight.w900, shadows: [Shadow(color: Color(0x40004060), blurRadius: 8, offset: Offset(0, 2))]),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(width: 60, height: 2.5, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(2))),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
 
@@ -697,31 +701,3 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
   }
 }
 
-// شەپۆلی سپیی کاڵ لە ناو بانەرەکەدا
-class _HeroWaves extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size s) {
-    final p = Paint()..color = Colors.white.withValues(alpha: 0.14);
-    canvas.drawPath(
-      Path()
-        ..moveTo(0, s.height * 0.72)
-        ..quadraticBezierTo(s.width * 0.3, s.height * 0.52, s.width * 0.62, s.height * 0.80)
-        ..quadraticBezierTo(s.width * 0.85, s.height * 0.98, s.width, s.height * 0.78)
-        ..lineTo(s.width, s.height)
-        ..lineTo(0, s.height)
-        ..close(),
-      p,
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(0, s.height * 0.12)
-        ..quadraticBezierTo(s.width * 0.35, s.height * 0.32, s.width * 0.7, 0)
-        ..lineTo(0, 0)
-        ..close(),
-      p,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}

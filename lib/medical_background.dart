@@ -220,37 +220,7 @@ class _RegistrationPainter extends CustomPainter {
         ).createShader(Offset.zero & size),
     );
 
-    // ٢. تۆڕی شەشپاڵوی کاڵ لە سەرەوە (بە هێواشی دەخزێت و ڕووناک دەبێتەوە)
-    const r = 34.0;
-    final hw = math.sqrt(3) * r;
-    final drift = t * hw; // لە هەر خولێکدا یەک خانە دەخزێت، بۆیە بێ پچڕانە
-    final hexH = h * 0.34;
-    for (var row = 0; row * r * 1.5 < hexH + r; row++) {
-      final cy = row * r * 1.5;
-      final fade = (1 - cy / hexH).clamp(0.0, 1.0);
-      if (fade <= 0) continue;
-      final offset = (row.isOdd ? hw / 2 : 0) + drift;
-      for (var col = -2; col * hw < w + hw * 2; col++) {
-        final cx = col * hw + offset;
-        final shimmer = 0.5 + 0.5 * math.sin(a + col * 0.7 + row * 1.1);
-        final path = Path();
-        for (var k = 0; k < 6; k++) {
-          final ang = math.pi / 6 + k * math.pi / 3;
-          final p = Offset(cx + r * math.cos(ang), cy + r * math.sin(ang));
-          k == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
-        }
-        path.close();
-        canvas.drawPath(
-          path,
-          Paint()
-            ..color = const Color(0xFFB8CBD6)
-                .withValues(alpha: (0.25 + 0.25 * shimmer) * fade)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.2,
-        );
-      }
-    }
-
+    // (خانە شەشپاڵووەکان لابران بۆ ئەوەی پاشبنەماکە قەرەباڵغ نەبێت)
     // ٢-ب. شەپۆلی سەوز لە گۆشەی سەرەوەی چەپ + پەڵەی شینی کاڵ لە لای ڕاست (وەک دیزاینە نوێیەکە)
     final top = Path()
       ..moveTo(0, 0)

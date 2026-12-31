@@ -35,6 +35,7 @@ flutter:
     - assets/images/logo_leaves.png
     - assets/images/logo_word.png
     - assets/images/stethoscope.png
+    - assets/images/hero_banner.jpg
   # هەمان فۆنتی ئەپی ڤێرتێکس (OFL)
   fonts:
     - family: Manrope

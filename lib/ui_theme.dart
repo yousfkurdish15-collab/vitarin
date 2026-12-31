@@ -368,7 +368,7 @@ class VAppBar extends StatelessWidget implements PreferredSizeWidget {
         actionsIconTheme: const IconThemeData(color: VC.teal),
         foregroundColor: gradient ? Colors.white : foregroundColor,
         flexibleSpace: gradient
-            ? const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF0B7FA0), Color(0xFF14A3A0)])), child: SizedBox.expand())
+            ? const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF018EBC), Color(0xFF05AED3)])), child: SizedBox.expand())
             : (wave ? const WaveHeader() : null),
       ),
     );
@@ -501,85 +501,6 @@ class VPrimaryButton extends StatelessWidget {
           ),
         ),
       );
-}
-
-// وێنەی دڵ: دڵێکی سەوزی تێکەڵاو + هێڵی لێدانی دڵ + ستێتۆسکۆپ (بۆ بانەری سەرەوە)
-class HeartArt extends StatelessWidget {
-  final double size;
-  const HeartArt({super.key, this.size = 130});
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        width: size * 1.25,
-        height: size,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fill(child: CustomPaint(painter: _HeartPainter())),
-            PositionedDirectional(
-              start: -size * 0.12,
-              bottom: -size * 0.12,
-              width: size * 0.62,
-              child: Image.asset('assets/images/stethoscope.png', errorBuilder: (_, __, ___) => const SizedBox()),
-            ),
-          ],
-        ),
-      );
-}
-
-class _HeartPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size s) {
-    final w = s.height * 1.05, h = s.height;
-    final ox = (s.width - w) / 2;
-    Path heart(double inset) {
-      final x0 = ox + inset, y0 = inset, ww = w - inset * 2, hh = h - inset * 2;
-      return Path()
-        ..moveTo(x0 + ww / 2, y0 + hh * 0.98)
-        ..cubicTo(x0 - ww * 0.05, y0 + hh * 0.62, x0 + ww * 0.02, y0 + hh * 0.02, x0 + ww * 0.28, y0 + hh * 0.04)
-        ..cubicTo(x0 + ww * 0.40, y0 + hh * 0.05, x0 + ww * 0.48, y0 + hh * 0.14, x0 + ww / 2, y0 + hh * 0.22)
-        ..cubicTo(x0 + ww * 0.52, y0 + hh * 0.14, x0 + ww * 0.60, y0 + hh * 0.05, x0 + ww * 0.72, y0 + hh * 0.04)
-        ..cubicTo(x0 + ww * 0.98, y0 + hh * 0.02, x0 + ww * 1.05, y0 + hh * 0.62, x0 + ww / 2, y0 + hh * 0.98)
-        ..close();
-    }
-
-    canvas.drawShadow(heart(0), const Color(0xFF0B5F6E), 10, false);
-    canvas.drawPath(
-      heart(0),
-      Paint()
-        ..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF3FD0C0), Color(0xFF0E8C95), Color(0xFF0B5F7A)])
-            .createShader(Rect.fromLTWH(ox, 0, w, h)),
-    );
-    // لمعە
-    canvas.drawPath(
-      heart(h * 0.08),
-      Paint()
-        ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.center, colors: [Colors.white.withValues(alpha: 0.45), Colors.white.withValues(alpha: 0)])
-            .createShader(Rect.fromLTWH(ox, 0, w, h * 0.6)),
-    );
-    // هێڵی لێدانی دڵ
-    final y = h * 0.48;
-    final ecg = Path()
-      ..moveTo(ox - w * 0.12, y)
-      ..lineTo(ox + w * 0.30, y)
-      ..lineTo(ox + w * 0.38, y - h * 0.10)
-      ..lineTo(ox + w * 0.46, y + h * 0.18)
-      ..lineTo(ox + w * 0.56, y - h * 0.30)
-      ..lineTo(ox + w * 0.64, y + h * 0.06)
-      ..lineTo(ox + w * 0.70, y)
-      ..lineTo(ox + w * 1.12, y);
-    canvas.drawPath(
-      ecg,
-      Paint()
-        ..color = Colors.white
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = h * 0.05
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 // کارتی بچووکی سپی بە ئایکۆنی ڕەنگ تێر و ناو (ڕیزی بەشەکان لە دیزاینەکەدا)
