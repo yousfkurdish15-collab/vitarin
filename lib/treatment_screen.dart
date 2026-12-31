@@ -10,6 +10,7 @@ import 'location_helper.dart';
 import 'emergency_screens.dart';
 import 'patient_extras.dart';
 import 'tr.dart';
+import 'request_time.dart';
 import 'contact_screens.dart';
 import 'notifications_screen.dart';
 import 'case_detail_screen.dart' show CaseViewer;
@@ -76,19 +77,6 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), backgroundColor: color));
   }
 
-  Future<void> _pickDate() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _date ?? now,
-      firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: now.add(const Duration(days: 60)),
-    );
-    if (picked != null) setState(() => _date = picked);
-  }
-
-  String _hourLabel(int h) => '${h.toString().padLeft(2, '0')}:00';
-  dynamic _dateTs() => _date == null ? null : AppStore.timestampOf(_date!);
 
   List<Map<String, dynamic>> get _membersOfRelation => _family.where((m) => m['relation'] == _relation).toList();
 
@@ -156,7 +144,7 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
       _date = null;
       _hour = null;
     });
-    _snack(tr('هەمان داواکاری هەڵبژێردرا؛ ڕۆژ و کات دیاری بکە و بینێرە.'), _teal);
+    _snack(tr('هەمان داواکاری هەڵبژێردرا؛ ناردنی داواکاری دابگرە.'), _teal);
   }
 
   // ---------------------------------------------------------------- ناردن
@@ -170,10 +158,6 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
     }
     if (isLab && _selectedTests.isEmpty) {
       _snack(AppLocalization.get('select_test_error'), VC.orange);
-      return;
-    }
-    if (_date == null || _hour == null) {
-      _snack(AppLocalization.get('select_date_time_error'), VC.orange);
       return;
     }
     if (_relation != 'self') {
@@ -194,6 +178,9 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
     final addressCtrl = TextEditingController(text: location.split('\nGPS:').first);
     String gps = RegExp(r'GPS: (.+)$').firstMatch(location)?.group(1) ?? '';
     bool saveLocation = true;
+    // ڕۆژ و کات لە پەنجەرەی دڵنیاییدا هەڵدەبژێردرێن (لانیکەم یەک کاتژمێر دوای ئێستا)
+    DateTime? pickDay = isValidRequestTime(_date, _hour) ? _date : (requestDays().isEmpty ? null : requestDays().first);
+    int? pickHour = isValidRequestTime(_date, _hour) ? _hour : null;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -213,8 +200,11 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
                   for (final t in _selectedTests) Text('🧪 $t')
                 else
                   for (final t in items) Text('• ${t.name(lang)}'),
-                const SizedBox(height: 8),
-                Text('${AppLocalization.get('requested_time_label')}: ${AppStore.formatDay(_dateTs())} · ${_hourLabel(_hour!)}'),
+                const Divider(height: 22),
+                RequestTimePicker(day: pickDay, hour: pickHour, onChanged: (d, h) => setD(() {
+                      pickDay = d;
+                      pickHour = h;
+                    })),
                 const Divider(height: 22),
                 Text(tr('📍 شوێنی نەخۆش'), style: const TextStyle(fontWeight: FontWeight.bold, color: _teal)),
                 const SizedBox(height: 6),
@@ -249,6 +239,10 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: _teal),
               onPressed: () {
+                if (!isValidRequestTime(pickDay, pickHour)) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalization.get('select_date_time_error'))));
+                  return;
+                }
                 if (gps.isEmpty && addressCtrl.text.trim().isEmpty) {
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('تکایە شوێن دیاری بکە'))));
                   return;
@@ -262,6 +256,8 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    _date = pickDay;
+    _hour = pickHour;
     final finalLocation = '${addressCtrl.text.trim()}${gps.isNotEmpty ? '\nGPS: $gps' : ''}'.trim();
 
     setState(() => _busy = true);
@@ -536,9 +532,9 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
           const SizedBox(width: 10),
           Expanded(
             child: VTile(
-              icon: Icons.forum,
+              icon: Icons.rate_review,
               color: VC.green,
-              label: tr('نامەکان'),
+              label: tr('ڕەخنە و پێشنیار'),
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ContactManagerScreen(account: acc))),
             ),
           ),
@@ -639,50 +635,10 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
                   ] else
                     _labList(),
                   const SizedBox(height: 10),
-                  Text(AppLocalization.get('requested_time_label'), style: const TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _pickDate,
-                          icon: const Icon(Icons.calendar_today, color: _teal),
-                          label: Text(_date == null ? AppLocalization.get('pick_day') : AppStore.formatDay(_dateTs())),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: DropdownButtonFormField<int>(
-                          value: _hour,
-                          isExpanded: true,
-                          decoration: InputDecoration(
-                            labelText: AppLocalization.get('pick_hour'),
-                            border: const OutlineInputBorder(),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                          ),
-                          items: [
-                            for (var h = 7; h <= 23; h++) DropdownMenuItem(value: h, child: Text(_hourLabel(h))),
-                          ],
-                          onChanged: (v) => setState(() => _hour = v),
-                        ),
-                      ),
-                    ],
-                  ),
                   const SizedBox(height: 18),
-                  SizedBox(
-                    height: 50,
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _teal,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      onPressed: _busy ? null : _send,
-                      icon: const Icon(Icons.send, color: Colors.white),
-                      label: Text(
-                        '${tr('ناردنی داواکاری')}${count == 0 ? '' : ' ($count)'}',
-                        style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
-                      ),
-                    ),
+                  VPrimaryButton(
+                    onPressed: _busy ? null : _send,
+                    label: Text('${tr('ناردنی داواکاری')}${count == 0 ? '' : ' ($count)'}'),
                   ),
                 ],
               );

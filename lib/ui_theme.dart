@@ -528,7 +528,7 @@ class VTile extends StatelessWidget {
             children: [
               sIcon(icon, color, 40),
               const SizedBox(height: 8),
-              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: VC.ink)),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: VC.ink))),
             ],
           ),
         ),

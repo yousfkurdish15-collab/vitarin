@@ -4,6 +4,7 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'request_time.dart';
 import 'ui_theme.dart';
 import 'main.dart';
 import 'app_store.dart';
@@ -56,30 +57,10 @@ class _PatientCasesScreenState extends State<PatientCasesScreen> {
   }
 
   Future<void> _changeTime(String id, Map<String, dynamic> c) async {
-    final now = DateTime.now();
-    final d = await showDatePicker(context: context, initialDate: now, firstDate: DateTime(now.year, now.month, now.day), lastDate: now.add(const Duration(days: 60)));
-    if (d == null || !mounted) return;
-    final h = await showDialog<int>(
-      context: context,
-      builder: (dc) => SimpleDialog(
-        title: Text(AppLocalization.get('pick_hour')),
-        children: [
-          SizedBox(
-            width: 300,
-            height: 320,
-            child: GridView.count(
-              crossAxisCount: 4,
-              padding: const EdgeInsets.all(8),
-              children: [
-                for (var x = 7; x <= 23; x++)
-                  TextButton(onPressed: () => Navigator.pop(dc, x), child: Text('${x.toString().padLeft(2, '0')}:00')),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-    if (h == null) return;
+    final rd = c['requestedDate'];
+    final picked = await pickRequestTime(context, day: rd is Timestamp ? rd.toDate() : null, hour: (c['requestedHour'] as num?)?.toInt());
+    if (picked == null || !mounted) return;
+    final (d, h) = picked;
     try {
       await FirebaseService.changeMyRequestTime(id, (c['patientName'] ?? '').toString(), d, h);
       if (mounted) _snack(tr('کاتەکە گۆڕدرا ✓'), VC.green);

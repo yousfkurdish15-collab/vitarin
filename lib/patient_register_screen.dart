@@ -166,10 +166,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
     setState(() => _isLocating = false);
     if (position == null) return;
     final coords = 'GPS: ${formatPosition(position)}';
-    final manual = _addressController.text.trim();
-    setState(() {
-      _addressController.text = manual.isEmpty ? coords : '$manual | $coords';
-    });
+    setState(() => _addressController.text = coords);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(AppLocalization.get('gps_got')), backgroundColor: VC.green),
     );
@@ -487,8 +484,12 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
               const SizedBox(height: 12),
 
               // لۆکەیشن
+              // بێ نووسین: دەست لێدان ڕاستەوخۆ شوێنی GPS وەردەگرێت
               TextFormField(
                 controller: _addressController,
+                readOnly: true,
+                onTap: _isLocating ? null : _fillGpsLocation,
+                textDirection: TextDirection.ltr,
                 decoration: InputDecoration(
                   prefixIcon: vIcon(Icons.location_on_outlined, VC.teal, size: 34),
                   suffixIcon: IconButton(
@@ -498,7 +499,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
                     onPressed: _isLocating ? null : _fillGpsLocation,
                     tooltip: getLocalizedText('gps_tooltip'),
                   ),
-                  labelText: getLocalizedText('address_label'),
+                  labelText: getLocalizedText('gps_tooltip'),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 validator: (value) {
