@@ -35,3 +35,17 @@ flutter:
     - assets/images/logo_leaves.png
     - assets/images/logo_word.png
     - assets/images/stethoscope.png
+  # هەمان فۆنتی ئەپی ڤێرتێکس (OFL)
+  fonts:
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope-Regular.ttf
+        - asset: assets/fonts/Manrope-Bold.ttf
+          weight: 700
+    - family: NotoSansArabic
+      fonts:
+        - asset: assets/fonts/NotoSansArabic-Regular.ttf
+        - asset: assets/fonts/NotoSansArabic-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/NotoSansArabic-Bold.ttf
+          weight: 700

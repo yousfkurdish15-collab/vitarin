@@ -814,6 +814,9 @@ class MyApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         title: 'Vitarin',
         theme: ThemeData(
+          // هەمان فۆنتی ئەپی ڤێرتێکس: Manrope (لاتینی و ژمارە) + Noto Sans Arabic (کوردی و عەرەبی)
+          fontFamily: 'Manrope',
+          fontFamilyFallback: const ['NotoSansArabic'],
           colorSchemeSeed: const Color(0xFF2C7A7B),
           useMaterial3: true,
           // نووسین و ئایکۆنی سپی لەسەر هەموو AppBar ـە سەوزەکان
@@ -901,7 +904,7 @@ class _HomeScreenState extends State<HomeScreen> {
               // دوگمەی خۆتۆمارکردنی نەخۆش
               SizedBox(
                 width: double.infinity,
-                height: 50,
+                height: 60,
                 child: ElevatedButton(
                   onPressed: () {
                     Navigator.push(
@@ -917,19 +920,21 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF2C7A7B),
+                    elevation: 4,
+                    shadowColor: const Color(0x552C7A7B),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.person_add_alt_1, color: Colors.white),
-                      const SizedBox(width: 8),
+                      const Icon(Icons.person_add_alt_1, color: Colors.white, size: 26),
+                      const SizedBox(width: 10),
                       Text(
                         AppLocalization.get('patient_reg'),
                         style: const TextStyle(
-                          fontSize: 15,
+                          fontSize: 18,
                           fontWeight: FontWeight.bold,
                           color: Colors.white,
                         ),
@@ -940,10 +945,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 15),
 
-              // دوگمەی خۆتۆمارکردنی ستافی تەندروستی
+              // دوگمەی خۆتۆمارکردنی ستافی تەندروستی (بچووک؛ نەخۆش دوگمە سەرەکییەکەیە)
               SizedBox(
-                width: double.infinity,
-                height: 50,
+                height: 36,
                 child: OutlinedButton(
                   onPressed: () {
                     Navigator.push(
@@ -958,20 +962,23 @@ class _HomeScreenState extends State<HomeScreen> {
                     });
                   },
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFF2C7A7B)),
+                    side: const BorderSide(color: Color(0x992C7A7B)),
+                    backgroundColor: Colors.white.withValues(alpha: 0.7),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(20),
                     ),
                   ),
                   child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.medical_services_outlined, color: Color(0xFF2C7A7B)),
-                      const SizedBox(width: 8),
+                      const Icon(Icons.medical_services_outlined, color: Color(0xFF2C7A7B), size: 16),
+                      const SizedBox(width: 6),
                       Text(
                         AppLocalization.get('staff_reg'),
                         style: const TextStyle(
-                          fontSize: 15,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: Color(0xFF2C7A7B),
                         ),
