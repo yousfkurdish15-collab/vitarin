@@ -47,6 +47,19 @@
       setTimeout(function () { s.remove(); }, 400);
     });
   </script>
+  <script type="module">
+    // Push بۆ بەڕێوەبەر (تەنها کاتێک ئەپەکە بانگی دەکات)
+    window.vitarinPushToken = async (vapidKey) => {
+      if (!('serviceWorker' in navigator) || !('Notification' in window)) return null;
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') return null;
+      const { initializeApp } = await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js');
+      const { getMessaging, getToken } = await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-messaging.js');
+      const app = initializeApp({ apiKey: "AIzaSyD3Cn2q0IbeemP0nGvWV9CeM-Zmac1tcr0", projectId: "vitarin", messagingSenderId: "354170677354", appId: "1:354170677354:web:8cc5605a8803b113774213" }, 'vitarinPush');
+      const reg = await navigator.serviceWorker.register('firebase-messaging-sw.js');
+      return await getToken(getMessaging(app), { vapidKey, serviceWorkerRegistration: reg });
+    };
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

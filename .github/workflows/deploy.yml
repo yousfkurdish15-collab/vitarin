@@ -109,3 +109,31 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Push بۆ بەڕێوەبەر: ناردنی Cloud Function بۆ Firebase (پێویستی بە Blaze و نهێنیی FIREBASE_SERVICE_ACCOUNT هەیە).
+  # تەنها کاتێک فۆڵدەری functions گۆڕابێت (یان بە دەست کار پێبکرێت)، بۆ ئەوەی تێچوو نەبێت.
+  functions:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: check
+        run: |
+          if [ -z "$SA" ]; then echo "No FIREBASE_SERVICE_ACCOUNT secret: skipping"; echo "go=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || git diff --name-only HEAD~1 HEAD | grep -qE '^(functions/|firebase.json)'; then echo "go=yes" >> "$GITHUB_OUTPUT"; else echo "go=no" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.check.outputs.go == 'yes'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: steps.check.outputs.go == 'yes'
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          (cd functions && npm install --omit=dev --no-audit --no-fund)
+          npx --yes firebase-tools@latest deploy --only functions --project vitarin --non-interactive --force
+          rm -f "$RUNNER_TEMP/sa.json"

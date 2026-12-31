@@ -12,7 +12,7 @@ python3 tools/make_options.py firebase-config.txt app/lib/firebase_options.dart
 M=app/android/app/src/main/AndroidManifest.xml
 # ناوی ئەپ و دەسەڵاتەکان: ئینتەرنێت، شوێن (GPS)، مایکرۆفۆن (دەنگ)، کامێرا
 sed -i 's#android:label="vitarin"#android:label="Vitarin"#' "$M"
-sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <application#' "$M"
+sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application#' "$M"
 # url_launcher: کردنەوەی لینک (دابەزاندنی وەشانی نوێ، Google Maps، تەلەفۆن)
 sed -i 's#</manifest>#    <queries>\n        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>\n        <intent><action android:name="android.intent.action.DIAL"/><data android:scheme="tel"/></intent>\n    </queries>\n</manifest>#' "$M"
 # Firebase پێویستی بە ئەندرۆیدی ٦ (API 23) یان نوێترە

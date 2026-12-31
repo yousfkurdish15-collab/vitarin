@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'ui_theme.dart';
+import 'push_service.dart';
 
 import 'admin_screens.dart';
 import 'admin_service.dart';
@@ -145,6 +146,7 @@ class ManagerDashboardScreen extends StatelessWidget {
       _swept = true;
       FirebaseService.sweepExpiredVisits();
       FirebaseService.freeOldDeletedPhones();
+      PushService.registerManager(); // Push بۆ مۆبایلی بەڕێوەبەر
     }
     final wide = MediaQuery.sizeOf(context).width >= 700;
     final icons = <Widget>[
