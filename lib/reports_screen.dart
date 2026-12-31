@@ -4,6 +4,7 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'app_store.dart';
 import 'case_detail_screen.dart';
 import 'firebase_service.dart';
@@ -12,7 +13,7 @@ import 'tr.dart';
 import 'manager_delete.dart';
 import 'manager_edit.dart';
 
-const Color _teal = Color(0xFF2C7A7B);
+const Color _teal = VC.teal;
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
@@ -51,8 +52,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
               children: [
                 Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: color)),
                 const SizedBox(height: 4),
-                Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                if (onTap != null) const Icon(Icons.touch_app, size: 14, color: Colors.grey),
+                Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: VC.muted)),
+                if (onTap != null) const Icon(Icons.touch_app, size: 14, color: VC.muted),
               ],
             ),
           ),
@@ -68,7 +69,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             children: [
               Text(title, style: const TextStyle(fontWeight: FontWeight.bold, color: _teal)),
               const SizedBox(height: 6),
-              if (rows.isEmpty) const Text('-', style: TextStyle(color: Colors.grey)),
+              if (rows.isEmpty) const Text('-', style: TextStyle(color: VC.muted)),
               for (final e in rows.entries)
                 InkWell(
                   onTap: onTap == null ? null : () => onTap(e.key),
@@ -77,7 +78,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     child: Row(children: [
                       Expanded(child: Text(e.key)),
                       Text(e.value, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      if (onTap != null) const Icon(Icons.chevron_left, size: 18, color: Colors.grey),
+                      if (onTap != null) const Icon(Icons.chevron_left, size: 18, color: VC.muted),
                     ]),
                   ),
                 ),
@@ -89,9 +90,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: VC.bg,
       appBar: AppBar(
-        backgroundColor: _teal,
         title: Text(tr('ڕاپۆرتەکان')),
         centerTitle: true,
         actions: [
@@ -171,15 +171,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   children: [
                     Row(children: [
                       _stat(tr('داواکاری'), '${cases.length}', _teal, onTap: () => _open(tr('داواکاری'), caseDocs)),
-                      _stat(tr('داخراو'), '${byStatus[CaseStatus.closed] ?? 0}', Colors.green,
+                      _stat(tr('داخراو'), '${byStatus[CaseStatus.closed] ?? 0}', VC.green,
                           onTap: () => _open(tr('داخراو'), where((c) => c['status'] == CaseStatus.closed))),
-                      _stat(tr('چاوەڕوان'), '${byStatus[CaseStatus.newCase] ?? 0}', Colors.orange,
+                      _stat(tr('چاوەڕوان'), '${byStatus[CaseStatus.newCase] ?? 0}', VC.orange,
                           onTap: () => _open(tr('چاوەڕوان'), where((c) => (c['status'] ?? CaseStatus.newCase) == CaseStatus.newCase))),
                     ]),
                     Row(children: [
-                      _stat(tr('کۆی گشتی (دینار)'), total.toStringAsFixed(0), Colors.blueGrey),
-                      _stat(tr('وەرگیراو (دینار)'), received.toStringAsFixed(0), Colors.green),
-                      _stat(tr('تاقیگە (ماوە)'), '$labPending / $lab', Colors.purple,
+                      _stat(tr('کۆی گشتی (دینار)'), total.toStringAsFixed(0), VC.slate),
+                      _stat(tr('وەرگیراو (دینار)'), received.toStringAsFixed(0), VC.green),
+                      _stat(tr('تاقیگە (ماوە)'), '$labPending / $lab', VC.purple,
                           onTap: () => _open(tr('تاقیگە'), where((c) => c['type'] == 'lab'))),
                     ]),
                     _table(tr('دۆخی فایلەکان'), {
@@ -215,7 +215,7 @@ class AuditLogScreen extends StatelessWidget {
           if (snap.hasError) return Center(child: Text(tr('هەڵە: {0}', [snap.error])));
           if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: _teal));
           final docs = snap.data!.docs;
-          if (docs.isEmpty) return Center(child: Text(tr('هیچ کارێک تۆمار نەکراوە'), style: TextStyle(color: Colors.grey)));
+          if (docs.isEmpty) return Center(child: Text(tr('هیچ کارێک تۆمار نەکراوە'), style: TextStyle(color: VC.muted)));
           return ListView.builder(
             padding: const EdgeInsets.all(10),
             itemCount: docs.length,
@@ -268,15 +268,11 @@ class AuditLogScreen extends StatelessWidget {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F9FA),
+        backgroundColor: VC.bg,
         appBar: AppBar(
-          backgroundColor: _teal,
           title: Text(tr('تۆماری کارەکان')),
           centerTitle: true,
           bottom: TabBar(
-            indicatorColor: Colors.white,
-            labelColor: Colors.white,
-            unselectedLabelColor: Colors.white70,
             tabs: [Tab(text: tr('هەموو کارەکان (کێ چی کرد)')), Tab(text: tr('کردارەکانی بەڕێوەبەر'))],
           ),
         ),
@@ -312,10 +308,10 @@ class _ReportCasesScreenState extends State<ReportCasesScreen> {
   Widget build(BuildContext context) {
     final list = _docs.where((d) => !_gone.contains(d.id)).toList();
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(backgroundColor: _teal, title: Text('${widget.title} (${list.length})'), centerTitle: true),
+      backgroundColor: VC.bg,
+      appBar: AppBar(title: Text('${widget.title} (${list.length})'), centerTitle: true),
       body: list.isEmpty
-          ? Center(child: Text(tr('هیچ فایلێک نییە'), style: const TextStyle(color: Colors.grey)))
+          ? Center(child: Text(tr('هیچ فایلێک نییە'), style: const TextStyle(color: VC.muted)))
           : ListView(padding: const EdgeInsets.all(10), children: [
               for (final d in list)
                 Card(
@@ -332,7 +328,7 @@ class _ReportCasesScreenState extends State<ReportCasesScreen> {
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                       ManagerEditButton(ref: FirebaseService.cases.doc(d.id), what: 'فایل'),
                       IconButton(
-                      icon: const Icon(Icons.delete_forever, color: Colors.red),
+                      icon: const Icon(Icons.delete_forever, color: VC.red),
                       tooltip: tr('سڕینەوە'),
                       onPressed: () async {
                         final name = (d.data()['patientName'] ?? '').toString();
@@ -341,7 +337,7 @@ class _ReportCasesScreenState extends State<ReportCasesScreen> {
                           await FirebaseService.deleteCaseCompletely(d.id, name);
                           setState(() => _gone.add(d.id));
                         } catch (e) {
-                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: VC.red));
                         }
                       },
                     ),

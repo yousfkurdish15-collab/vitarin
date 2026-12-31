@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -813,15 +814,8 @@ class MyApp extends StatelessWidget {
       builder: (context, lang, _) => MaterialApp(
         debugShowCheckedModeBanner: false,
         title: 'Vitarin',
-        theme: ThemeData(
-          // هەمان فۆنتی ئەپی ڤێرتێکس: Manrope (لاتینی و ژمارە) + Noto Sans Arabic (کوردی و عەرەبی)
-          fontFamily: 'Manrope',
-          fontFamilyFallback: const ['NotoSansArabic'],
-          colorSchemeSeed: const Color(0xFF2C7A7B),
-          useMaterial3: true,
-          // نووسین و ئایکۆنی سپی لەسەر هەموو AppBar ـە سەوزەکان
-          appBarTheme: const AppBarTheme(foregroundColor: Colors.white),
-        ),
+        // سیستەمی دیزاینی ڤیتارین (ui_theme.dart): فۆنتی ڤێرتێکس، کارتی سپی، ڕەنگی گونجاو
+        theme: vitarinTheme(),
         home: const SplashScreen(),
         // کوردی و عەرەبی لە ڕاستەوە بۆ چەپ، ئینگلیزی لە چەپەوە بۆ ڕاست - بۆ هەموو شاشە و دیالۆگەکان
         builder: (context, child) => Directionality(
@@ -875,10 +869,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: VC.bg,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
       ),
       extendBodyBehindAppBar: true,
       body: Stack(
@@ -897,7 +889,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 height: 180,
                 fit: BoxFit.contain,
                 errorBuilder: (context, error, stack) =>
-                    const Icon(Icons.local_hospital, size: 70, color: Color(0xFF2C7A7B)),
+                    const Icon(Icons.local_hospital, size: 70, color: VC.teal),
               ),
               const SizedBox(height: 40),
               
@@ -919,7 +911,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     });
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2C7A7B),
+                    backgroundColor: VC.teal,
                     elevation: 4,
                     shadowColor: const Color(0x552C7A7B),
                     shape: RoundedRectangleBorder(
@@ -973,14 +965,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.medical_services_outlined, color: Color(0xFF2C7A7B), size: 16),
+                      const Icon(Icons.medical_services_outlined, color: VC.teal, size: 16),
                       const SizedBox(width: 6),
                       Text(
                         AppLocalization.get('staff_reg'),
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF2C7A7B),
+                          color: VC.teal,
                         ),
                       ),
                     ],
@@ -1003,7 +995,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
                 child: Text(
                   AppLocalization.get('login_text'),
-                  style: const TextStyle(color: Colors.black, fontSize: 13),
+                  style: const TextStyle(color: VC.ink, fontSize: 13),
                 ),
               ),
               const SizedBox(height: 20),
@@ -1019,12 +1011,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.language, color: Color(0xFF2C7A7B), size: 22),
+                  const Icon(Icons.language, color: VC.teal, size: 22),
                   const SizedBox(width: 8),
                   DropdownButton<String>(
                     value: AppLocalization.currentLang,
                     underline: const SizedBox(),
-                    icon: const Icon(Icons.arrow_drop_down, color: Color(0xFF2C7A7B)),
+                    icon: const Icon(Icons.arrow_drop_down, color: VC.teal),
                     items: const [
                       DropdownMenuItem(value: 'ku', child: Text('کوردی (Kurdish)')),
                       DropdownMenuItem(value: 'ar', child: Text('العربية (Arabic)')),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'package:geolocator/geolocator.dart';
 import 'main.dart';
 
@@ -9,7 +10,7 @@ Future<Position?> getCurrentPositionOrShowError(BuildContext context) async {
   void showError(String text) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text), backgroundColor: Colors.red),
+      SnackBar(content: Text(text), backgroundColor: VC.red),
     );
   }
 

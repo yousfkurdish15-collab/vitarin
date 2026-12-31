@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'package:image_picker/image_picker.dart';
 import 'main.dart';
 import 'app_store.dart';
@@ -30,7 +31,7 @@ class _FileScreenState extends State<FileScreen> {
   // stream لە کاتی کردنەوەی فایلەکاندا دروست دەکرێت، نەک لە هەر build ـێکدا
   Stream<QuerySnapshot<Map<String, dynamic>>>? _filesStream;
 
-  void _snack(String text, {Color color = Colors.red}) {
+  void _snack(String text, {Color color = VC.red}) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), backgroundColor: color));
   }
 
@@ -83,7 +84,7 @@ class _FileScreenState extends State<FileScreen> {
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(AppLocalization.get('files_password_hint'), style: const TextStyle(fontSize: 13, color: Colors.grey)),
+                Text(AppLocalization.get('files_password_hint'), style: const TextStyle(fontSize: 13, color: VC.muted)),
                 const SizedBox(height: 15),
                 TextField(
                   controller: controller,
@@ -91,23 +92,23 @@ class _FileScreenState extends State<FileScreen> {
                   decoration: InputDecoration(
                     labelText: AppLocalization.get('password_label'),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                    prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF2C7A7B)),
+                    prefixIcon: const Icon(Icons.lock_outline, color: VC.teal),
                   ),
                   onSubmitted: (_) => checking ? null : check(),
                 ),
                 if (error != null) ...[
                   const SizedBox(height: 8),
-                  Text(error!, style: const TextStyle(color: Colors.red)),
+                  Text(error!, style: const TextStyle(color: VC.red)),
                 ],
               ],
             ),
             actions: [
               TextButton(
                 onPressed: checking ? null : () => Navigator.pop(dialogContext),
-                child: Text(AppLocalization.get('cancel'), style: const TextStyle(color: Colors.grey)),
+                child: Text(AppLocalization.get('cancel'), style: const TextStyle(color: VC.muted)),
               ),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),
+                style: ElevatedButton.styleFrom(backgroundColor: VC.teal),
                 onPressed: checking ? null : check,
                 child: checking
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
@@ -166,7 +167,7 @@ class _FileScreenState extends State<FileScreen> {
                             avatar: Icon(fileKindIcon(e.key), size: 18),
                             label: Text(e.value),
                             selected: kind == e.key,
-                            selectedColor: const Color(0xFFB2F5EA),
+                            selectedColor: VC.tealSoft,
                             onSelected: saving ? null : (_) => setStateDialog(() => kind = e.key),
                           ),
                       ],
@@ -197,7 +198,7 @@ class _FileScreenState extends State<FileScreen> {
                       children: [
                         for (final source in [ImageSource.camera, ImageSource.gallery])
                           ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),
+                            style: ElevatedButton.styleFrom(backgroundColor: VC.teal),
                             onPressed: saving
                                 ? null
                                 : () async {
@@ -231,10 +232,10 @@ class _FileScreenState extends State<FileScreen> {
               actions: [
                 TextButton(
                   onPressed: saving ? null : () => Navigator.pop(dialogContext),
-                  child: Text(AppLocalization.get('cancel'), style: const TextStyle(color: Colors.grey)),
+                  child: Text(AppLocalization.get('cancel'), style: const TextStyle(color: VC.muted)),
                 ),
                 ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),
+                  style: ElevatedButton.styleFrom(backgroundColor: VC.teal),
                   onPressed: saving ? null : save,
                   child: saving
                       ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
@@ -261,7 +262,7 @@ class _FileScreenState extends State<FileScreen> {
             child: Text(AppLocalization.get('cancel')),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(backgroundColor: VC.red),
             onPressed: () async {
               Navigator.pop(dialogContext);
               try {
@@ -280,7 +281,6 @@ class _FileScreenState extends State<FileScreen> {
   @override
   Widget build(BuildContext context) {
     final appBar = AppBar(
-      backgroundColor: const Color(0xFF2C7A7B),
       title: Text(tr('ڕەچەتە و فەحسەکانی خۆم')),
       centerTitle: true,
       actions: _isAuthenticated
@@ -296,7 +296,7 @@ class _FileScreenState extends State<FileScreen> {
 
     if (!_isAuthenticated) {
       return Scaffold(
-        backgroundColor: const Color(0xFFF8F9FA),
+        backgroundColor: VC.bg,
         appBar: appBar,
         body: Center(
           child: Padding(
@@ -304,7 +304,7 @@ class _FileScreenState extends State<FileScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.lock_rounded, size: 70, color: Color(0xFF2C7A7B)),
+                const Icon(Icons.lock_rounded, size: 70, color: VC.teal),
                 const SizedBox(height: 20),
                 Text(
                   AppLocalization.get('enter_password_prompt'),
@@ -314,7 +314,7 @@ class _FileScreenState extends State<FileScreen> {
                 const SizedBox(height: 20),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2C7A7B),
+                    backgroundColor: VC.teal,
                     minimumSize: const Size(200, 45),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
@@ -330,7 +330,7 @@ class _FileScreenState extends State<FileScreen> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: VC.bg,
       appBar: appBar,
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _filesStream,
@@ -339,7 +339,7 @@ class _FileScreenState extends State<FileScreen> {
             return Center(child: Text('${AppLocalization.get('generic_error')}\n${snapshot.error}', textAlign: TextAlign.center));
           }
           if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator(color: Color(0xFF2C7A7B)));
+            return const Center(child: CircularProgressIndicator(color: VC.teal));
           }
           // نوێترین لە سەرەوە (ڕیزکردن لێرە دەکرێت بۆ ئەوەی index ـی تایبەت لە Firestore پێویست نەبێت)
           final docs = snapshot.data!.docs.where((d) => d.data()['hiddenByPatient'] != true).toList()
@@ -362,9 +362,9 @@ class _FileScreenState extends State<FileScreen> {
                       ? Padding(
                           padding: const EdgeInsets.symmetric(vertical: 30),
                           child: Text(tr('هێشتا هیچت دانەناوە. بە دوگمەی + لە سەرەوە وێنەی ڕەچەتە یان ئەنجامی فەحس زیاد بکە.'),
-                              textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, fontSize: 15)),
+                              textAlign: TextAlign.center, style: const TextStyle(color: VC.muted, fontSize: 15)),
                         )
-                      : Text(tr('ئەوەی خۆت داتناوە'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF2C7A7B))),
+                      : Text(tr('ئەوەی خۆت داتناوە'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: VC.teal)),
                 );
               }
               final index = i - 2;
@@ -385,16 +385,16 @@ class _FileScreenState extends State<FileScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Icon(fileKindIcon(kind), color: const Color(0xFF2C7A7B)),
+                          Icon(fileKindIcon(kind), color: VC.teal),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               "${fileKinds[kind] ?? fileKinds['note']} · ${AppStore.formatTimestamp(data['createdAt'])}",
-                              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey[700], fontSize: 13),
+                              style: TextStyle(fontWeight: FontWeight.bold, color: VC.slate, fontSize: 13),
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.delete, color: Colors.red),
+                            icon: const Icon(Icons.delete, color: VC.red),
                             onPressed: () => _hideFile(docs[index].id),
                           ),
                         ],

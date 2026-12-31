@@ -16,6 +16,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'package:image_picker/image_picker.dart';
 import 'app_store.dart';
 import 'catalog.dart';
@@ -29,7 +30,7 @@ import 'resident_screens.dart';
 import 'accounts_service.dart';
 import 'lab_screens.dart';
 
-Color _teal = Color(0xFF2C7A7B);
+Color _teal = VC.teal;
 
 class VisitWorkScreen extends StatefulWidget {
   final String caseId;
@@ -219,7 +220,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(color: Colors.orange.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: VC.orange.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(tr('📍 شوێن (GPS) نەبوو، دووری ڕێگا دیاری بکە:'), style: const TextStyle(fontWeight: FontWeight.bold)),
         DropdownButton<int>(
@@ -324,7 +325,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
       }
       _deadlineTimer = Timer.periodic(const Duration(seconds: 20), (_) => _checkDeadline());
     } catch (e) {
-      if (mounted) _snack(tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(tr('هەڵە: {0}', [e]), VC.red);
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -411,7 +412,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
       );
       if (mounted) {
         final hasDoctor = (widget.caseData['careDoctorAccessUid'] ?? '').toString().isNotEmpty;
-        _snack(hasDoctor ? tr('🚨 پێوانەی مەترسیدار — بەڕێوەبەر و دکتۆر ئاگادار کرانەوە') : tr('🚨 پێوانەی مەترسیدار — بەڕێوەبەر و دکتۆری خەفەر ئاگادار کرانەوە'), Colors.red);
+        _snack(hasDoctor ? tr('🚨 پێوانەی مەترسیدار — بەڕێوەبەر و دکتۆر ئاگادار کرانەوە') : tr('🚨 پێوانەی مەترسیدار — بەڕێوەبەر و دکتۆری خەفەر ئاگادار کرانەوە'), VC.red);
       }
     } catch (_) {}
   }
@@ -422,16 +423,16 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
       await FirebaseService.saveVisitWork(widget.caseId, widget.visitId, _collectWork(), log: true);
       await _checkDanger();
       await FirebaseService.saveBilling(widget.caseId, widget.visitId, _billingMap(), _visit);
-      if (mounted) _snack(tr('پاشەکەوت کرا ✓'), Colors.green);
+      if (mounted) _snack(tr('پاشەکەوت کرا ✓'), VC.green);
     } catch (e) {
-      if (mounted) _snack(tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(tr('هەڵە: {0}', [e]), VC.red);
     }
     if (mounted) setState(() => _saving = false);
   }
 
   Future<void> _addPhoto(ImageSource source) async {
     if (_photos.length >= 3) {
-      _snack(tr('زۆرترین ٣ وێنە'), Colors.orange);
+      _snack(tr('زۆرترین ٣ وێنە'), VC.orange);
       return;
     }
     // قەبارە بچووک دەکرێتەوە، چونکە هەموو زانیاری سەردان دەبێت لە ١ مێگابایت کەمتر بێت
@@ -440,7 +441,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
     final bytes = await image.readAsBytes();
     if (!mounted) return;
     if (bytes.length > 250 * 1024) {
-      _snack(tr('وێنەکە زۆر گەورەیە'), Colors.red);
+      _snack(tr('وێنەکە زۆر گەورەیە'), VC.red);
       return;
     }
     setState(() => _photos.add(bytes));
@@ -449,7 +450,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
   // قۆناغی پارەدان
   Future<void> _toPayment() async {
     if (_noteController.text.trim().isEmpty) {
-      _snack(tr('تکایە تێبینی سەردانەکە بنووسە'), Colors.orange);
+      _snack(tr('تکایە تێبینی سەردانەکە بنووسە'), VC.orange);
       return;
     }
     setState(() => _saving = true);
@@ -459,9 +460,9 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
       await FirebaseService.enterPaymentStage(widget.caseId, widget.visitId, work, patientName: (widget.caseData['patientName'] ?? '').toString());
       final d = await FirebaseService.visitsOf(widget.caseId).doc(widget.visitId).get();
       _visit = d.data() ?? _visit;
-      if (mounted) _snack(tr('قۆناغی پارەدان: نرخی کۆتایی ببینە، پارە وەربگرە و واسڵ دەربکە.'), Colors.blue);
+      if (mounted) _snack(tr('قۆناغی پارەدان: نرخی کۆتایی ببینە، پارە وەربگرە و واسڵ دەربکە.'), VC.blue);
     } catch (e) {
-      if (mounted) _snack(tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(tr('هەڵە: {0}', [e]), VC.red);
     }
     if (mounted) setState(() => _saving = false);
   }
@@ -486,11 +487,11 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
         visitData: {..._visit, ...work},
       );
       if (!mounted) return;
-      _snack(tr('⏱ {0} خولەک تەواو بوو؛ فایلەکە بە خۆکار داخرا', [FirebaseService.closeMinutes]), Colors.orange);
+      _snack(tr('⏱ {0} خولەک تەواو بوو؛ فایلەکە بە خۆکار داخرا', [FirebaseService.closeMinutes]), VC.orange);
       Navigator.pop(context, true);
     } catch (e) {
       _autoClosing = false;
-      if (mounted) _snack(tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(tr('هەڵە: {0}', [e]), VC.red);
     }
   }
 
@@ -498,11 +499,11 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
   Future<void> _issueReceipt() async {
     final received = _num(_receivedController.text);
     if (_billTotal <= 0) {
-      _snack(tr('تکایە نرخی خاڵەکان بنووسە'), Colors.orange);
+      _snack(tr('تکایە نرخی خاڵەکان بنووسە'), VC.orange);
       return;
     }
     if (_travelManual && _bill.any((l) => l.source == 'travel' && _num(l.amount.text) <= 0)) {
-      _snack(tr('تکایە دووری ڕێگا دیاری بکە'), Colors.orange);
+      _snack(tr('تکایە دووری ڕێگا دیاری بکە'), VC.orange);
       return;
     }
     if (received != _billTotal) _receivedController.text = _billTotal.toStringAsFixed(0);
@@ -512,13 +513,13 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
       _receiptAt = Timestamp.now();
       _visit['closeDeadline'] = await FirebaseService.issueReceipt(widget.caseId, widget.visitId, _billingMap(), _visit);
       if (mounted) {
-        _snack(tr('واسڵ تۆمار کرا ✓ تکایە لە ماوەی {0} خولەکدا فایلەکە دابخە', [FirebaseService.closeMinutes]), Colors.green);
+        _snack(tr('واسڵ تۆمار کرا ✓ تکایە لە ماوەی {0} خولەکدا فایلەکە دابخە', [FirebaseService.closeMinutes]), VC.green);
         await _showReceipt();
         // دوای واسڵ پانێڵی داخستن / هێشتنەوەی فایل بە خۆکار دەکرێتەوە
         if (mounted) _closeDialog();
       }
     } catch (e) {
-      if (mounted) _snack(tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(tr('هەڵە: {0}', [e]), VC.red);
     }
     if (mounted) setState(() => _saving = false);
   }
@@ -551,9 +552,9 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                     Row(children: [Expanded(child: Text(l.name.text.trim())), Text(money(_num(l.amount.text)))]),
                 const Divider(),
                 Row(children: [Expanded(child: Text(tr('کۆی گشتی'), style: TextStyle(fontWeight: FontWeight.bold))), Text(money(total), style: const TextStyle(fontWeight: FontWeight.bold))]),
-                Row(children: [Expanded(child: Text(tr('وەرگیراو'))), Text(money(received), style: const TextStyle(color: Colors.green))]),
+                Row(children: [Expanded(child: Text(tr('وەرگیراو'))), Text(money(received), style: const TextStyle(color: VC.green))]),
                 if (remaining != 0)
-                  Row(children: [Expanded(child: Text(remaining > 0 ? tr('ماوە (قەرز)') : tr('زیادە'))), Text(money(remaining.abs()), style: const TextStyle(color: Colors.red))]),
+                  Row(children: [Expanded(child: Text(remaining > 0 ? tr('ماوە (قەرز)') : tr('زیادە'))), Text(money(remaining.abs()), style: const TextStyle(color: VC.red))]),
                 if (_paymentNoteController.text.trim().isNotEmpty) ...[const Divider(), Text(tr('تێبینی: {0}', [_paymentNoteController.text.trim()]))],
               ],
             ),
@@ -598,7 +599,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.green, minimumSize: const Size(double.infinity, 52)),
+              style: ElevatedButton.styleFrom(backgroundColor: VC.green, minimumSize: const Size(double.infinity, 52)),
               onPressed: () => Navigator.pop(dialogContext, 'close'),
               icon: const Icon(Icons.task_alt, color: Colors.white),
               label: Text(tr('١. داخستنی فایلی نەخۆش'), style: const TextStyle(color: Colors.white, fontSize: 15)),
@@ -614,7 +615,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(tr('ئەگەر دابخرێت، دکتۆری پسپۆڕ {0} کاتژمێری تر فایلەکە دەبینێت، پاشان دەچێتە ئەرشیف.', [CareService.doctorHoursAfterClose]),
-                    style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                    style: const TextStyle(fontSize: 12, color: VC.muted)),
               ),
           ],
         ),
@@ -685,26 +686,26 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
         content: Text(plan != null
             ? tr('سەردانەکە داخرا ✓ داواکاری چالاکی فایل نێردرا بۆ بەڕێوەبەر')
             : (keepActive ? tr('سەردانەکە داخرا ✓ فایلەکە چالاک دەمێنێتەوە') : tr('سەردانەکە داخرا ✓ فایلەکە لای تۆ دادەخرێت'))),
-        backgroundColor: Colors.green,
+        backgroundColor: VC.green,
       ));
       Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
         setState(() => _saving = false);
-        _snack(tr('هەڵە: {0}', [e]), Colors.red);
+        _snack(tr('هەڵە: {0}', [e]), VC.red);
       }
     }
   }
 
   // دووبارە وەرگرتنی نموونە: هیچ پارە و واسڵێک نییە
   Widget _recollectView() => Scaffold(
-        backgroundColor: const Color(0xFFF8F9FA),
-        appBar: AppBar(backgroundColor: _teal, title: Text('${widget.caseData['patientName']}')),
+        backgroundColor: VC.bg,
+        appBar: AppBar(title: Text('${widget.caseData['patientName']}')),
         body: ListView(padding: const EdgeInsets.all(14), children: [
           Card(
-            color: Colors.orange.shade50,
+            color: VC.orangeSoft,
             child: ListTile(
-              leading: const Icon(Icons.replay, color: Colors.orange),
+              leading: const Icon(Icons.replay, color: VC.orange),
               title: Text(tr('دووبارە وەرگرتنی نموونە — بێ پارە و بێ واسڵ')),
             ),
           ),
@@ -778,9 +779,8 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
     final minutesLeft = deadline is Timestamp ? deadline.toDate().difference(DateTime.now()).inMinutes : null;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: VC.bg,
       appBar: AppBar(
-        backgroundColor: _teal,
         title: Text('${widget.caseData['patientName']}'),
         actions: [
           IconButton(icon: const Icon(Icons.save), tooltip: tr('پاشەکەوتکردن'), onPressed: _saving || _loading ? null : _save),
@@ -804,7 +804,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                   const SizedBox(height: 8),
                   if (widget.caseData['carePlan'] is Map)
                     Card(
-                      color: const Color(0xFFE6FFFA),
+                      color: VC.tealSoft,
                       child: Padding(
                         padding: const EdgeInsets.all(10),
                         child: Text(planSummary(Map<String, dynamic>.from(widget.caseData['carePlan'] as Map))),
@@ -848,13 +848,13 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                         return TextField(
                           controller: e.value,
                           keyboardType: TextInputType.text,
-                          style: bad ? const TextStyle(color: Colors.red, fontWeight: FontWeight.bold) : null,
+                          style: bad ? const TextStyle(color: VC.red, fontWeight: FontWeight.bold) : null,
                           decoration: InputDecoration(
                             labelText: _vitalLabels[e.key],
                             border: const OutlineInputBorder(),
                             isDense: true,
-                            enabledBorder: bad ? const OutlineInputBorder(borderSide: BorderSide(color: Colors.red, width: 2)) : null,
-                            suffixIcon: bad ? const Icon(Icons.warning_amber, color: Colors.red) : null,
+                            enabledBorder: bad ? const OutlineInputBorder(borderSide: BorderSide(color: VC.red, width: 2)) : null,
+                            suffixIcon: bad ? const Icon(Icons.warning_amber, color: VC.red) : null,
                           ),
                         );
                       },
@@ -918,7 +918,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                                icon: const Icon(Icons.delete_outline, color: VC.red),
                                 onPressed: () => setState(() {
                                   for (final c in _meds.removeAt(i).values) {
                                     c.dispose();
@@ -986,7 +986,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                 ),
 
                 _title(tr('وێنەی کار (ئارەزوومەندانە)'), Icons.photo_camera),
-                Text(tr('⚠️ تەنها وێنەی پێویست. پاراستنی نهێنی نەخۆش ڕەچاو بکە.'), style: TextStyle(fontSize: 12, color: Colors.grey)),
+                Text(tr('⚠️ تەنها وێنەی پێویست. پاراستنی نهێنی نەخۆش ڕەچاو بکە.'), style: TextStyle(fontSize: 12, color: VC.muted)),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 6,
@@ -1001,7 +1001,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                             right: 0,
                             child: GestureDetector(
                               onTap: () => setState(() => _photos.removeAt(i)),
-                              child: const CircleAvatar(radius: 11, backgroundColor: Colors.red, child: Icon(Icons.close, size: 14, color: Colors.white)),
+                              child: const CircleAvatar(radius: 11, backgroundColor: VC.red, child: Icon(Icons.close, size: 14, color: Colors.white)),
                             ),
                           ),
                         ],
@@ -1013,7 +1013,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                 _sectionNote('photos'),
 
                 _title(tr('حسابات (تەنها ستاف و بەڕێوەبەر دەیبینن)'), Icons.payments),
-                Text(tr('نرخی هەر کارێک بنووسە. کۆی گشتی خۆکار کۆ دەکرێتەوە.'), style: TextStyle(fontSize: 12, color: Colors.grey)),
+                Text(tr('نرخی هەر کارێک بنووسە. کۆی گشتی خۆکار کۆ دەکرێتەوە.'), style: TextStyle(fontSize: 12, color: VC.muted)),
                 const SizedBox(height: 6),
                 _manualTravelPicker(),
                 for (var i = 0; i < _bill.length; i++)
@@ -1043,11 +1043,11 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                         ),
                         if (_bill[i].source != 'travel' && _bill[i].source != 'sample')
                           IconButton(
-                            icon: const Icon(Icons.delete_outline, color: Colors.red),
+                            icon: const Icon(Icons.delete_outline, color: VC.red),
                             onPressed: () => setState(() => _bill.removeAt(i).dispose()),
                           )
                         else
-                          const SizedBox(width: 48, child: Icon(Icons.lock, size: 18, color: Colors.grey)),
+                          const SizedBox(width: 48, child: Icon(Icons.lock, size: 18, color: VC.muted)),
                       ],
                     ),
                   ),
@@ -1070,9 +1070,9 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                 // قەرز نییە: هەموو بڕەکە بە کاش وەردەگیرێت
                 Container(
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: Colors.green.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(color: VC.green.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
                   child: Row(children: [
-                    const Icon(Icons.payments, color: Colors.green),
+                    const Icon(Icons.payments, color: VC.green),
                     const SizedBox(width: 8),
                     Expanded(child: Text(tr('💵 کاش — هەموو بڕەکە وەردەگیرێت: {0} دینار', [_billTotal.toStringAsFixed(0)]))),
                   ]),
@@ -1092,7 +1092,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                 if (inPayment) ...[
                   const SizedBox(height: 8),
                   ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.green, minimumSize: const Size(double.infinity, 48)),
+                    style: ElevatedButton.styleFrom(backgroundColor: VC.green, minimumSize: const Size(double.infinity, 48)),
                     onPressed: _saving ? null : _issueReceipt,
                     icon: const Icon(Icons.receipt_long, color: Colors.white),
                     label: Text(_receiptNo.isEmpty ? tr('پارە وەرگیرا ← دەرکردنی واسڵ') : tr('نوێکردنەوەی واسڵ ({0})', [_receiptNo]),
@@ -1109,7 +1109,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
 
                 if (!inPayment)
                   ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.blue, minimumSize: const Size(double.infinity, 50)),
+                    style: ElevatedButton.styleFrom(backgroundColor: VC.blue, minimumSize: const Size(double.infinity, 50)),
                     onPressed: _saving ? null : _toPayment,
                     icon: const Icon(Icons.payments, color: Colors.white),
                     label: Text(tr('تەواوبوونی کار ← قۆناغی پارەدان'), style: TextStyle(color: Colors.white, fontSize: 15)),
@@ -1122,7 +1122,7 @@ class _VisitWorkScreenState extends State<VisitWorkScreen> {
                         minutesLeft > 0
                             ? tr('⏱ {0} خولەک ماوە بۆ داخستنی فایل (دوای واسڵ)', [minutesLeft])
                             : tr('⚠️ کاتی {0} خولەک تەواو بوو؛ فایلەکە بە خۆکار دادەخرێت.', [FirebaseService.closeMinutes]),
-                        style: TextStyle(color: minutesLeft > 0 ? Colors.orange : Colors.red, fontWeight: FontWeight.bold),
+                        style: TextStyle(color: minutesLeft > 0 ? VC.orange : VC.red, fontWeight: FontWeight.bold),
                       ),
                     ),
                   ElevatedButton.icon(

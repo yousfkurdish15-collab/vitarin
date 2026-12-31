@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'main.dart';
 import 'app_store.dart';
 import 'firebase_service.dart';
@@ -28,7 +29,7 @@ class _LaboratoryScreenState extends State<LaboratoryScreen> {
 
   Future<void> _sendLabRequest() async {
     if (_selectedTests.isEmpty) {
-      _snack(AppLocalization.get('select_test_error'), Colors.orange);
+      _snack(AppLocalization.get('select_test_error'), VC.orange);
       return;
     }
 
@@ -52,7 +53,7 @@ class _LaboratoryScreenState extends State<LaboratoryScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isBusy = false);
-      _snack('${AppLocalization.get('generic_error')}\n$e', Colors.red);
+      _snack('${AppLocalization.get('generic_error')}\n$e', VC.red);
       return;
     }
     if (!mounted) return;
@@ -70,7 +71,7 @@ class _LaboratoryScreenState extends State<LaboratoryScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
         title: Text(
           AppLocalization.get('request_sent_success'),
-          style: const TextStyle(color: Color(0xFF2C7A7B), fontWeight: FontWeight.bold),
+          style: const TextStyle(color: VC.teal, fontWeight: FontWeight.bold),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -82,13 +83,13 @@ class _LaboratoryScreenState extends State<LaboratoryScreen> {
             const SizedBox(height: 10),
             Text(
               AppLocalization.get('lab_request_sent_desc'),
-              style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold),
+              style: const TextStyle(color: VC.green, fontWeight: FontWeight.bold),
             ),
           ],
         ),
         actions: [
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),
+            style: ElevatedButton.styleFrom(backgroundColor: VC.teal),
             onPressed: () => Navigator.pop(dialogContext),
             child: Text(AppLocalization.get('ok_btn'), style: const TextStyle(color: Colors.white)),
           ),
@@ -100,9 +101,8 @@ class _LaboratoryScreenState extends State<LaboratoryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: VC.bg,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF2C7A7B),
         title: Text(AppLocalization.get('laboratory_title')),
         centerTitle: true,
       ),
@@ -115,10 +115,10 @@ class _LaboratoryScreenState extends State<LaboratoryScreen> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
-                  color: const Color(0xFFE6FFFA),
+                  color: VC.tealSoft,
                   child: Text(
                     "${AppLocalization.get('patient_name_label')}: ${widget.account.name} | ${AppLocalization.get('age_label')}: ${widget.account.age}",
-                    style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2C7A7B)),
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: VC.teal),
                   ),
                 ),
                 Expanded(
@@ -129,7 +129,7 @@ class _LaboratoryScreenState extends State<LaboratoryScreen> {
                         return Center(child: Text('${AppLocalization.get('generic_error')}\n${snapshot.error}', textAlign: TextAlign.center));
                       }
                       if (!snapshot.hasData) {
-                        return const Center(child: CircularProgressIndicator(color: Color(0xFF2C7A7B)));
+                        return const Center(child: CircularProgressIndicator(color: VC.teal));
                       }
                       _idsByName = {
                         for (final d in snapshot.data!.docs)
@@ -141,7 +141,7 @@ class _LaboratoryScreenState extends State<LaboratoryScreen> {
 
                       if (tests.isEmpty) {
                         return Center(
-                          child: Text(AppLocalization.get('no_tests'), style: const TextStyle(color: Colors.grey, fontSize: 16)),
+                          child: Text(AppLocalization.get('no_tests'), style: const TextStyle(color: VC.muted, fontSize: 16)),
                         );
                       }
                       return ListView.builder(
@@ -153,7 +153,7 @@ class _LaboratoryScreenState extends State<LaboratoryScreen> {
                             margin: const EdgeInsets.only(bottom: 12),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                             child: CheckboxListTile(
-                              activeColor: const Color(0xFF2C7A7B),
+                              activeColor: VC.teal,
                               title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
                               value: _selectedTests.contains(name),
                               onChanged: (value) {
@@ -179,7 +179,7 @@ class _LaboratoryScreenState extends State<LaboratoryScreen> {
                     height: 50,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2C7A7B),
+                        backgroundColor: VC.teal,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: _sendLabRequest,
@@ -200,7 +200,7 @@ class _LaboratoryScreenState extends State<LaboratoryScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const CircularProgressIndicator(color: Color(0xFF2C7A7B)),
+                      const CircularProgressIndicator(color: VC.teal),
                       const SizedBox(height: 15),
                       Text(AppLocalization.get('locating_gps')),
                     ],

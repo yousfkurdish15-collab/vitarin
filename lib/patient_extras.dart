@@ -6,13 +6,14 @@
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'media_widgets.dart';
 import 'firebase_service.dart';
 import 'tr.dart';
 
-const Color _teal = Color(0xFF2C7A7B);
+const Color _teal = VC.teal;
 
 // ---------------------------------------------------------------- هەستیاری
 // users.allergies / cases.allergies:
@@ -48,16 +49,16 @@ class AllergyBanner extends StatelessWidget {
     if (!hasAllergies(allergies)) return const SizedBox.shrink();
     final photos = allergyPhotos(allergies);
     return Card(
-      color: Colors.red.shade50,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Colors.red, width: 1.5)),
+      color: VC.redSoft,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: VC.red, width: 1.5)),
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(tr('⚠️ هەستیاری هەیە'), style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 16)),
+            Text(tr('⚠️ هەستیاری هەیە'), style: const TextStyle(color: VC.red, fontWeight: FontWeight.bold, fontSize: 16)),
             const SizedBox(height: 4),
-            Text(allergyText(allergies), style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
+            Text(allergyText(allergies), style: const TextStyle(color: VC.red, fontWeight: FontWeight.w600)),
             if (photos.isNotEmpty) ...[
               const SizedBox(height: 6),
               Wrap(spacing: 6, children: [
@@ -112,7 +113,7 @@ class _AllergyEditorState extends State<AllergyEditor> {
     if (b == null || !mounted) return;
     final bytes = b;
     if (bytes.length > 120 * 1024) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('وێنەکە زۆر گەورەیە')), backgroundColor: Colors.red));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('وێنەکە زۆر گەورەیە')), backgroundColor: VC.red));
       return;
     }
     setState(() => v['drugPhotos'] = [..._photos, Blob(bytes)].take(3).toList());
@@ -125,9 +126,9 @@ class _AllergyEditorState extends State<AllergyEditor> {
       children: [
         CheckboxListTile(
           value: on,
-          activeColor: Colors.red,
+          activeColor: VC.red,
           contentPadding: EdgeInsets.zero,
-          secondary: Icon(icon, color: on ? Colors.red : Colors.grey),
+          secondary: Icon(icon, color: on ? VC.red : VC.muted),
           title: Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
           onChanged: (x) => setState(() => v[key] = x == true),
         ),
@@ -142,7 +143,7 @@ class _AllergyEditorState extends State<AllergyEditor> {
             ),
           ),
         if (on && key == 'drug') ...[
-          Text(tr('ئەگەر ناوی دەرمانەکە نازانیت، وێنەی دەرمانەکە یان قوتووەکەی دابنێ:'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          Text(tr('ئەگەر ناوی دەرمانەکە نازانیت، وێنەی دەرمانەکە یان قوتووەکەی دابنێ:'), style: const TextStyle(fontSize: 12, color: VC.muted)),
           Wrap(
             spacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -155,7 +156,7 @@ class _AllergyEditorState extends State<AllergyEditor> {
                     right: 0,
                     child: InkWell(
                       onTap: () => setState(() => v['drugPhotos'] = [..._photos]..removeAt(i)),
-                      child: const CircleAvatar(radius: 10, backgroundColor: Colors.red, child: Icon(Icons.close, size: 12, color: Colors.white)),
+                      child: const CircleAvatar(radius: 10, backgroundColor: VC.red, child: Icon(Icons.close, size: 12, color: Colors.white)),
                     ),
                   ),
                 ]),
@@ -178,7 +179,7 @@ class _AllergyEditorState extends State<AllergyEditor> {
       child: ExpansionTile(
         initiallyExpanded: _open,
         onExpansionChanged: (x) => setState(() => _open = x),
-        leading: const Icon(Icons.warning_amber, color: Colors.red),
+        leading: const Icon(Icons.warning_amber, color: VC.red),
         title: Text(tr('هەستیاری (ئەلێرجی)'), style: const TextStyle(fontWeight: FontWeight.bold)),
         subtitle: Text(hasAllergies(v) ? tr('هەستیاری دیاری کراوە') : tr('ئەگەر هەستیاریت هەیە لێرە دیاری بکە'), style: const TextStyle(fontSize: 12)),
         childrenPadding: const EdgeInsets.symmetric(horizontal: 12),
@@ -247,8 +248,8 @@ class OpenMapButton extends StatelessWidget {
       alignment: AlignmentDirectional.centerStart,
       child: TextButton.icon(
         onPressed: () => launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication),
-        icon: const Icon(Icons.map, color: Colors.blue),
-        label: Text(tr('کردنەوە لە Google Maps'), style: const TextStyle(color: Colors.blue)),
+        icon: const Icon(Icons.map, color: VC.blue),
+        label: Text(tr('کردنەوە لە Google Maps'), style: const TextStyle(color: VC.blue)),
       ),
     );
   }
@@ -295,7 +296,7 @@ class _TodayMedicinesCardState extends State<TodayMedicinesCard> {
         }
         if (rows.isEmpty) return const SizedBox.shrink();
         return Card(
-          color: const Color(0xFFF0FFF4),
+          color: VC.greenSoft,
           margin: const EdgeInsets.only(bottom: 12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: _teal)),
           child: Padding(

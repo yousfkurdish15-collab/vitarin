@@ -3,6 +3,7 @@
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'package:image_picker/image_picker.dart';
 import 'app_store.dart';
 import 'case_detail_screen.dart';
@@ -15,7 +16,7 @@ import 'patient_extras.dart';
 import 'tr.dart';
 import 'manager_delete.dart';
 
-const Color _teal = Color(0xFF2C7A7B);
+const Color _teal = VC.teal;
 
 Map<String, String> get careKinds => {
       'cannula': tr('دەرمان بە کانیولا'),
@@ -73,7 +74,7 @@ class _NoteWithPhotosState extends State<NoteWithPhotos> {
                     top: 0,
                     child: InkWell(
                       onTap: () => setState(() => widget.photos.removeAt(i)),
-                      child: const CircleAvatar(radius: 10, backgroundColor: Colors.red, child: Icon(Icons.close, size: 12, color: Colors.white)),
+                      child: const CircleAvatar(radius: 10, backgroundColor: VC.red, child: Icon(Icons.close, size: 12, color: Colors.white)),
                     ),
                   ),
                 ],
@@ -200,7 +201,7 @@ class _CarePlanScreenState extends State<CarePlanScreen> {
 
   Widget _box({required String title, required IconData icon, required bool value, required ValueChanged<bool> onChanged, required List<Widget> children}) {
     return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: value ? _teal : Colors.grey.shade300, width: value ? 2 : 1)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: value ? _teal : VC.lineDark, width: value ? 2 : 1)),
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Column(
@@ -224,12 +225,12 @@ class _CarePlanScreenState extends State<CarePlanScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(backgroundColor: _teal, title: Text(tr('هێشتنەوەی فایل بە چالاکی')), centerTitle: true),
+      backgroundColor: VC.bg,
+      appBar: AppBar(title: Text(tr('هێشتنەوەی فایل بە چالاکی')), centerTitle: true),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          Text(tr('ئەم داواکارییە دەچێت بۆ بەڕێوەبەر. دوای ڕەزامەندی، فایلەکە چالاک دەمێنێت.'), style: const TextStyle(color: Colors.grey)),
+          Text(tr('ئەم داواکارییە دەچێت بۆ بەڕێوەبەر. دوای ڕەزامەندی، فایلەکە چالاک دەمێنێت.'), style: const TextStyle(color: VC.muted)),
           const SizedBox(height: 8),
 
           // ١. چارەسەری چەند ڕۆژە
@@ -247,7 +248,7 @@ class _CarePlanScreenState extends State<CarePlanScreen> {
                     ChoiceChip(
                       label: Text(e.value),
                       selected: _kind == e.key,
-                      selectedColor: const Color(0xFFB2F5EA),
+                      selectedColor: VC.tealSoft,
                       onSelected: (_) => setState(() => _kind = e.key),
                     ),
                 ],
@@ -268,7 +269,7 @@ class _CarePlanScreenState extends State<CarePlanScreen> {
                         flex: 2,
                         child: TextField(controller: _meds[i]['dose'], decoration: InputDecoration(labelText: tr('بڕ'), border: const OutlineInputBorder(), isDense: true)),
                       ),
-                      IconButton(icon: const Icon(Icons.remove_circle_outline, color: Colors.red), onPressed: () => setState(() => _meds.removeAt(i))),
+                      IconButton(icon: const Icon(Icons.remove_circle_outline, color: VC.red), onPressed: () => setState(() => _meds.removeAt(i))),
                     ],
                   ),
                 ),
@@ -335,7 +336,7 @@ class _CarePlanScreenState extends State<CarePlanScreen> {
             children: [
               if (_doctor != null)
                 Card(
-                  color: const Color(0xFFE6FFFA),
+                  color: VC.tealSoft,
                   child: ListTile(
                     leading: const Icon(Icons.verified_user, color: _teal),
                     title: Text(tr('د. {0}', [_doctor!['name']])),
@@ -351,7 +352,7 @@ class _CarePlanScreenState extends State<CarePlanScreen> {
                 FutureBuilder<List<Map<String, dynamic>>>(
                   future: _doctors,
                   builder: (context, snap) {
-                    if (snap.hasError) return Text(tr('هەڵە: {0}', [snap.error]), style: const TextStyle(color: Colors.red));
+                    if (snap.hasError) return Text(tr('هەڵە: {0}', [snap.error]), style: const TextStyle(color: VC.red));
                     if (!snap.hasData) return const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator());
                     final q = _doctorSearch.text.trim();
                     final list = snap.data!.where((d) => q.isEmpty || d['name'].toString().contains(q)).toList();
@@ -383,7 +384,7 @@ class _CarePlanScreenState extends State<CarePlanScreen> {
               child: NoteWithPhotos(controller: _generalNote, photos: _generalPhotos, label: tr('تێبینی گشتی بۆ بەڕێوەبەر')),
             ),
           ),
-          if (_error != null) Padding(padding: const EdgeInsets.all(8), child: Text(_error!, style: const TextStyle(color: Colors.red))),
+          if (_error != null) Padding(padding: const EdgeInsets.all(8), child: Text(_error!, style: const TextStyle(color: VC.red))),
           const SizedBox(height: 8),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(backgroundColor: _teal, minimumSize: const Size(double.infinity, 50)),
@@ -467,14 +468,14 @@ class CarePlanCard extends StatelessWidget {
     final pending = c['followUpRequested'] == true && plan['status'] == 'requested';
     final slots = CareService.slotsOf(plan);
     return Card(
-      color: pending ? const Color(0xFFFFF3CD) : const Color(0xFFE6FFFA),
+      color: pending ? VC.orangeSoft : VC.tealSoft,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              Icon(pending ? Icons.mark_email_unread : Icons.monitor_heart, color: pending ? Colors.orange : _teal),
+              Icon(pending ? Icons.mark_email_unread : Icons.monitor_heart, color: pending ? VC.orange : _teal),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(pending ? tr('📩 داواکاری هێشتنەوەی فایل بە چالاکی') : tr('فایلی چاودێری چالاک'),
@@ -486,7 +487,7 @@ class CarePlanCard extends StatelessWidget {
             if (!pending && slots.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text(tr('کۆتا کات: {0}', [AppStore.formatDate(slots.last)]), style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                child: Text(tr('کۆتا کات: {0}', [AppStore.formatDate(slots.last)]), style: const TextStyle(color: VC.muted, fontSize: 12)),
               ),
             if ((c['careDoctorName'] ?? '').toString().isNotEmpty && !pending)
               Text(tr('🩺 پەیوەست بە د. {0}', [c['careDoctorName']]), style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -495,15 +496,15 @@ class CarePlanCard extends StatelessWidget {
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                  style: ElevatedButton.styleFrom(backgroundColor: VC.green),
                   onPressed: () => run(() => CareService.approvePlan(caseId, c), tr('فایلەکە بە چالاکی دەمێنێتەوە ✓')),
                   icon: const Icon(Icons.check, color: Colors.white),
                   label: Text(tr('ڕەزامەندی'), style: const TextStyle(color: Colors.white)),
                 ),
                 OutlinedButton.icon(
                   onPressed: onReject,
-                  icon: const Icon(Icons.close, color: Colors.red),
-                  label: Text(tr('ڕەتکردنەوە'), style: const TextStyle(color: Colors.red)),
+                  icon: const Icon(Icons.close, color: VC.red),
+                  label: Text(tr('ڕەتکردنەوە'), style: const TextStyle(color: VC.red)),
                 ),
               ]),
             ],
@@ -563,10 +564,10 @@ class CareTreatmentSection extends StatelessWidget {
                     ),
                 ]),
                 if (current == null)
-                  Text(tr('هێشتا هیچ چارەسەرێکی پەسەندکراو نییە.'), style: const TextStyle(color: Colors.grey))
+                  Text(tr('هێشتا هیچ چارەسەرێکی پەسەندکراو نییە.'), style: const TextStyle(color: VC.muted))
                 else ...[
                   Text(tr('ئێستا: لەلایەن {0} · پەسەند کرا {1}', [current.data()['byName'] ?? '', AppStore.formatTimestamp(current.data()['approvedAt'])]),
-                      style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      style: const TextStyle(fontSize: 12, color: VC.muted)),
                   for (final m in asMapList(current.data()['items']))
                     ListTile(
                       dense: true,
@@ -576,14 +577,14 @@ class CareTreatmentSection extends StatelessWidget {
                       trailing: visitId == null
                           ? null
                           : ElevatedButton(
-                              style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                              style: ElevatedButton.styleFrom(backgroundColor: VC.green),
                               onPressed: () async {
                                 final messenger = ScaffoldMessenger.of(context);
                                 try {
                                   await CareService.recordDose(caseId: caseId, visitId: visitId!, treatmentId: current!.id, item: m, staffName: myName);
-                                  messenger.showSnackBar(SnackBar(content: Text(tr('تۆمار کرا ✓')), backgroundColor: Colors.green));
+                                  messenger.showSnackBar(SnackBar(content: Text(tr('تۆمار کرا ✓')), backgroundColor: VC.green));
                                 } catch (e) {
-                                  messenger.showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+                                  messenger.showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: VC.red));
                                 }
                               },
                               child: Text(tr('✓ درا'), style: const TextStyle(color: Colors.white)),
@@ -594,7 +595,7 @@ class CareTreatmentSection extends StatelessWidget {
                 // داواکارییە چاوەڕوانەکانی دکتۆر
                 for (final d in all.where((d) => d.data()['status'] == 'pending'))
                   Card(
-                    color: const Color(0xFFFFF3CD),
+                    color: VC.orangeSoft,
                     child: Padding(
                       padding: const EdgeInsets.all(8),
                       child: Column(
@@ -612,12 +613,12 @@ class CareTreatmentSection extends StatelessWidget {
                                     doctorUid: (d.data()['byUid'] ?? '').toString(),
                                     treatment: d.data(),
                                     caseData: c),
-                                child: Text(tr('ڕەزامەندی'), style: const TextStyle(color: Colors.green)),
+                                child: Text(tr('ڕەزامەندی'), style: const TextStyle(color: VC.green)),
                               ),
                               TextButton(
                                 onPressed: () => CareService.decideTreatment(caseId, d.id, false,
                                     patientName: (c['patientName'] ?? '').toString(), doctorUid: (d.data()['byUid'] ?? '').toString()),
-                                child: Text(tr('ڕەتکردنەوە'), style: const TextStyle(color: Colors.red)),
+                                child: Text(tr('ڕەتکردنەوە'), style: const TextStyle(color: VC.red)),
                               ),
                             ]),
                         ],
@@ -679,7 +680,7 @@ class CareTreatmentSection extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(tr('زیاد یان کەم بکە. دوای ناردن دەچێت بۆ بەڕێوەبەر بۆ ڕەزامەندی.'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  Text(tr('زیاد یان کەم بکە. دوای ناردن دەچێت بۆ بەڕێوەبەر بۆ ڕەزامەندی.'), style: const TextStyle(fontSize: 12, color: VC.muted)),
                   for (var i = 0; i < rows.length; i++)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
@@ -687,7 +688,7 @@ class CareTreatmentSection extends StatelessWidget {
                         Expanded(flex: 3, child: TextField(controller: rows[i]['name'], decoration: InputDecoration(labelText: tr('ناوی دەرمان'), isDense: true))),
                         const SizedBox(width: 6),
                         Expanded(flex: 2, child: TextField(controller: rows[i]['dose'], decoration: InputDecoration(labelText: tr('بڕ'), isDense: true))),
-                        IconButton(icon: const Icon(Icons.remove_circle_outline, color: Colors.red), onPressed: () => setD(() => rows.removeAt(i))),
+                        IconButton(icon: const Icon(Icons.remove_circle_outline, color: VC.red), onPressed: () => setD(() => rows.removeAt(i))),
                       ]),
                     ),
                   TextButton.icon(
@@ -814,7 +815,7 @@ class _DosesList extends StatelessWidget {
             for (final d in docs)
               ListTile(
                 dense: true,
-                leading: const Icon(Icons.check_circle, color: Colors.green, size: 18),
+                leading: const Icon(Icons.check_circle, color: VC.green, size: 18),
                 title: Text('${d.data()['name']} ${d.data()['dose'] ?? ''}'),
                 subtitle: Text('${AppStore.formatTimestamp(d.data()['givenAt'])} · ${d.data()['staffName'] ?? ''}'),
               ),
@@ -858,7 +859,7 @@ class CareLabRequestsSection extends StatelessWidget {
                       label: Text(tr('داواکردنی فەحس'), style: const TextStyle(color: _teal)),
                     ),
                 ]),
-                if (docs.isEmpty) Text(tr('هیچ داواکارییەکی فەحس نییە.'), style: const TextStyle(color: Colors.grey)),
+                if (docs.isEmpty) Text(tr('هیچ داواکارییەکی فەحس نییە.'), style: const TextStyle(color: VC.muted)),
                 for (final d in docs)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -872,12 +873,12 @@ class CareLabRequestsSection extends StatelessWidget {
                     trailing: isManager && d.data()['status'] == 'pending'
                         ? Row(mainAxisSize: MainAxisSize.min, children: [
                             IconButton(
-                              icon: const Icon(Icons.check_circle, color: Colors.green),
+                              icon: const Icon(Icons.check_circle, color: VC.green),
                               tooltip: tr('ڕەزامەندی'),
                               onPressed: () => _decide(context, d, true),
                             ),
                             IconButton(
-                              icon: const Icon(Icons.cancel, color: Colors.red),
+                              icon: const Icon(Icons.cancel, color: VC.red),
                               tooltip: tr('ڕەتکردنەوە'),
                               onPressed: () => _decide(context, d, false),
                             ),
@@ -908,10 +909,10 @@ class CareLabRequestsSection extends StatelessWidget {
       await CareService.decideLab(caseId, d.id, d.data(), c, approve);
       messenger.showSnackBar(SnackBar(
         content: Text(approve ? tr('پەسەند کرا ✓ فایلی تاقیگە دروست کرا؛ لە بەشی «نوێ» بینێرە بۆ ستاف.') : tr('ڕەتکرایەوە')),
-        backgroundColor: approve ? Colors.green : Colors.orange,
+        backgroundColor: approve ? VC.green : VC.orange,
       ));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+      messenger.showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: VC.red));
     }
   }
 
@@ -949,7 +950,7 @@ class CareLabRequestsSection extends StatelessWidget {
                   },
                 ),
                 TextField(controller: note, maxLines: 2, decoration: InputDecoration(labelText: tr('تێبینی'), border: const OutlineInputBorder())),
-                if (error != null) Text(error!, style: const TextStyle(color: Colors.red)),
+                if (error != null) Text(error!, style: const TextStyle(color: VC.red)),
               ],
             ),
           ),
@@ -993,8 +994,8 @@ class ActiveCareScheduleScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(backgroundColor: _teal, title: Text(tr('خشتەی فایلە چالاکەکان')), centerTitle: true),
+      backgroundColor: VC.bg,
+      appBar: AppBar(title: Text(tr('خشتەی فایلە چالاکەکان')), centerTitle: true),
       body: LiveQuery(
         create: CareService.streamActiveCare,
         builder: (context, snap) {
@@ -1010,13 +1011,13 @@ class ActiveCareScheduleScreen extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [
-              Text(tr('ئەو کاتانەی ئەمڕۆ و سبەی هێشتا ستافیان بۆ نەنێردراوە. لێی بدە و بینێرە بۆ ستافی خەفەر.'), style: const TextStyle(color: Colors.grey)),
+              Text(tr('ئەو کاتانەی ئەمڕۆ و سبەی هێشتا ستافیان بۆ نەنێردراوە. لێی بدە و بینێرە بۆ ستافی خەفەر.'), style: const TextStyle(color: VC.muted)),
               const SizedBox(height: 8),
               if (rows.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(tr('هەموو کاتەکان نێردراون ✓'), textAlign: TextAlign.center)),
               for (final r in rows)
                 Card(
                   child: ListTile(
-                    leading: const Icon(Icons.alarm, color: Colors.orange),
+                    leading: const Icon(Icons.alarm, color: VC.orange),
                     title: Text('${r.$2['patientName'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold)),
                     subtitle: Text('${AppStore.formatDate(r.$3)}\n${careKinds[(r.$2['carePlan'] as Map?)?['kind']] ?? ''}'),
                     isThreeLine: true,
@@ -1098,7 +1099,7 @@ class DoctorCasesList extends StatelessWidget {
                     d.data()['lastAlertAt'] is Timestamp && DateTime.now().difference((d.data()['lastAlertAt'] as Timestamp).toDate()).inHours < 24
                         ? Icons.warning_amber
                         : (d.data()['type'] == 'lab' ? Icons.science : Icons.monitor_heart),
-                    color: d.data()['lastAlertAt'] is Timestamp && DateTime.now().difference((d.data()['lastAlertAt'] as Timestamp).toDate()).inHours < 24 ? Colors.red : _teal,
+                    color: d.data()['lastAlertAt'] is Timestamp && DateTime.now().difference((d.data()['lastAlertAt'] as Timestamp).toDate()).inHours < 24 ? VC.red : _teal,
                   ),
                   title: Text('${d.data()['patientName'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                   subtitle: Text('${d.data()['service'] ?? ''}'
@@ -1132,7 +1133,7 @@ extension _DoctorAdd on DoctorCasesList {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(tr('ئەو ژمارە مۆبایلەی نەخۆشەکە پێی لە ئەپەکە تۆمار بووە. داواکارییەکە دەچێت بۆ بەڕێوەبەر.'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              Text(tr('ئەو ژمارە مۆبایلەی نەخۆشەکە پێی لە ئەپەکە تۆمار بووە. داواکارییەکە دەچێت بۆ بەڕێوەبەر.'), style: const TextStyle(fontSize: 12, color: VC.muted)),
               const SizedBox(height: 8),
               TextField(
                 controller: phone,
@@ -1189,10 +1190,10 @@ class _MyLinkRequests extends StatelessWidget {
           children: [
             for (final d in docs)
               Card(
-                color: d.data()['status'] == 'rejected' ? Colors.red.shade50 : const Color(0xFFFFF3CD),
+                color: d.data()['status'] == 'rejected' ? VC.redSoft : VC.orangeSoft,
                 child: ListTile(
                   dense: true,
-                  leading: Icon(d.data()['status'] == 'rejected' ? Icons.block : Icons.hourglass_top, color: Colors.orange),
+                  leading: Icon(d.data()['status'] == 'rejected' ? Icons.block : Icons.hourglass_top, color: VC.orange),
                   title: Text('${d.data()['phone'] ?? ''}'),
                   subtitle: Text(d.data()['status'] == 'rejected'
                       ? tr('ڕەتکرایەوە{0}', [(d.data()['reason'] ?? '').toString().isNotEmpty ? ': ${d.data()['reason']}' : ''])
@@ -1232,15 +1233,15 @@ class DoctorLinkRequestsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(backgroundColor: _teal, title: Text(tr('داواکاری دکتۆرەکان')), centerTitle: true),
+      backgroundColor: VC.bg,
+      appBar: AppBar(title: Text(tr('داواکاری دکتۆرەکان')), centerTitle: true),
       body: LiveQuery(
         create: CareService.streamPendingLinks,
         builder: (context, snap) {
           if (snap.hasError) return Center(child: Text(tr('هەڵە: {0}', [snap.error])));
           if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: _teal));
           final docs = snap.data!.docs;
-          if (docs.isEmpty) return Center(child: Text(tr('هیچ داواکارییەکی چاوەڕوان نییە'), style: const TextStyle(color: Colors.grey)));
+          if (docs.isEmpty) return Center(child: Text(tr('هیچ داواکارییەکی چاوەڕوان نییە'), style: const TextStyle(color: VC.muted)));
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [for (final d in docs) _LinkRequestCard(id: d.id, link: d.data())],
@@ -1269,9 +1270,9 @@ class _LinkRequestCardState extends State<_LinkRequestCard> {
     setState(() => _busy = true);
     try {
       await f();
-      messenger.showSnackBar(SnackBar(content: Text(ok), backgroundColor: Colors.green));
+      messenger.showSnackBar(SnackBar(content: Text(ok), backgroundColor: VC.green));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+      messenger.showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: VC.red));
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -1295,15 +1296,15 @@ class _LinkRequestCardState extends State<_LinkRequestCard> {
                 if (snap.connectionState != ConnectionState.done)
                   const LinearProgressIndicator()
                 else if (p == null)
-                  Text(tr('⚠️ هیچ نەخۆشێک بەم ژمارەیە لە ئەپەکە تۆمار نەبووە.'), style: const TextStyle(color: Colors.red))
+                  Text(tr('⚠️ هیچ نەخۆشێک بەم ژمارەیە لە ئەپەکە تۆمار نەبووە.'), style: const TextStyle(color: VC.red))
                 else
                   Text(tr('👤 {0} · تەمەن: {1}', [p['name'] ?? '', p['age'] ?? '-'])),
                 if ((l['note'] ?? '').toString().isNotEmpty) Text('📝 ${l['note']}'),
-                Text(AppStore.formatTimestamp(l['createdAt']), style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                Text(AppStore.formatTimestamp(l['createdAt']), style: const TextStyle(color: VC.muted, fontSize: 12)),
                 const SizedBox(height: 8),
                 Wrap(spacing: 8, children: [
                   ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                    style: ElevatedButton.styleFrom(backgroundColor: VC.green),
                     onPressed: _busy || p == null ? null : () => _do(() => CareService.approveLink(widget.id, l, p), tr('پەیوەست کرا ✓')),
                     icon: const Icon(Icons.check, color: Colors.white),
                     label: Text(tr('ڕەزامەندی'), style: const TextStyle(color: Colors.white)),
@@ -1312,8 +1313,8 @@ class _LinkRequestCardState extends State<_LinkRequestCard> {
                     onPressed: _busy
                         ? null
                         : () => _do(() => CareService.rejectLink(widget.id, l, reason: p == null ? 'ژمارەکە تۆمار نەکراوە' : ''), tr('ڕەتکرایەوە')),
-                    icon: const Icon(Icons.close, color: Colors.red),
-                    label: Text(tr('ڕەتکردنەوە'), style: const TextStyle(color: Colors.red)),
+                    icon: const Icon(Icons.close, color: VC.red),
+                    label: Text(tr('ڕەتکردنەوە'), style: const TextStyle(color: VC.red)),
                   ),
                 ]),
               ],
@@ -1465,7 +1466,7 @@ class DailyReportSection extends StatelessWidget {
             final danger = vit.entries.any((e) => CareService.isAbnormal(e.key.toString(), e.value));
             days.putIfAbsent(_dayKey(at), () => []).add((at, danger, '${danger ? '🚨' : '🩺'} ${parts.join(' · ')} — ${v.data()['staffName'] ?? ''}'));
           }
-          if (days.isEmpty) return Padding(padding: const EdgeInsets.all(8), child: Text(tr('هێشتا هیچ شتێک تۆمار نەکراوە.'), style: const TextStyle(color: Colors.grey)));
+          if (days.isEmpty) return Padding(padding: const EdgeInsets.all(8), child: Text(tr('هێشتا هیچ شتێک تۆمار نەکراوە.'), style: const TextStyle(color: VC.muted)));
           final keys = days.keys.toList()..sort((a, b) => b.compareTo(a));
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1474,13 +1475,13 @@ class DailyReportSection extends StatelessWidget {
                 Container(
                   margin: const EdgeInsets.only(top: 6),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  color: const Color(0xFFE6FFFA),
+                  color: VC.tealSoft,
                   child: Text('📅 $k', style: const TextStyle(fontWeight: FontWeight.bold, color: _teal)),
                 ),
                 for (final e in (days[k]!..sort((a, b) => a.$1.compareTo(b.$1))))
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                    child: Text('${_hhmm(e.$1)}  ${e.$3}', style: TextStyle(color: e.$2 ? Colors.red : Colors.black87, fontWeight: e.$2 ? FontWeight.bold : null)),
+                    child: Text('${_hhmm(e.$1)}  ${e.$3}', style: TextStyle(color: e.$2 ? VC.red : Colors.black87, fontWeight: e.$2 ? FontWeight.bold : null)),
                   ),
               ],
             ],
@@ -1505,14 +1506,14 @@ class CareAlertsCard extends StatelessWidget {
           ..sort((a, b) => (_toDate(b.data()['at']) ?? DateTime(2000)).compareTo(_toDate(a.data()['at']) ?? DateTime(2000)));
         if (docs.isEmpty) return const SizedBox.shrink();
         return Card(
-          color: Colors.red.shade50,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Colors.red)),
+          color: VC.redSoft,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: VC.red)),
           child: Padding(
             padding: const EdgeInsets.all(10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(tr('🚨 ئاگادارکردنەوەی مەترسی'), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red, fontSize: 16)),
+                Text(tr('🚨 ئاگادارکردنەوەی مەترسی'), style: const TextStyle(fontWeight: FontWeight.bold, color: VC.red, fontSize: 16)),
                 for (final d in docs.take(5))
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
@@ -1618,13 +1619,13 @@ class CareQuestionsSection extends StatelessWidget {
               ),
             for (final d in docs)
               Card(
-                color: (d.data()['answer'] ?? '').toString().isEmpty ? const Color(0xFFFFF8E1) : Colors.white,
+                color: (d.data()['answer'] ?? '').toString().isEmpty ? VC.orangeSoft : Colors.white,
                 child: Padding(
                   padding: const EdgeInsets.all(10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('❓ ${d.data()['byName'] ?? ''} · ${AppStore.formatTimestamp(d.data()['at'])}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      Text('❓ ${d.data()['byName'] ?? ''} · ${AppStore.formatTimestamp(d.data()['at'])}', style: const TextStyle(fontSize: 12, color: VC.muted)),
                       if ((d.data()['text'] ?? '').toString().isNotEmpty) Text('${d.data()['text']}', style: const TextStyle(fontWeight: FontWeight.bold)),
                       if ((d.data()['photos'] as List?)?.isNotEmpty ?? false)
                         Wrap(spacing: 6, children: [
@@ -1646,7 +1647,7 @@ class CareQuestionsSection extends StatelessWidget {
                                   label: Text(tr('وەڵامدانەوە'), style: const TextStyle(color: Colors.white)),
                                 ),
                               )
-                            : Text(tr('⏳ چاوەڕێی وەڵامی دکتۆر'), style: const TextStyle(color: Colors.orange))
+                            : Text(tr('⏳ چاوەڕێی وەڵامی دکتۆر'), style: const TextStyle(color: VC.orange))
                       else
                         Text('🩺 ${tr('د. {0}', [d.data()['answerBy'] ?? ''])} · ${AppStore.formatTimestamp(d.data()['answeredAt'])}\n${d.data()['answer']}'),
                     ],
@@ -1686,13 +1687,13 @@ class PrescriptionsSection extends StatelessWidget {
               children: [
                 for (var i = 0; i < rows.length; i++)
                   Card(
-                    color: const Color(0xFFF7FAFC),
+                    color: VC.bg,
                     child: Padding(
                       padding: const EdgeInsets.all(6),
                       child: Column(children: [
                         Row(children: [
                           Expanded(child: TextField(controller: rows[i][0], decoration: InputDecoration(labelText: tr('ناوی دەرمان'), isDense: true))),
-                          if (rows.length > 1) IconButton(icon: const Icon(Icons.close, color: Colors.red), onPressed: () => setD(() => rows.removeAt(i))),
+                          if (rows.length > 1) IconButton(icon: const Icon(Icons.close, color: VC.red), onPressed: () => setD(() => rows.removeAt(i))),
                         ]),
                         TextField(controller: rows[i][1], decoration: InputDecoration(labelText: tr('بڕ (نموونە 500mg)'), isDense: true)),
                         Row(children: [
@@ -1762,25 +1763,25 @@ class PrescriptionsSection extends StatelessWidget {
               OutlinedButton.icon(onPressed: () => _write(context), icon: const Icon(Icons.edit_document, color: _teal), label: Text(tr('نووسینی ڕەچەتە'))),
             for (final d in docs)
               Card(
-                color: d.data()['status'] == 'pending' ? const Color(0xFFFFF8E1) : Colors.white,
+                color: d.data()['status'] == 'pending' ? VC.orangeSoft : Colors.white,
                 child: Padding(
                   padding: const EdgeInsets.all(10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(AppStore.formatTimestamp(d.data()['createdAt']), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      Text(AppStore.formatTimestamp(d.data()['createdAt']), style: const TextStyle(fontSize: 12, color: VC.muted)),
                       Text(CareService.prescriptionText(d.data())),
                       const SizedBox(height: 4),
                       if (d.data()['status'] == 'pending' && isManager)
                         Wrap(spacing: 8, children: [
                           ElevatedButton(
-                            style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                            style: ElevatedButton.styleFrom(backgroundColor: VC.green),
                             onPressed: () => CareService.decidePrescription(caseId, d.id, d.data(), c, true),
                             child: Text(tr('ڕەزامەندی و ناردن بۆ نەخۆش'), style: const TextStyle(color: Colors.white)),
                           ),
                           OutlinedButton(
                             onPressed: () => CareService.decidePrescription(caseId, d.id, d.data(), c, false),
-                            child: Text(tr('ڕەتکردنەوە'), style: const TextStyle(color: Colors.red)),
+                            child: Text(tr('ڕەتکردنەوە'), style: const TextStyle(color: VC.red)),
                           ),
                         ])
                       else
@@ -1790,7 +1791,7 @@ class PrescriptionsSection extends StatelessWidget {
                               : d.data()['status'] == 'rejected'
                                   ? tr('✗ ڕەتکرایەوە')
                                   : tr('چاوەڕێی ڕەزامەندی بەڕێوەبەر'),
-                          style: TextStyle(color: d.data()['status'] == 'approved' ? Colors.green : (d.data()['status'] == 'rejected' ? Colors.red : Colors.orange)),
+                          style: TextStyle(color: d.data()['status'] == 'approved' ? VC.green : (d.data()['status'] == 'rejected' ? VC.red : VC.orange)),
                         ),
                     ],
                   ),
@@ -1849,7 +1850,7 @@ class DoctorSummarySection extends StatelessWidget {
     final showDraft = draft.isNotEmpty && (isManager || isDoctor);
     if (!has && !showDraft && !isDoctor) return const SizedBox.shrink();
     return Card(
-      color: showDraft ? const Color(0xFFFFF8E1) : const Color(0xFFF0FFF4),
+      color: showDraft ? VC.orangeSoft : VC.greenSoft,
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Column(
@@ -1857,27 +1858,27 @@ class DoctorSummarySection extends StatelessWidget {
           children: [
             Text(tr('🏁 پوختەی کۆتایی دکتۆر'), style: const TextStyle(fontWeight: FontWeight.bold, color: _teal)),
             if (has) ...[
-              Text('${tr('د. {0}', [c['doctorSummaryBy'] ?? ''])} · ${AppStore.formatTimestamp(c['doctorSummaryAt'])}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              Text('${tr('د. {0}', [c['doctorSummaryBy'] ?? ''])} · ${AppStore.formatTimestamp(c['doctorSummaryAt'])}', style: const TextStyle(fontSize: 12, color: VC.muted)),
               Text('${c['doctorSummary']}'),
             ],
             if (showDraft) ...[
               const Divider(),
-              Text(tr('چاوەڕێی ڕەزامەندی بەڕێوەبەر'), style: const TextStyle(color: Colors.orange, fontSize: 12)),
+              Text(tr('چاوەڕێی ڕەزامەندی بەڕێوەبەر'), style: const TextStyle(color: VC.orange, fontSize: 12)),
               Text(draft),
               if (isManager)
                 Wrap(spacing: 8, children: [
                   ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                    style: ElevatedButton.styleFrom(backgroundColor: VC.green),
                     onPressed: () => CareService.decideDoctorSummary(caseId, c, true),
                     child: Text(tr('ڕەزامەندی'), style: const TextStyle(color: Colors.white)),
                   ),
                   OutlinedButton(
                     onPressed: () => CareService.decideDoctorSummary(caseId, c, false),
-                    child: Text(tr('ڕەتکردنەوە'), style: const TextStyle(color: Colors.red)),
+                    child: Text(tr('ڕەتکردنەوە'), style: const TextStyle(color: VC.red)),
                   ),
                 ]),
             ],
-            if (!has && !showDraft) Text(tr('ئارەزوومەندانەیە؛ ئەگەر ویستت لە کۆتایی چارەسەردا بینووسە.'), style: const TextStyle(color: Colors.grey)),
+            if (!has && !showDraft) Text(tr('ئارەزوومەندانەیە؛ ئەگەر ویستت لە کۆتایی چارەسەردا بینووسە.'), style: const TextStyle(color: VC.muted)),
             if (isDoctor)
               Align(
                 alignment: AlignmentDirectional.centerEnd,
@@ -1919,8 +1920,8 @@ class _DoctorPatientScreenState extends State<DoctorPatientScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(backgroundColor: _teal, title: Text(tr('فایلی نەخۆش')), centerTitle: true),
+      backgroundColor: VC.bg,
+      appBar: AppBar(title: Text(tr('فایلی نەخۆش')), centerTitle: true),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: _stream,
         builder: (context, snap) {
@@ -1932,7 +1933,7 @@ class _DoctorPatientScreenState extends State<DoctorPatientScreen> {
             padding: const EdgeInsets.all(12),
             children: [
               Card(
-                color: const Color(0xFFE6FFFA),
+                color: VC.tealSoft,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(
@@ -1942,9 +1943,9 @@ class _DoctorPatientScreenState extends State<DoctorPatientScreen> {
                       const SizedBox(height: 4),
                       Text(tr('تەمەن: {0} · ڕەگەز: {1} · گرووپی خوێن: {2}', [c['age'] ?? '-', c['gender'] ?? '-', c['bloodGroup'] ?? '-'])),
                       if (diseases.isNotEmpty) Text(tr('نەخۆشی درێژخایەن: {0}', [diseases])),
-                      Text('${c['service'] ?? ''}', style: const TextStyle(color: Colors.grey)),
+                      Text('${c['service'] ?? ''}', style: const TextStyle(color: VC.muted)),
                       if (c['doctorUntil'] is Timestamp)
-                        Text(tr('داخرا؛ تا {0} دەیبینیت', [AppStore.formatTimestamp(c['doctorUntil'])]), style: const TextStyle(color: Colors.orange)),
+                        Text(tr('داخرا؛ تا {0} دەیبینیت', [AppStore.formatTimestamp(c['doctorUntil'])]), style: const TextStyle(color: VC.orange)),
                     ],
                   ),
                 ),
@@ -1999,7 +2000,7 @@ class PreviousNurseWork extends StatelessWidget {
           ..sort((a, b) => (_toDate(b.data()['closedAt']) ?? DateTime(2000)).compareTo(_toDate(a.data()['closedAt']) ?? DateTime(2000)));
         if (docs.isEmpty) return const SizedBox.shrink();
         return Card(
-          color: const Color(0xFFF7FAFC),
+          color: VC.bg,
           child: ExpansionTile(
             initiallyExpanded: true,
             leading: const Icon(Icons.assignment_return, color: _teal),
@@ -2008,7 +2009,7 @@ class PreviousNurseWork extends StatelessWidget {
             childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
             children: [
               for (final d in docs.take(5)) _visit(d.data()),
-              if (docs.length > 5) Text(tr('بۆ سەردانە کۆنترەکان فایلەکە بکەرەوە.'), style: const TextStyle(color: Colors.grey, fontSize: 12)),
+              if (docs.length > 5) Text(tr('بۆ سەردانە کۆنترەکان فایلەکە بکەرەوە.'), style: const TextStyle(color: VC.muted, fontSize: 12)),
             ],
           ),
         );
@@ -2027,7 +2028,7 @@ class PreviousNurseWork extends StatelessWidget {
       width: double.infinity,
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFFE2E8F0))),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: VC.line)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -3,6 +3,7 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 
 import 'admin_screens.dart';
 import 'admin_service.dart';
@@ -36,7 +37,7 @@ import 'contact_screens.dart';
 // هەر تابێک ویجێتی خۆی هەیە و stream ـی خۆی دروست دەکات، بۆ ئەوەی کاتێک لە نێوان
 // تابەکاندا دەگوازیتەوە هیچ کێشەیەک دروست نەبێت.
 
-const Color _teal = Color(0xFF2C7A7B);
+const Color _teal = VC.teal;
 
 void _snack(BuildContext context, String text, {Color? color}) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), backgroundColor: color));
@@ -51,7 +52,7 @@ Widget? _streamStatus(AsyncSnapshot snapshot) {
         child: Text(
           tr('هەڵە لە خوێندنەوەی داتا:\n{0}', [snapshot.error]),
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.red),
+          style: const TextStyle(color: VC.red),
         ),
       ),
     );
@@ -66,7 +67,7 @@ Widget _emptyText(String text) => Center(
     child: Text(
       text,
       textAlign: TextAlign.center,
-      style: const TextStyle(fontSize: 16, color: Colors.grey),
+      style: const TextStyle(fontSize: 16, color: VC.muted),
     ),
   ),
 );
@@ -78,7 +79,7 @@ Future<bool> _run(BuildContext context, Future<void> Function() action, {String?
     if (success != null && context.mounted) _snack(context, success);
     return true;
   } catch (e) {
-    if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), color: Colors.red);
+    if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), color: VC.red);
     return false;
   }
 }
@@ -99,7 +100,7 @@ Future<String?> pickRoleDialog(BuildContext context, String name, String current
               if (approving)
                 Padding(
                   padding: EdgeInsets.only(bottom: 6),
-                  child: Text(tr('ڕۆڵی پێشنیارکراو پشتڕاست بکەرەوە یان بیگۆڕە:'), style: TextStyle(color: Colors.grey)),
+                  child: Text(tr('ڕۆڵی پێشنیارکراو پشتڕاست بکەرەوە یان بیگۆڕە:'), style: TextStyle(color: VC.muted)),
                 ),
               for (final r in Catalog.active(Catalog.staffRoles))
                 RadioListTile<String>(
@@ -149,15 +150,15 @@ class ManagerDashboardScreen extends StatelessWidget {
     final wide = MediaQuery.sizeOf(context).width >= 700;
     final icons = <Widget>[
       IconButton(
-        icon: const Icon(Icons.emergency, color: Color(0xFFFFCDD2)),
-        tooltip: tr('🚨 فریاکەوتنەکان'),
+        icon: const Icon(Icons.emergency, color: VC.red),
+        tooltip: tr('فریاکەوتن'),
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EmergencyListScreen(byName: tr('بەڕێوەبەر'), manager: true))),
       ),
-      const ActiveCareButton(),
-      const DoctorLinkRequestsButton(),
-      const ChatInboxButton(),
-      NotificationBell(create: FirebaseService.streamManagerNotifications, viewer: CaseViewer.manager),
-      const LanguageButton(),
+      Labeled(tr('چاودێری چالاک'), const ActiveCareButton()),
+      Labeled(tr('داوای دکتۆر'), const DoctorLinkRequestsButton()),
+      Labeled(tr('نامەکان'), const ChatInboxButton()),
+      Labeled(tr('ئاگادارکردنەوە'), NotificationBell(create: FirebaseService.streamManagerNotifications, viewer: CaseViewer.manager)),
+      Labeled(tr('زمان'), const LanguageButton()),
       IconButton(
         icon: const Icon(Icons.shield),
         tooltip: tr('بەشی ئادمین'),
@@ -180,7 +181,7 @@ class ManagerDashboardScreen extends StatelessWidget {
       ),
       IconButton(
         icon: const Icon(Icons.history_edu),
-        tooltip: tr('تۆماری کارەکان (کێ چی کرد)'),
+        tooltip: tr('تۆماری کارەکان'),
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AuditLogScreen())),
       ),
       IconButton(
@@ -190,7 +191,7 @@ class ManagerDashboardScreen extends StatelessWidget {
       ),
       IconButton(
         icon: const Icon(Icons.account_balance),
-        tooltip: tr('حسابات'),
+        tooltip: tr('حسابی من'),
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ManagerAccountScreen())),
       ),
       IconButton(
@@ -203,17 +204,13 @@ class ManagerDashboardScreen extends StatelessWidget {
       length: 6,
       child: Scaffold(
         appBar: AppBar(
-          backgroundColor: _teal,
           // لە مۆبایلدا ٨ ئایکۆنەکە جێیان نابێتەوە: ڕیزەکە بە پەنجە ڕادەکێشرێت. لە شاشەی گەورەدا ناونیشانیش دیارە.
-          title: wide ? Text(tr('داشبۆردی بەڕێوەبەر - ڤیتارین')) : _ScrollableIcons(children: icons),
-          titleSpacing: wide ? null : 0,
-          centerTitle: wide,
+          title: Text(wide ? tr('داشبۆردی بەڕێوەبەر - ڤیتارین') : tr('داشبۆردی بەڕێوەبەر')),
           actions: wide ? icons : null,
-          bottom: TabBar(
+          bottom: HeaderBottom(
+            icons: wide ? null : icons,
+            tabs: TabBar(
             isScrollable: true,
-            indicatorColor: Colors.white,
-            labelColor: Colors.white,
-            unselectedLabelColor: Colors.white70,
             tabs: [
               Tab(icon: Icon(Icons.people), text: tr('داخلکراوەکان')),
               Tab(icon: Icon(Icons.how_to_reg), text: tr('پەسەندکردنی ستاف')),
@@ -222,6 +219,7 @@ class ManagerDashboardScreen extends StatelessWidget {
               Tab(icon: Icon(Icons.science), text: tr('فەحسەکانی تاقیگە')),
               Tab(icon: Icon(Icons.list_alt), text: tr('لیستەکان')),
             ],
+          ),
           ),
         ),
         body: Column(
@@ -246,7 +244,7 @@ extension _AdminDashboard on ManagerDashboardScreen {
     final icons = <Widget>[
       if (AdminMode.can(AdminPerm.emergency))
         IconButton(
-          icon: const Icon(Icons.emergency, color: Color(0xFFFFCDD2)),
+          icon: const Icon(Icons.emergency, color: VC.redSoft),
           tooltip: tr('🚨 فریاکەوتنەکان'),
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EmergencyListScreen(byName: a.name, manager: false))),
         ),
@@ -256,9 +254,9 @@ extension _AdminDashboard on ManagerDashboardScreen {
           tooltip: tr('ستافی خەفەر'),
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OnDutyScreen())),
         ),
-      if (AdminMode.can(AdminPerm.schedule)) const ActiveCareButton(),
-      if (AdminMode.can(AdminPerm.doctorLinks)) const DoctorLinkRequestsButton(),
-      if (AdminMode.can(AdminPerm.contact)) const ChatInboxButton(),
+      if (AdminMode.can(AdminPerm.schedule)) Labeled(tr('چاودێری چالاک'), const ActiveCareButton()),
+      if (AdminMode.can(AdminPerm.doctorLinks)) Labeled(tr('داوای دکتۆر'), const DoctorLinkRequestsButton()),
+      if (AdminMode.can(AdminPerm.contact)) Labeled(tr('نامەکان'), const ChatInboxButton()),
       if (AdminMode.can(AdminPerm.cash))
         IconButton(
           icon: const Icon(Icons.account_balance_wallet),
@@ -271,19 +269,17 @@ extension _AdminDashboard on ManagerDashboardScreen {
           tooltip: tr('زیادکردنی نەخۆش'),
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddPatientScreen())),
         ),
-      NotificationBell(create: () => FirebaseService.streamMyNotifications(a.uid), viewer: CaseViewer.manager),
-      const LanguageButton(),
+      Labeled(tr('ئاگادارکردنەوە'), NotificationBell(create: () => FirebaseService.streamMyNotifications(a.uid), viewer: CaseViewer.manager)),
+      Labeled(tr('زمان'), const LanguageButton()),
       IconButton(icon: const Icon(Icons.logout), tooltip: tr('دەرچوون'), onPressed: onLogout),
     ];
     final cases = AdminMode.anyCase;
     final none = AdminMode.perms?.isEmpty ?? true;
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: _teal,
-        title: wide ? Text(tr('ئادمین: {0}', [a.name])) : _ScrollableIcons(children: icons),
-        titleSpacing: wide ? null : 0,
-        centerTitle: wide,
+        title: Text(tr('ئادمین: {0}', [a.name])),
         actions: wide ? icons : null,
+        bottom: wide ? null : HeaderBottom(icons: icons, tabs: const PreferredSize(preferredSize: Size.zero, child: SizedBox())),
       ),
       body: Column(
         children: [
@@ -300,7 +296,7 @@ extension _AdminDashboard on ManagerDashboardScreen {
                       child: Text(
                         none ? tr('هێشتا هیچ دەسەڵاتێکت پێ نەدراوە. چاوەڕێی بەڕێوەبەر بە.') : tr('دوگمەکانی سەرەوە بەکاربهێنە.'),
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.grey),
+                        style: const TextStyle(color: VC.muted),
                       ),
                     ),
                   ),
@@ -312,23 +308,6 @@ extension _AdminDashboard on ManagerDashboardScreen {
 }
 
 // ڕیزی ئایکۆنەکانی سەرەوە: بە پەنجە (یان ماوس) بۆ ڕاست و چەپ دەجوڵێت
-class _ScrollableIcons extends StatelessWidget {
-  final List<Widget> children;
-  const _ScrollableIcons({required this.children});
-
-  @override
-  Widget build(BuildContext context) {
-    return ScrollConfiguration(
-      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false, dragDevices: PointerDeviceKind.values.toSet()),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        child: Row(mainAxisSize: MainAxisSize.min, children: children),
-      ),
-    );
-  }
-}
-
 // چالاک / ئەرشیف
 class _ArchiveChips extends StatelessWidget {
   final bool archived;
@@ -380,7 +359,7 @@ class _UsersTabState extends State<_UsersTab> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: unblock ? Colors.green : Colors.red),
+            style: ElevatedButton.styleFrom(backgroundColor: unblock ? VC.green : VC.red),
             onPressed: () {
               Navigator.pop(dialogContext);
               _run(
@@ -425,7 +404,7 @@ class _UsersTabState extends State<_UsersTab> {
                       child: ChoiceChip(
                         label: Text(e.value),
                         selected: _filter == e.key,
-                        selectedColor: (e.key == 'blocked' ? Colors.red : _teal).withValues(alpha: 0.2),
+                        selectedColor: (e.key == 'blocked' ? VC.red : _teal).withValues(alpha: 0.2),
                         onSelected: (_) => setState(() => _filter = e.key),
                       ),
                     ),
@@ -468,7 +447,7 @@ class _UsersTabState extends State<_UsersTab> {
                                   children: [
                                     if (!isPatient && !u.archived)
                                       IconButton(
-                                        icon: const Icon(Icons.swap_horiz, color: Colors.blueGrey),
+                                        icon: const Icon(Icons.swap_horiz, color: VC.slate),
                                         tooltip: tr('گۆڕینی ڕۆڵ'),
                                         onPressed: () async {
                                           final role = await pickRoleDialog(context, u.name, u.staffRole);
@@ -484,7 +463,7 @@ class _UsersTabState extends State<_UsersTab> {
                                       ),
                                     if (isPatient && !u.archived) // لە ئەرشیفدا دەست لە ناوەکە بدە بۆ کردنەوەی
                                       IconButton(
-                                        icon: const Icon(Icons.folder_open, color: Colors.green),
+                                        icon: const Icon(Icons.folder_open, color: VC.green),
                                         tooltip: tr('ئەرشیفی نەخۆش'),
                                         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PatientRecordScreen(patient: u))),
                                       ),
@@ -496,7 +475,7 @@ class _UsersTabState extends State<_UsersTab> {
                                       ),
                                     if (!u.deleted || u.blocked)
                                       IconButton(
-                                        icon: Icon(u.blocked ? Icons.lock_open : Icons.block, color: u.blocked ? Colors.green : Colors.red),
+                                        icon: Icon(u.blocked ? Icons.lock_open : Icons.block, color: u.blocked ? VC.green : VC.red),
                                         tooltip: u.blocked ? tr('لابردنی بلۆک') : tr('بلۆککردن'),
                                         onPressed: () => _confirmBlock(u),
                                       ),
@@ -504,7 +483,7 @@ class _UsersTabState extends State<_UsersTab> {
                                     // بلۆککراو سەتڵی نییە: لە بەشی بلۆک دەمێنێتەوە تا بلۆکەکەی لادەبرێت
                                     if (!u.blocked)
                                       IconButton(
-                                        icon: const Icon(Icons.delete_forever, color: Colors.red),
+                                        icon: const Icon(Icons.delete_forever, color: VC.red),
                                         tooltip: tr('سڕینەوە'),
                                         onPressed: () async {
                                           final choice = await askTrash(
@@ -566,7 +545,7 @@ class _StaffRequestsTabState extends State<_StaffRequestsTab> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(backgroundColor: VC.red),
             onPressed: () {
               Navigator.pop(dialogContext);
               _run(context, () => FirebaseService.rejectStaff(u.uid, u.name), success: tr('داواکارییەکەی {0} ڕەتکرایەوە ✕', [u.name]));
@@ -611,7 +590,7 @@ class _StaffRequestsTabState extends State<_StaffRequestsTab> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: Icon(Icons.check_circle, color: Colors.green, size: 30),
+                      icon: Icon(Icons.check_circle, color: VC.green, size: 30),
                       tooltip: tr('پەسەند'),
                       // بەڕێوەبەر ڕۆڵی پێشنیارکراو پشتڕاست دەکاتەوە یان دەیگۆڕێت
                       onPressed: () async {
@@ -621,7 +600,7 @@ class _StaffRequestsTabState extends State<_StaffRequestsTab> {
                       },
                     ),
                     IconButton(
-                      icon: Icon(Icons.cancel, color: Colors.red, size: 30),
+                      icon: Icon(Icons.cancel, color: VC.red, size: 30),
                       tooltip: tr('ڕەتکردنەوە'),
                       onPressed: () => _confirmReject(u),
                     ),
@@ -764,7 +743,7 @@ class _CasesTabState extends State<_CasesTab> {
                                   ),
                                 if (!AdminMode.isAdmin)
                                   IconButton(
-                                    icon: const Icon(Icons.delete_forever, color: Colors.red),
+                                    icon: const Icon(Icons.delete_forever, color: VC.red),
                                     tooltip: tr('سڕینەوە'),
                                     onPressed: () async {
                                       final name = '${c['patientName'] ?? ''}';
@@ -873,7 +852,7 @@ class _PatientFilesTabState extends State<_PatientFilesTab> {
                                       ),
                                     if (ManagerSession.canDelete) ManagerEditButton(ref: FirebaseService.files.doc(docs[index].id), what: 'فایلی کەسی'),
                                     IconButton(
-                                      icon: const Icon(Icons.delete_forever, color: Colors.red),
+                                      icon: const Icon(Icons.delete_forever, color: VC.red),
                                       tooltip: tr('سڕینەوە'),
                                       onPressed: () async {
                                         final choice = await askTrash(
@@ -991,7 +970,7 @@ class _LabTestsTabState extends State<_LabTestsTab> {
               final double? price = double.tryParse(AppStore.normalizeDigits(priceController.text));
               final bool exists = existingNames.contains(testName);
               if (testName.isEmpty || price == null || price < 0 || exists) {
-                _snack(context, exists ? tr('ئەم فەحسە پێشتر هەیە') : tr('تکایە ناو و نرخێکی دروست بنووسە'), color: Colors.orange);
+                _snack(context, exists ? tr('ئەم فەحسە پێشتر هەیە') : tr('تکایە ناو و نرخێکی دروست بنووسە'), color: VC.orange);
                 return;
               }
               Navigator.pop(dialogContext);
@@ -1061,7 +1040,7 @@ class _LabTestsTabState extends State<_LabTestsTab> {
                                         ),
                                       ),
                                     IconButton(
-                                      icon: const Icon(Icons.delete_forever, color: Colors.red),
+                                      icon: const Icon(Icons.delete_forever, color: VC.red),
                                       tooltip: tr('سڕینەوە'),
                                       onPressed: () async {
                                         final choice = await askTrash(

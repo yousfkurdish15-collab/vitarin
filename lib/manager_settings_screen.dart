@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'main.dart';
 import 'app_store.dart';
 import 'firebase_service.dart';
@@ -17,7 +18,7 @@ class ManagerSettingsScreen extends StatefulWidget {
 }
 
 class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
-  void _showMessage(String text, {Color color = Colors.green}) {
+  void _showMessage(String text, {Color color = VC.green}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(text), backgroundColor: color),
     );
@@ -87,7 +88,7 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
                   ),
                   if (error != null) ...[
                     const SizedBox(height: 8),
-                    Text(error!, style: const TextStyle(color: Colors.red)),
+                    Text(error!, style: const TextStyle(color: VC.red)),
                   ],
                 ],
               ),
@@ -98,7 +99,7 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
                 child: Text(tr('پاشگەزبوونەوە')),
               ),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),
+                style: ElevatedButton.styleFrom(backgroundColor: VC.teal),
                 onPressed: busy ? null : submit,
                 child: busy
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
@@ -123,7 +124,7 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(backgroundColor: VC.red),
             onPressed: () async {
               Navigator.pop(dialogContext);
               try {
@@ -132,7 +133,7 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
                 _showMessage(count == 0 ? tr('هیچ فایلێکی بەسەرچوو نییە') : tr('{0} فایلی بەسەرچوو سڕایەوە', [count]));
               } catch (e) {
                 if (!mounted) return;
-                _showMessage(tr('هەڵە: {0}', [e]), color: Colors.red);
+                _showMessage(tr('هەڵە: {0}', [e]), color: VC.red);
               }
             },
             child: Text(tr('سڕینەوە'), style: TextStyle(color: Colors.white)),
@@ -154,7 +155,7 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
             child: Text(tr('پاشگەزبوونەوە')),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(backgroundColor: VC.red),
             onPressed: () async {
               Navigator.pop(dialogContext);
               await FirebaseService.signOut();
@@ -175,7 +176,6 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF2C7A7B),
         title: Text(tr('ڕێکخستنەکانی بەڕێوەبەر')),
         centerTitle: true,
       ),
@@ -184,12 +184,12 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
         children: [
           Text(
             tr('هەژمار و سەلامەتی'),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2C7A7B)),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: VC.teal),
           ),
           const SizedBox(height: 10),
           Card(
             child: ListTile(
-              leading: const Icon(Icons.lock, color: Color(0xFF2C7A7B)),
+              leading: const Icon(Icons.lock, color: VC.teal),
               title: Text(tr('گۆڕینی پاسۆردی بەڕێوەبەر')),
               subtitle: Text(tr('پاسۆردی ئەکاونتی بەڕێوەبەر لە Firebase')),
               trailing: const Icon(Icons.arrow_forward_ios, size: 16),
@@ -199,14 +199,14 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
           const SizedBox(height: 20),
           Text(
             tr('دکتۆری نیشتەجێی خولاوە'),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2C7A7B)),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: VC.teal),
           ),
           const SizedBox(height: 10),
           Card(
             child: ValueListenableBuilder<bool>(
               valueListenable: ResidentService.forPatients,
               builder: (context, on, _) => SwitchListTile(
-                activeThumbColor: const Color(0xFF2C7A7B),
+                activeThumbColor: VC.teal,
                 value: on,
                 title: Text(tr('پیشاندان بۆ نەخۆش')),
                 subtitle: Text(tr('کە کرایەوە: نەخۆش لە فریاکەوتندا دەتوانێت داوای دکتۆر بکات و ناوی دکتۆر دەبینێت. لای ستاف هەمیشە کارایە.')),
@@ -215,7 +215,7 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
                     await ResidentService.setForPatients(v);
                   } catch (e) {
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: VC.red));
                     }
                   }
                 },
@@ -225,12 +225,12 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
           const SizedBox(height: 20),
           Text(
             tr('هەڵگرتنی فایلەکان'),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2C7A7B)),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: VC.teal),
           ),
           const SizedBox(height: 10),
           Card(
             child: ListTile(
-              leading: const Icon(Icons.auto_delete_outlined, color: Colors.red),
+              leading: const Icon(Icons.auto_delete_outlined, color: VC.red),
               title: Text(tr('سڕینەوەی فایلە بەسەرچووەکان')),
               subtitle: Text(tr('تەنها ئەوانەی زیاتر لە ٣ ساڵە هەڵگیراون')),
               trailing: const Icon(Icons.arrow_forward_ios, size: 16),
@@ -243,7 +243,7 @@ class _ManagerSettingsScreenState extends State<ManagerSettingsScreen> {
             icon: const Icon(Icons.logout, color: Colors.white),
             label: Text(tr('دەرچوون لە ئەکاونت'), style: TextStyle(fontSize: 16, color: Colors.white)),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red.shade700,
+              backgroundColor: VC.redDark,
               minimumSize: const Size(double.infinity, 50),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),

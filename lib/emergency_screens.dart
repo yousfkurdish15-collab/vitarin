@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'app_store.dart';
@@ -17,8 +18,8 @@ import 'tr.dart';
 import 'manager_delete.dart';
 import 'resident_service.dart';
 
-const _teal = Color(0xFF2C7A7B);
-const _red = Color(0xFFD32F2F);
+const _teal = VC.teal;
+const _red = VC.red;
 
 int _ms(dynamic t) => t is Timestamp ? t.millisecondsSinceEpoch : DateTime.now().millisecondsSinceEpoch;
 
@@ -32,9 +33,9 @@ String _statusText(String s) => switch (s) {
 
 Color _statusColor(String s) => switch (s) {
       'new' => _red,
-      'alerted' => Colors.orange,
-      'dispatched' => Colors.green,
-      _ => Colors.grey,
+      'alerted' => VC.orange,
+      'dispatched' => VC.green,
+      _ => VC.muted,
     };
 
 // ================================================================ نەخۆش: دوگمەی سوور
@@ -107,9 +108,9 @@ class _PatientEmergencyScreenState extends State<PatientEmergencyScreen> {
         _voice = null;
         _image = null;
       });
-      if (mounted) _snack(tr('🚨 داواکەت نێردرا. بەڕێوەبەر ئاگادار کرایەوە.'), Colors.green);
+      if (mounted) _snack(tr('🚨 داواکەت نێردرا. بەڕێوەبەر ئاگادار کرایەوە.'), VC.green);
     } catch (e) {
-      if (mounted) _snack(tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(tr('هەڵە: {0}', [e]), VC.red);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -136,7 +137,7 @@ class _PatientEmergencyScreenState extends State<PatientEmergencyScreen> {
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             if ((e['messageToPatient'] ?? '').toString().isNotEmpty) Text('💬 ${e['messageToPatient']}'),
           ] else
-            Text(tr('تکایە ئارام بە، بە زووترین کات وەڵامت دەدرێتەوە.'), style: const TextStyle(color: Colors.grey)),
+            Text(tr('تکایە ئارام بە، بە زووترین کات وەڵامت دەدرێتەوە.'), style: const TextStyle(color: VC.muted)),
         ]),
       ),
     );
@@ -145,8 +146,8 @@ class _PatientEmergencyScreenState extends State<PatientEmergencyScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFFF5F5),
-      appBar: AppBar(backgroundColor: _red, title: Text(tr('🚨 فریاکەوتنی خێرا')), centerTitle: true),
+      backgroundColor: VC.redSoft,
+      appBar: AppBar(title: Text(tr('🚨 فریاکەوتنی خێرا')), centerTitle: true),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _stream,
         builder: (context, snap) {
@@ -234,9 +235,8 @@ class _EmergencyListScreenState extends State<EmergencyListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: VC.bg,
       appBar: AppBar(
-        backgroundColor: _red,
         title: Text(tr('🚨 فریاکەوتنەکان')),
         centerTitle: true,
         actions: [
@@ -261,7 +261,7 @@ class _EmergencyListScreenState extends State<EmergencyListScreen> {
               const SizedBox(width: 8),
               ChoiceChip(label: Text(tr('داخراو')), selected: _closed, onSelected: (_) => setState(() => _closed = true)),
             ]),
-            if (docs.isEmpty) Padding(padding: const EdgeInsets.all(30), child: Center(child: Text(tr('هیچ فریاکەوتنێک نییە'), style: const TextStyle(color: Colors.grey)))),
+            if (docs.isEmpty) Padding(padding: const EdgeInsets.all(30), child: Center(child: Text(tr('هیچ فریاکەوتنێک نییە'), style: const TextStyle(color: VC.muted)))),
             for (final d in docs)
               Card(
                 child: ListTile(
@@ -295,11 +295,11 @@ Widget emergencyInfo(BuildContext context, Map<String, dynamic> e) {
     SelectableText('📞 ${e['patientPhone'] ?? ''}'),
     Text('🏠 ${e['address'] ?? ''}'),
     if (lat != null && lng != null)
-      SelectableText('📍 https://maps.google.com/?q=$lat,$lng', style: const TextStyle(color: Colors.blue))
+      SelectableText('📍 https://maps.google.com/?q=$lat,$lng', style: const TextStyle(color: VC.blue))
     else
-      Text(tr('📍 شوێنی GPS نەنێردرا'), style: const TextStyle(color: Colors.grey)),
+      Text(tr('📍 شوێنی GPS نەنێردرا'), style: const TextStyle(color: VC.muted)),
     Text('🕒 ${AppStore.formatTimestamp(e['createdAt'])}'),
-    if (e['wantsDoctor'] == true) Text(tr('🩺 نەخۆش داوای دکتۆری کردووە'), style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2B6CB0))),
+    if (e['wantsDoctor'] == true) Text(tr('🩺 نەخۆش داوای دکتۆری کردووە'), style: const TextStyle(fontWeight: FontWeight.bold, color: VC.blue)),
     if ((e['note'] ?? '').toString().isNotEmpty) ...[const SizedBox(height: 6), Text('📝 ${e['note']}', style: const TextStyle(fontSize: 15))],
     if (audio != null) VoicePlayer(bytes: audio, mime: (e['audioMime'] ?? 'audio/webm').toString(), color: _red),
     if (img != null)
@@ -330,9 +330,9 @@ class _EmergencyDetailScreenState extends State<EmergencyDetailScreen> {
   Future<void> _run(Future<void> Function() f, String ok) async {
     try {
       await f();
-      if (mounted) _snack(ok, Colors.green);
+      if (mounted) _snack(ok, VC.green);
     } catch (e) {
-      if (mounted) _snack(tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(tr('هەڵە: {0}', [e]), VC.red);
     }
   }
 
@@ -365,7 +365,7 @@ class _EmergencyDetailScreenState extends State<EmergencyDetailScreen> {
     try {
       choices = await _staffChoices();
     } catch (err) {
-      _snack(tr('هەڵە: {0}', [err]), Colors.red);
+      _snack(tr('هەڵە: {0}', [err]), VC.red);
       return;
     }
     if (!mounted) return;
@@ -420,14 +420,14 @@ class _EmergencyDetailScreenState extends State<EmergencyDetailScreen> {
         builder: (c, setD) => AlertDialog(
           title: Text(tr('ناردنی ستاف بۆ نەخۆش')),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (names.isEmpty) Text(tr('سەرەتا ستاف ئاگادار بکەرەوە.'), style: const TextStyle(color: Colors.orange)),
+            if (names.isEmpty) Text(tr('سەرەتا ستاف ئاگادار بکەرەوە.'), style: const TextStyle(color: VC.orange)),
             for (final n in names)
               RadioListTile<String>(
                 value: n,
                 groupValue: name,
                 onChanged: (v) => setD(() => name = v),
                 title: Text(n),
-                subtitle: ready.contains(n) ? Text(tr('✅ ئامادەیە'), style: const TextStyle(color: Colors.green)) : null,
+                subtitle: ready.contains(n) ? Text(tr('✅ ئامادەیە'), style: const TextStyle(color: VC.green)) : null,
               ),
             TextField(controller: minutes, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('لە ماوەی چەند خولەکدا دەگات؟'))),
             TextField(controller: msg, decoration: InputDecoration(labelText: tr('نامە بۆ نەخۆش (ئارەزوومەندانە)'))),
@@ -435,7 +435,7 @@ class _EmergencyDetailScreenState extends State<EmergencyDetailScreen> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('پاشگەزبوونەوە'))),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+              style: ElevatedButton.styleFrom(backgroundColor: VC.green),
               onPressed: name == null ? null : () => Navigator.pop(c, true),
               child: Text(tr('ناردن و ئاگادارکردنەوەی نەخۆش'), style: const TextStyle(color: Colors.white)),
             ),
@@ -451,8 +451,8 @@ class _EmergencyDetailScreenState extends State<EmergencyDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(backgroundColor: _red, title: Text(tr('🚨 فریاکەوتن')), centerTitle: true),
+      backgroundColor: VC.bg,
+      appBar: AppBar(title: Text(tr('🚨 فریاکەوتن')), centerTitle: true),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: _stream,
         builder: (context, snap) {
@@ -475,23 +475,23 @@ class _EmergencyDetailScreenState extends State<EmergencyDetailScreen> {
                 padding: const EdgeInsets.all(14),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(tr('ئاگادارکراوەکان: {0}', [alerted.isEmpty ? '-' : alerted])),
-                  Text(tr('ئامادەن: {0}', [ready.isEmpty ? '-' : ready]), style: const TextStyle(color: Colors.green)),
+                  Text(tr('ئامادەن: {0}', [ready.isEmpty ? '-' : ready]), style: const TextStyle(color: VC.green)),
                   if (s == 'dispatched') Text(tr('🚑 نێردرا: {0} · {1} خولەک', [e['dispatchedName'] ?? '', e['etaMinutes'] ?? ''])),
-                  if ((e['handledBy'] ?? '').toString().isNotEmpty) Text(tr('بەڕێوەبردن لەلایەن: {0}', [e['handledBy']]), style: const TextStyle(color: Colors.grey)),
+                  if ((e['handledBy'] ?? '').toString().isNotEmpty) Text(tr('بەڕێوەبردن لەلایەن: {0}', [e['handledBy']]), style: const TextStyle(color: VC.muted)),
                 ]),
               ),
             ),
             if (s != 'closed') ...[
               const SizedBox(height: 8),
               ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, minimumSize: const Size.fromHeight(50)),
+                style: ElevatedButton.styleFrom(backgroundColor: VC.orange, minimumSize: const Size.fromHeight(50)),
                 onPressed: () => _alert(e),
                 icon: const Icon(Icons.notifications_active, color: Colors.white),
                 label: Text(tr('١. ئاگادارکردنەوەی ستاف (خەفەر)'), style: const TextStyle(color: Colors.white, fontSize: 16)),
               ),
               const SizedBox(height: 8),
               ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.green, minimumSize: const Size.fromHeight(50)),
+                style: ElevatedButton.styleFrom(backgroundColor: VC.green, minimumSize: const Size.fromHeight(50)),
                 onPressed: () => _dispatch(e),
                 icon: const Icon(Icons.local_hospital, color: Colors.white),
                 label: Text(tr('٢. ناردنی ستاف و ئاگادارکردنەوەی نەخۆش'), style: const TextStyle(color: Colors.white, fontSize: 16)),
@@ -525,7 +525,7 @@ class _OnDutyScreenState extends State<OnDutyScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(backgroundColor: _teal, title: Text(tr('ستافی خەفەر')), centerTitle: true),
+      appBar: AppBar(title: Text(tr('ستافی خەفەر')), centerTitle: true),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _duty,
         builder: (context, dutySnap) {
@@ -542,7 +542,7 @@ class _OnDutyScreenState extends State<OnDutyScreen> {
                   .toList();
               return ListView(padding: const EdgeInsets.all(12), children: [
                 Text(tr('ئەو ستافانەی ئەمڕۆ خەفەرن دیاری بکە. لە کاتی فریاکەوتندا، ئادمینیش دەتوانێت ئاگاداریان بکاتەوە.'),
-                    style: const TextStyle(color: Colors.grey)),
+                    style: const TextStyle(color: VC.muted)),
                 for (final u in staff)
                   SwitchListTile(
                     value: onIds.contains(u.uid),
@@ -554,7 +554,7 @@ class _OnDutyScreenState extends State<OnDutyScreen> {
                         await ContactService.setOnDuty(u, v);
                       } catch (e) {
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: VC.red));
                         }
                       }
                     },
@@ -593,7 +593,7 @@ class _EmergencyBannerState extends State<EmergencyBanner> {
       showDialog(
         context: context,
         builder: (c) => AlertDialog(
-          backgroundColor: const Color(0xFFFFEBEE),
+          backgroundColor: VC.redSoft,
           title: Row(children: [const Icon(Icons.emergency, color: _red, size: 30), const SizedBox(width: 8), Expanded(child: Text(tr('🚨 فریاکەوتن!')))]),
           content: SizedBox(width: double.maxFinite, child: SingleChildScrollView(child: emergencyInfo(c, e))),
           actions: [
@@ -611,7 +611,7 @@ class _EmergencyBannerState extends State<EmergencyBanner> {
                 try {
                   await ContactService.markReady(id, staff);
                 } catch (err) {
-                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [err])), backgroundColor: Colors.red));
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [err])), backgroundColor: VC.red));
                 }
               },
               child: Text(widget.staff == null ? tr('بینین') : tr('ئامادەم'), style: const TextStyle(color: Colors.white)),
@@ -646,7 +646,7 @@ class _EmergencyBannerState extends State<EmergencyBanner> {
           if ((staff == null && s == 'new') || (staff != null && s == 'alerted' && !iAmReady)) _popup(d.id, d.data());
         }
         return Container(
-          color: const Color(0xFFFFEBEE),
+          color: VC.redSoft,
           padding: const EdgeInsets.all(8),
           child: Column(children: [
             for (final d in docs)
@@ -668,7 +668,7 @@ class _EmergencyBannerState extends State<EmergencyBanner> {
                                   await ContactService.markReady(d.id, staff);
                                 } catch (e) {
                                   if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+                                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: VC.red));
                                   }
                                 }
                               },
@@ -724,7 +724,7 @@ class _StaffDutyButtonState extends State<StaffDutyButton> {
                 style: TextStyle(fontWeight: (h == 12 || h == 24) ? FontWeight.w900 : FontWeight.normal, fontSize: (h == 12 || h == 24) ? 14 : 12),
               ),
               selected: selected == h,
-              selectedColor: const Color(0xFFB2F5EA),
+              selectedColor: VC.tealSoft,
               onSelected: (_) => onPick(h),
             ),
           ),
@@ -754,7 +754,7 @@ class _StaffDutyButtonState extends State<StaffDutyButton> {
                 const SizedBox(height: 4),
                 _hourGrid(untilH, (h) => setD(() => untilH = h)),
                 const SizedBox(height: 8),
-                Text(tr('ئەگەر کاتی کۆتایی لە کاتی دەستپێکردن کەمتر بێت، واتە ڕۆژی دواتر.'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                Text(tr('ئەگەر کاتی کۆتایی لە کاتی دەستپێکردن کەمتر بێت، واتە ڕۆژی دواتر.'), style: const TextStyle(fontSize: 12, color: VC.muted)),
               ],
             ),
           ),
@@ -762,11 +762,11 @@ class _StaffDutyButtonState extends State<StaffDutyButton> {
             if (current != null)
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, 'off'),
-                child: Text(tr('ناچالاک کردن'), style: const TextStyle(color: Colors.red)),
+                child: Text(tr('ناچالاک کردن'), style: const TextStyle(color: VC.red)),
               ),
             TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+              style: ElevatedButton.styleFrom(backgroundColor: VC.green),
               onPressed: fromH == null || untilH == null || untilH == fromH ? null : () => Navigator.pop(dialogContext, 'on'),
               child: Text(tr('ئەکتیڤ'), style: const TextStyle(color: Colors.white)),
             ),
@@ -789,10 +789,10 @@ class _StaffDutyButtonState extends State<StaffDutyButton> {
           until = until.add(const Duration(days: 1));
         }
         await ContactService.setMyDuty(widget.account, from, until);
-        messenger.showSnackBar(SnackBar(content: Text(tr('ئەکتیڤ بوویت ✓')), backgroundColor: Colors.green));
+        messenger.showSnackBar(SnackBar(content: Text(tr('ئەکتیڤ بوویت ✓')), backgroundColor: VC.green));
       }
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+      messenger.showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: VC.red));
     }
   }
 
@@ -807,7 +807,7 @@ class _StaffDutyButtonState extends State<StaffDutyButton> {
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           child: ActionChip(
-            backgroundColor: active ? Colors.green : const Color(0xFF1A5455),
+            backgroundColor: active ? VC.green : const Color(0xFF1A5455),
             side: BorderSide.none,
             avatar: Icon(active ? Icons.circle : Icons.circle_outlined, size: 14, color: Colors.white),
             label: Text(
@@ -898,7 +898,7 @@ class _NoDutyBannerState extends State<NoDutyBanner> {
           });
         }
         return Material(
-          color: Colors.orange.shade700,
+          color: VC.orangeDark,
           child: InkWell(
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OnDutyScreen())),
             child: Padding(

@@ -12,6 +12,7 @@ import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -24,18 +25,18 @@ import 'patient_extras.dart';
 import 'resident_service.dart';
 import 'tr.dart';
 
-const Color _teal = Color(0xFF2C7A7B);
-const Color _doc = Color(0xFF2B6CB0);
+const Color _teal = VC.teal;
+const Color _doc = VC.blue;
 
-void _snack(BuildContext context, String t, [Color c = Colors.green]) =>
+void _snack(BuildContext context, String t, [Color c = VC.green]) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t), backgroundColor: c));
 
 Widget _callButton(String phone) => phone.isEmpty
     ? const SizedBox.shrink()
     : TextButton.icon(
         onPressed: () => launchUrl(Uri.parse('tel:$phone')),
-        icon: const Icon(Icons.call, color: Colors.green),
-        label: Text(phone, textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.green)),
+        icon: const Icon(Icons.call, color: VC.green),
+        label: Text(phone, textDirection: TextDirection.ltr, style: const TextStyle(color: VC.green)),
       );
 
 // ================================================================ پەرستار: یارمەتی دکتۆری خەفەر
@@ -105,7 +106,7 @@ class _ResidentHelpCardState extends State<ResidentHelpCard> {
       );
       if (mounted) _snack(context, tr('پرسیارەکە بۆ دکتۆری خەفەر نێردرا ✓'));
     } catch (e) {
-      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
     }
   }
 
@@ -116,7 +117,7 @@ class _ResidentHelpCardState extends State<ResidentHelpCard> {
       builder: (dc) => AlertDialog(
         title: Text(tr('داواکاری سەردانی دکتۆری خولاوە')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(tr('بەڕێوەبەر یان ئادمین ڕەزامەندی دەدات و دکتۆر دەنێرێت.'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          Text(tr('بەڕێوەبەر یان ئادمین ڕەزامەندی دەدات و دکتۆر دەنێرێت.'), style: const TextStyle(fontSize: 12, color: VC.muted)),
           const SizedBox(height: 8),
           TextField(controller: note, maxLines: 3, decoration: InputDecoration(labelText: tr('بۆچی دکتۆر پێویستە؟'), border: const OutlineInputBorder())),
         ]),
@@ -135,7 +136,7 @@ class _ResidentHelpCardState extends State<ResidentHelpCard> {
       await ResidentService.requestVisit(widget.caseId, widget.c, note.text, widget.staff?.name ?? '');
       if (mounted) _snack(context, tr('داواکارییەکە نێردرا ✓ چاوەڕێی ڕەزامەندی بە.'));
     } catch (e) {
-      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
     }
   }
 
@@ -150,7 +151,7 @@ class _ResidentHelpCardState extends State<ResidentHelpCard> {
   Widget _card(BuildContext context) {
     final req = widget.c['residentRequest'] is Map ? Map<String, dynamic>.from(widget.c['residentRequest'] as Map) : null;
     return Card(
-      color: const Color(0xFFEBF8FF),
+      color: VC.blueSoft,
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -166,13 +167,13 @@ class _ResidentHelpCardState extends State<ResidentHelpCard> {
               if (active.isEmpty) {
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Text(tr('ئێستا هیچ دکتۆرێکی خولاوە ئەکتیڤ نییە.'), style: const TextStyle(color: Colors.grey)),
+                  child: Text(tr('ئێستا هیچ دکتۆرێکی خولاوە ئەکتیڤ نییە.'), style: const TextStyle(color: VC.muted)),
                 );
               }
               return Column(children: [
                 for (final r in active)
                   Row(children: [
-                    const Icon(Icons.circle, size: 10, color: Colors.green),
+                    const Icon(Icons.circle, size: 10, color: VC.green),
                     const SizedBox(width: 6),
                     Expanded(child: Text(tr('د. {0}', [r['name']]))),
                     _callButton(r['phone'] ?? ''),
@@ -223,7 +224,7 @@ class _ResidentHelpCardState extends State<ResidentHelpCard> {
                         (d.data()['answer'] ?? '').toString().isEmpty
                             ? tr('⏳ چاوەڕێی وەڵامی دکتۆر')
                             : '🩺 ${tr('د. {0}', [d.data()['answerBy'] ?? ''])}: ${d.data()['answer']}',
-                        style: TextStyle(color: (d.data()['answer'] ?? '').toString().isEmpty ? Colors.grey : _doc),
+                        style: TextStyle(color: (d.data()['answer'] ?? '').toString().isEmpty ? VC.muted : _doc),
                       ),
                     ]),
                   ),
@@ -254,11 +255,11 @@ class ResidentToolsCard extends StatelessWidget {
       const SizedBox(height: 6),
       referred
           ? Card(
-              color: Colors.red.shade50,
-              child: ListTile(leading: const Icon(Icons.local_hospital, color: Colors.red), title: Text(tr('🏥 نێردرا بۆ نەخۆشخانە'))),
+              color: VC.redSoft,
+              child: ListTile(leading: const Icon(Icons.local_hospital, color: VC.red), title: Text(tr('🏥 نێردرا بۆ نەخۆشخانە'))),
             )
           : OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(padding: const EdgeInsets.all(12), side: const BorderSide(color: Colors.red)),
+              style: OutlinedButton.styleFrom(padding: const EdgeInsets.all(12), side: const BorderSide(color: VC.red)),
               onPressed: () async {
                 final ok = await showDialog<bool>(
                   context: context,
@@ -268,7 +269,7 @@ class ResidentToolsCard extends StatelessWidget {
                     actions: [
                       TextButton(onPressed: () => Navigator.pop(dc), child: Text(tr('پاشگەزبوونەوە'))),
                       ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                        style: ElevatedButton.styleFrom(backgroundColor: VC.red),
                         onPressed: () => Navigator.pop(dc, true),
                         child: Text(tr('بەڵێ'), style: const TextStyle(color: Colors.white)),
                       ),
@@ -280,11 +281,11 @@ class ResidentToolsCard extends StatelessWidget {
                   await ResidentService.referToHospital(caseId, visitId, c, staff?.name ?? '');
                   if (context.mounted) _snack(context, tr('بەڕێوەبەر ئاگادار کرایەوە ✓'));
                 } catch (e) {
-                  if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+                  if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
                 }
               },
-              icon: const Icon(Icons.local_hospital, color: Colors.red),
-              label: Text(tr('🏥 ناردن بۆ نەخۆشخانە'), style: const TextStyle(color: Colors.red)),
+              icon: const Icon(Icons.local_hospital, color: VC.red),
+              label: Text(tr('🏥 ناردن بۆ نەخۆشخانە'), style: const TextStyle(color: VC.red)),
             ),
     ]);
   }
@@ -325,7 +326,7 @@ class _ResidentQuestionsTabState extends State<ResidentQuestionsTab> {
       await ResidentService.answer(id, q, t.text, widget.account.name);
       if (mounted) _snack(context, tr('وەڵامەکە نێردرا ✓'));
     } catch (e) {
-      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
     }
   }
 
@@ -347,15 +348,15 @@ class _ResidentQuestionsTabState extends State<ResidentQuestionsTab> {
             return ListView(padding: const EdgeInsets.all(12), children: [
               if (!active)
                 Card(
-                  color: Colors.orange.shade50,
+                  color: VC.orangeSoft,
                   child: ListTile(
-                    leading: const Icon(Icons.info, color: Colors.orange),
+                    leading: const Icon(Icons.info, color: VC.orange),
                     title: Text(tr('تۆ ئێستا ئەکتیڤ نیت. پرسیارەکان بۆ دکتۆری ئەکتیڤ دەنێردرێن.')),
                   ),
                 ),
               if (open.isEmpty && done.isEmpty)
-                Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(tr('هیچ پرسیارێک نییە'), style: const TextStyle(color: Colors.grey)))),
-              if (open.isNotEmpty) Text(tr('چاوەڕێی وەڵام ({0})', [open.length]), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red)),
+                Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(tr('هیچ پرسیارێک نییە'), style: const TextStyle(color: VC.muted)))),
+              if (open.isNotEmpty) Text(tr('چاوەڕێی وەڵام ({0})', [open.length]), style: const TextStyle(fontWeight: FontWeight.bold, color: VC.red)),
               for (final x in open) _card(x.id, x.data(), true),
               if (done.isNotEmpty) ...[
                 const SizedBox(height: 10),
@@ -373,7 +374,7 @@ class _ResidentQuestionsTabState extends State<ResidentQuestionsTab> {
     final chronic = ((q['chronicDiseases'] as List?) ?? const []).join('، ');
     final vit = q['vitals'] is Map ? Map<String, dynamic>.from(q['vitals'] as Map) : null;
     return Card(
-      color: q['kind'] == 'alert' ? Colors.red.shade50 : null,
+      color: q['kind'] == 'alert' ? VC.redSoft : null,
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -396,7 +397,7 @@ class _ResidentQuestionsTabState extends State<ResidentQuestionsTab> {
               ]),
             ),
           Row(children: [
-            Expanded(child: Text('👩‍⚕️ ${q['byName'] ?? ''} · ${AppStore.formatTimestamp(q['at'])}', style: const TextStyle(fontSize: 12, color: Colors.grey))),
+            Expanded(child: Text('👩‍⚕️ ${q['byName'] ?? ''} · ${AppStore.formatTimestamp(q['at'])}', style: const TextStyle(fontSize: 12, color: VC.muted))),
             _callButton((q['byPhone'] ?? '').toString()),
           ]),
           if (open)
@@ -430,7 +431,7 @@ class ResidentRequestCard extends StatelessWidget {
     if (req == null) return const SizedBox.shrink();
     final status = (req['status'] ?? '').toString();
     return Card(
-      color: const Color(0xFFEBF8FF),
+      color: VC.blueSoft,
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -449,7 +450,7 @@ class ResidentRequestCard extends StatelessWidget {
           if (status == 'requested' && canDecide)
             Wrap(spacing: 8, children: [
               ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                style: ElevatedButton.styleFrom(backgroundColor: VC.green),
                 onPressed: () async {
                   try {
                     final id = await ResidentService.approveVisit(caseId, c);
@@ -457,7 +458,7 @@ class ResidentRequestCard extends StatelessWidget {
                     _snack(context, tr('فایلێکی نوێ دروست کرا ✓ ئێستا دکتۆرێکی خولاوە بنێرە.'));
                     Navigator.push(context, MaterialPageRoute(builder: (_) => CaseDetailScreen(caseId: id, viewer: CaseViewer.manager)));
                   } catch (e) {
-                    if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+                    if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
                   }
                 },
                 icon: const Icon(Icons.check, color: Colors.white),
@@ -468,10 +469,10 @@ class ResidentRequestCard extends StatelessWidget {
                   try {
                     await ResidentService.rejectVisit(caseId, c);
                   } catch (e) {
-                    if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+                    if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
                   }
                 },
-                child: Text(tr('ڕەتکردنەوە'), style: const TextStyle(color: Colors.red)),
+                child: Text(tr('ڕەتکردنەوە'), style: const TextStyle(color: VC.red)),
               ),
             ]),
         ]),
@@ -492,7 +493,7 @@ class LinkResidentButton extends StatelessWidget {
       onPressed: () async {
         final list = await ResidentService.approvedResidents();
         if (!context.mounted) return;
-        if (list.isEmpty) return _snack(context, tr('هیچ دکتۆرێکی خولاوەی پەسەندکراو نییە.'), Colors.orange);
+        if (list.isEmpty) return _snack(context, tr('هیچ دکتۆرێکی خولاوەی پەسەندکراو نییە.'), VC.orange);
         final pick = await showDialog<Map<String, String>>(
           context: context,
           builder: (dc) => SimpleDialog(
@@ -505,7 +506,7 @@ class LinkResidentButton extends StatelessWidget {
           await ResidentService.linkToCase(caseId, c, pick);
           if (context.mounted) _snack(context, tr('دکتۆرەکە پەیوەست کرا ✓'));
         } catch (e) {
-          if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+          if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
         }
       },
       icon: const Icon(Icons.medical_services, color: _doc),

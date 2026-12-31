@@ -5,12 +5,13 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 
 import 'app_store.dart';
 import 'firebase_service.dart';
 import 'tr.dart';
 
-const Color _teal = Color(0xFF2C7A7B);
+const Color _teal = VC.teal;
 
 // ناوی کوردی بۆ خانە باوەکان (ئەوانی تر بە ناوی خۆیان دەردەکەون)
 const Map<String, String> _labels = {
@@ -129,12 +130,12 @@ class _ManagerEditScreenState extends State<ManagerEditScreen> {
       await widget.ref.update(changes);
       await FirebaseService.audit('دەستکاری ${widget.what}', changes.keys.map(fieldLabel).join('، '), targetId: widget.ref.id);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('پاشەکەوت کرا ✓')), backgroundColor: Colors.green));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('پاشەکەوت کرا ✓')), backgroundColor: VC.green));
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: VC.red));
     }
   }
 
@@ -142,7 +143,7 @@ class _ManagerEditScreenState extends State<ManagerEditScreen> {
   Widget _field(String key, dynamic value, void Function(dynamic) set, {int depth = 0}) {
     final label = fieldLabel(key);
     if (value is Blob) {
-      return ListTile(dense: true, leading: const Icon(Icons.image, color: Colors.grey), title: Text(label), subtitle: Text(tr('وێنە / دەنگ (وەک خۆی دەمێنێت)')));
+      return ListTile(dense: true, leading: const Icon(Icons.image, color: VC.muted), title: Text(label), subtitle: Text(tr('وێنە / دەنگ (وەک خۆی دەمێنێت)')));
     }
     if (value is GeoPoint || value is DocumentReference || value is FieldValue) {
       return ListTile(dense: true, title: Text(label), subtitle: Text('$value'));
@@ -168,7 +169,7 @@ class _ManagerEditScreenState extends State<ManagerEditScreen> {
     if (value is Map) {
       final m = value as Map<String, dynamic>;
       return Card(
-        color: depth.isEven ? const Color(0xFFF7FAFC) : Colors.white,
+        color: depth.isEven ? VC.bg : Colors.white,
         child: ExpansionTile(
           title: Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
           childrenPadding: const EdgeInsets.symmetric(horizontal: 8),
@@ -182,7 +183,7 @@ class _ManagerEditScreenState extends State<ManagerEditScreen> {
     if (value is List && value.isNotEmpty && value.every((x) => x is Map)) {
       final l = value;
       return Card(
-        color: depth.isEven ? const Color(0xFFF7FAFC) : Colors.white,
+        color: depth.isEven ? VC.bg : Colors.white,
         child: ExpansionTile(
           title: Text('$label (${l.length})', style: const TextStyle(fontWeight: FontWeight.bold)),
           childrenPadding: const EdgeInsets.symmetric(horizontal: 8),
@@ -191,7 +192,7 @@ class _ManagerEditScreenState extends State<ManagerEditScreen> {
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(child: _field('${i + 1}', l[i], (v) => l[i] = v, depth: depth + 1)),
                 IconButton(
-                  icon: const Icon(Icons.remove_circle_outline, color: Colors.red),
+                  icon: const Icon(Icons.remove_circle_outline, color: VC.red),
                   tooltip: tr('لابردن'),
                   onPressed: () => setState(() => l.removeAt(i)),
                 ),
@@ -231,10 +232,8 @@ class _ManagerEditScreenState extends State<ManagerEditScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: VC.bg,
       appBar: AppBar(
-        backgroundColor: _teal,
-        foregroundColor: Colors.white,
         title: Text(tr('دەستکاری {0}', [tr(widget.what)])),
         actions: [
           IconButton(
@@ -249,7 +248,7 @@ class _ManagerEditScreenState extends State<ManagerEditScreen> {
           : _orig == null
               ? const Center(child: CircularProgressIndicator(color: _teal))
               : ListView(padding: const EdgeInsets.all(12), children: [
-                  Text(tr('هەر خانەیەک بگۆڕە و «پاشەکەوت» لێبدە. تەنها بەڕێوەبەر ئەم شاشەیە دەبینێت.'), style: const TextStyle(color: Colors.grey)),
+                  Text(tr('هەر خانەیەک بگۆڕە و «پاشەکەوت» لێبدە. تەنها بەڕێوەبەر ئەم شاشەیە دەبینێت.'), style: const TextStyle(color: VC.muted)),
                   const SizedBox(height: 8),
                   for (final k in (_data.keys.toList()..sort((a, b) => fieldLabel(a).compareTo(fieldLabel(b)))))
                     if (_showTech || !_technical(k)) _field(k, _data[k], (v) => _data[k] = v),
@@ -258,7 +257,7 @@ class _ManagerEditScreenState extends State<ManagerEditScreen> {
       floatingActionButton: _orig == null
           ? null
           : FloatingActionButton.extended(
-              backgroundColor: Colors.green,
+              backgroundColor: VC.green,
               onPressed: _saving ? null : _save,
               icon: const Icon(Icons.save, color: Colors.white),
               label: Text(tr('پاشەکەوت'), style: const TextStyle(color: Colors.white)),

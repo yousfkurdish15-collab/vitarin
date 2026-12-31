@@ -4,6 +4,7 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 
 import 'firebase_service.dart';
 import 'app_store.dart';
@@ -11,7 +12,7 @@ import 'main.dart';
 import 'staff_dashboard_screen.dart';
 import 'tr.dart';
 
-const Color _teal = Color(0xFF2C7A7B);
+const Color _teal = VC.teal;
 
 class StaffPendingScreen extends StatefulWidget {
   final String uid;
@@ -40,12 +41,12 @@ class _StaffPendingScreenState extends State<StaffPendingScreen> {
         context: context,
         barrierDismissible: false,
         builder: (c) => AlertDialog(
-          icon: const Icon(Icons.verified, color: Colors.green, size: 56),
+          icon: const Icon(Icons.verified, color: VC.green, size: 56),
           title: Text(tr('ئەکاونتەکەت پەسەند کرا ✅')),
           content: Text(tr('بەڕێوەبەر ئەکاونتەکەتی پەسەند کرد. ئێستا دەتوانیت کار بکەیت.'), textAlign: TextAlign.center),
           actions: [
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+              style: ElevatedButton.styleFrom(backgroundColor: VC.green),
               onPressed: () => Navigator.pop(c),
               child: Text(tr('دەستپێکردن'), style: const TextStyle(color: Colors.white)),
             ),
@@ -60,10 +61,8 @@ class _StaffPendingScreenState extends State<StaffPendingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: VC.bg,
       appBar: AppBar(
-        backgroundColor: _teal,
-        foregroundColor: Colors.white,
         automaticallyImplyLeading: false,
         title: Text(tr('چاوەڕوانی پەسەندکردن')),
         actions: [IconButton(icon: const Icon(Icons.logout), tooltip: tr('چوونەدەرەوە'), onPressed: _logout)],
@@ -82,7 +81,7 @@ class _StaffPendingScreenState extends State<StaffPendingScreen> {
             child: Padding(
               padding: const EdgeInsets.all(28),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(rejected ? Icons.cancel : Icons.hourglass_top, size: 80, color: rejected ? Colors.red : Colors.orange),
+                Icon(rejected ? Icons.cancel : Icons.hourglass_top, size: 80, color: rejected ? VC.red : VC.orange),
                 const SizedBox(height: 20),
                 Text(
                   rejected ? tr('داواکارییەکەت پەسەند نەکرا') : tr('داواکارییەکەت نێردرا ✓'),

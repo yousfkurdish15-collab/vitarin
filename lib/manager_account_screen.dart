@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'tr.dart';
 
 class ManagerAccountScreen extends StatefulWidget {
@@ -29,7 +30,7 @@ class _ManagerAccountScreenState extends State<ManagerAccountScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),
+            style: ElevatedButton.styleFrom(backgroundColor: VC.teal),
             onPressed: () {
               Navigator.pop(dialogContext);
               setState(() => roleFinances[key] = 0.0);
@@ -51,7 +52,6 @@ class _ManagerAccountScreenState extends State<ManagerAccountScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF2C7A7B),
         title: Text(tr('حساباتی ستاف و کۆی گشتی / Finance & Accounts')),
         centerTitle: true,
       ),
@@ -65,7 +65,7 @@ class _ManagerAccountScreenState extends State<ManagerAccountScreen> {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF2C7A7B),
+                color: VC.teal,
               ),
             ),
             const SizedBox(height: 12),
@@ -90,7 +90,7 @@ class _ManagerAccountScreenState extends State<ManagerAccountScreen> {
                           Text(
                             tr('{0} دینار', [entry.value.toStringAsFixed(0)]),
                             style: const TextStyle(
-                              color: Colors.green,
+                              color: VC.green,
                               fontWeight: FontWeight.bold,
                               fontSize: 15,
                             ),
@@ -98,7 +98,7 @@ class _ManagerAccountScreenState extends State<ManagerAccountScreen> {
                           const SizedBox(width: 8),
                           // دوگمەی وەرگرتنی پارە و سفرکردنەوەی هەژماری کارمەند
                           IconButton(
-                            icon: const Icon(Icons.check_circle_outline, color: Colors.teal),
+                            icon: const Icon(Icons.check_circle_outline, color: VC.teal),
                             tooltip: tr('وەرگرتنی پارە و سفرکردنەوەی هەژمار'),
                             onPressed: entry.value == 0 ? null : () => _confirmReset(entry.key),
                           ),
@@ -136,7 +136,7 @@ class _ManagerAccountScreenState extends State<ManagerAccountScreen> {
                 style: TextStyle(fontSize: 16, color: Colors.white),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.indigo,
+                backgroundColor: VC.blue,
                 minimumSize: const Size(double.infinity, 50),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),

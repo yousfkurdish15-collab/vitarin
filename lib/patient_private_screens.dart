@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'main.dart';
 import 'app_store.dart';
 import 'firebase_service.dart';
@@ -9,7 +10,7 @@ import 'lab_screens.dart';
 import 'package:image_picker/image_picker.dart';
 import 'file_screen.dart';
 
-const Color _teal = Color(0xFF2C7A7B);
+const Color _teal = VC.teal;
 
 // داواکردنی پاسۆردی ئەکاونت (هەمان پاسۆردی چوونەژوورەوە) پێش کردنەوەی بەشێکی تایبەت
 // پاسۆرد یەکجار دەپرسرێت و ١٠ خولەک کراوە دەمێنێت (بڕیاری خاوەن 2026-12-28)
@@ -48,7 +49,7 @@ Future<bool> askAccountPassword(BuildContext context) async {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(tr('ئەم بەشە تایبەتە. پاسۆردی ئەکاونتەکەت بنووسە.'), style: const TextStyle(fontSize: 13, color: Colors.grey)),
+              Text(tr('ئەم بەشە تایبەتە. پاسۆردی ئەکاونتەکەت بنووسە.'), style: const TextStyle(fontSize: 13, color: VC.muted)),
               const SizedBox(height: 12),
               TextField(
                 controller: controller,
@@ -63,7 +64,7 @@ Future<bool> askAccountPassword(BuildContext context) async {
               ),
               if (error != null) ...[
                 const SizedBox(height: 8),
-                Text(error!, style: const TextStyle(color: Colors.red)),
+                Text(error!, style: const TextStyle(color: VC.red)),
               ],
             ],
           ),
@@ -103,8 +104,8 @@ class _PatientLabResultsScreenState extends State<PatientLabResultsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(backgroundColor: _teal, title: Text(tr('ئەنجامی فەحسەکانم')), centerTitle: true),
+      backgroundColor: VC.bg,
+      appBar: AppBar(title: Text(tr('ئەنجامی فەحسەکانم')), centerTitle: true),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _stream,
         builder: (context, snapshot) {
@@ -127,7 +128,7 @@ class _PatientLabResultsScreenState extends State<PatientLabResultsScreen> {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(tr('هێشتا هیچ ئەنجامێکی فەحس بۆت نەنێردراوە.'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey)),
+                child: Text(tr('هێشتا هیچ ئەنجامێکی فەحس بۆت نەنێردراوە.'), textAlign: TextAlign.center, style: const TextStyle(color: VC.muted)),
               ),
             );
           }
@@ -135,12 +136,12 @@ class _PatientLabResultsScreenState extends State<PatientLabResultsScreen> {
             padding: const EdgeInsets.all(12),
             children: [
               if (pending.isNotEmpty) ...[
-                Text(tr('⏳ چاوەڕوانی ئەنجام'), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.orange)),
+                Text(tr('⏳ چاوەڕوانی ئەنجام'), style: const TextStyle(fontWeight: FontWeight.bold, color: VC.orange)),
                 for (final d in pending)
                   Card(
-                    color: const Color(0xFFFFF8E1),
+                    color: VC.orangeSoft,
                     child: ListTile(
-                      leading: const Icon(Icons.hourglass_top, color: Colors.orange),
+                      leading: const Icon(Icons.hourglass_top, color: VC.orange),
                       title: Text(((d.data()['labTests'] as List?) ?? const []).join('، ')),
                       subtitle: Text('${d.data()['patientName'] ?? ''} · ${AppStore.formatTimestamp(d.data()['createdAt'])}'),
                       trailing: const Icon(Icons.chevron_left),
@@ -163,9 +164,9 @@ class _PatientLabResultsScreenState extends State<PatientLabResultsScreen> {
               for (final d in docs)
                 Card(
                   child: ListTile(
-                    leading: Icon(d.data()['labAbnormal'] == true ? Icons.warning_amber : Icons.biotech, color: d.data()['labAbnormal'] == true ? Colors.red : _teal),
+                    leading: Icon(d.data()['labAbnormal'] == true ? Icons.warning_amber : Icons.biotech, color: d.data()['labAbnormal'] == true ? VC.red : _teal),
                     title: Text(((d.data()['labTests'] as List?) ?? const []).join('، '),
-                        style: TextStyle(fontWeight: FontWeight.bold, color: d.data()['labAbnormal'] == true ? Colors.red : null)),
+                        style: TextStyle(fontWeight: FontWeight.bold, color: d.data()['labAbnormal'] == true ? VC.red : null)),
                     subtitle: Text(AppStore.formatTimestamp(d.data()['updatedAt'] ?? d.data()['createdAt'])),
                     trailing: const Icon(Icons.chevron_left),
                     onTap: () => Navigator.push(
@@ -211,7 +212,7 @@ class _ActiveCareFilesSectionState extends State<ActiveCareFilesSection> {
               const SizedBox(height: 6),
               for (final d in docs)
                 Card(
-                  color: const Color(0xFFE6FFFA),
+                  color: VC.tealSoft,
                   child: ListTile(
                     leading: Icon(d.data()['patientCanView'] == true ? Icons.lock_open : Icons.lock, color: _teal),
                     title: Text((d.data()['service'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -256,7 +257,7 @@ class PrivateSectionTile extends StatelessWidget {
         leading: CircleAvatar(backgroundColor: _teal.withValues(alpha: 0.12), child: Icon(icon, color: _teal)),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
         subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
-        trailing: const Icon(Icons.lock_outline, color: Colors.grey),
+        trailing: const Icon(Icons.lock_outline, color: VC.muted),
         onTap: onOpen,
       ),
     );
@@ -287,8 +288,8 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
             ListTile(leading: const Icon(Icons.photo_library), title: Text(tr('گەلەری')), onTap: () => Navigator.pop(sheetContext, 'gallery')),
             if (widget.account.photo != null)
               ListTile(
-                leading: const Icon(Icons.delete, color: Colors.red),
-                title: Text(tr('لابردنی وێنە'), style: const TextStyle(color: Colors.red)),
+                leading: const Icon(Icons.delete, color: VC.red),
+                title: Text(tr('لابردنی وێنە'), style: const TextStyle(color: VC.red)),
                 onTap: () => Navigator.pop(sheetContext, 'remove'),
               ),
           ],
@@ -320,7 +321,7 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
         }
       }
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+      messenger.showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: VC.red));
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -365,22 +366,22 @@ class StaffProfileScreen extends StatelessWidget {
 
   Widget _info(IconData icon, String label, String value) => ListTile(
         leading: Icon(icon, color: _teal),
-        title: Text(label, style: const TextStyle(color: Colors.grey, fontSize: 13)),
+        title: Text(label, style: const TextStyle(color: VC.muted, fontSize: 13)),
         subtitle: Text(value.isEmpty ? '-' : value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87)),
       );
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(backgroundColor: _teal, title: Text(tr('پڕۆفایلی من')), centerTitle: true),
+      backgroundColor: VC.bg,
+      appBar: AppBar(title: Text(tr('پڕۆفایلی من')), centerTitle: true),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           ProfilePhotoEditor(account: account),
           const SizedBox(height: 12),
           Center(child: Text(account.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: _teal))),
-          Center(child: Text(roleName, style: const TextStyle(color: Colors.grey))),
+          Center(child: Text(roleName, style: const TextStyle(color: VC.muted))),
           const SizedBox(height: 16),
           Card(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),

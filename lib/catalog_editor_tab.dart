@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 
 import 'catalog.dart';
 import 'app_store.dart';
@@ -12,7 +13,7 @@ import 'firebase_service.dart';
 import 'confirm_delete.dart';
 import 'tr.dart';
 
-const Color _teal = Color(0xFF2C7A7B);
+const Color _teal = VC.teal;
 
 class CatalogEditorTab extends StatefulWidget {
   const CatalogEditorTab({super.key});
@@ -53,7 +54,7 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: VC.red));
       }
     }
   }
@@ -126,7 +127,7 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                       onChanged: (v) => setDialogState(() => needsDoctor = v ?? false),
                     ),
                   ],
-                  Text(tr('ئەگەر وەرگێڕان نەنووسرا، ناوی کوردی بۆ هەموو زمانەکان پیشان دەدرێت.'), style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  Text(tr('ئەگەر وەرگێڕان نەنووسرا، ناوی کوردی بۆ هەموو زمانەکان پیشان دەدرێت.'), style: TextStyle(fontSize: 12, color: VC.muted)),
                 ],
               ),
             ),
@@ -203,7 +204,7 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                 padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: Text(
                   tr('ئەمانە خاڵە بنەڕەتییەکانن. لە یەکەم گۆڕانکاریدا خۆکارانە پاشەکەوت دەکرێن.'),
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                  style: TextStyle(fontSize: 12, color: VC.muted),
                 ),
               ),
             Padding(
@@ -218,7 +219,7 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
             Expanded(
               child: items.isEmpty
                   ? Center(
-                      child: Text(tr('هیچ خاڵێک نییە'), style: TextStyle(color: Colors.grey)),
+                      child: Text(tr('هیچ خاڵێک نییە'), style: TextStyle(color: VC.muted)),
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -231,14 +232,14 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                         ];
                         final price = _hasPrice(item.list) && (_prices[item.id] ?? 0) > 0 ? _prices[item.id]!.toStringAsFixed(0) : null;
                         return Card(
-                          color: item.active ? null : Colors.grey.shade200,
+                          color: item.active ? null : VC.line,
                           child: ListTile(
                             title: Text(
                               item.nameKu,
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 decoration: item.active ? null : TextDecoration.lineThrough,
-                                color: item.active ? null : Colors.grey,
+                                color: item.active ? null : VC.muted,
                               ),
                             ),
                             subtitle: Column(
@@ -256,11 +257,11 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                                         child: price == null
                                             ? const SizedBox()
                                             : Text('$price ${tr('دینار')}',
-                                                textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2C7A7B))),
+                                                textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.bold, color: VC.teal)),
                                       ),
                                     ]),
                                   ),
-                                if (item.active && extras.isNotEmpty) Text(extras.join(' · '), style: const TextStyle(color: Colors.grey)),
+                                if (item.active && extras.isNotEmpty) Text(extras.join(' · '), style: const TextStyle(color: VC.muted)),
                                 Wrap(
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
@@ -273,7 +274,7 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                                       onPressed: index == items.length - 1 ? null : () => _run(() => Catalog.move(item, 1)),
                                     ),
                                     IconButton(
-                                      icon: const Icon(Icons.delete_forever, color: Colors.red),
+                                      icon: const Icon(Icons.delete_forever, color: VC.red),
                                       tooltip: tr('سڕینەوەی تەواو'),
                                       onPressed: () async {
                                         final choice = await askTrash(
@@ -290,7 +291,7 @@ class _CatalogEditorTabState extends State<CatalogEditorTab> {
                                       },
                                     ),
                                     IconButton(
-                                      icon: Icon(item.active ? Icons.visibility_off : Icons.visibility, color: item.active ? Colors.red : Colors.green),
+                                      icon: Icon(item.active ? Icons.visibility_off : Icons.visibility, color: item.active ? VC.red : VC.green),
                                       tooltip: item.active ? tr('لابردن (شاردنەوە)') : tr('گەڕاندنەوە'),
                                       onPressed: () => _run(
                                         () => Catalog.setActive(item, !item.active),

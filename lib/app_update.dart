@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -30,7 +31,7 @@ Future<void> checkApkUpdate(BuildContext context) async {
   await showDialog(
     context: context,
     builder: (c) => AlertDialog(
-      icon: const Icon(Icons.system_update, color: Color(0xFF2C7A7B), size: 52),
+      icon: const Icon(Icons.system_update, color: VC.teal, size: 52),
       title: Text(tr('وەشانی نوێ هەیە')),
       content: Text(
         tr('وەشانێکی نوێی ڤیتارین ئامادەیە. «دابەزاندن» لێبدە، پاشان فایلەکە بکەرەوە و Install (یان Update) لێبدە. داتاکانت نافەوتێن.'),
@@ -39,7 +40,7 @@ Future<void> checkApkUpdate(BuildContext context) async {
       actions: [
         TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('دواتر'))),
         ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),
+          style: ElevatedButton.styleFrom(backgroundColor: VC.teal),
           icon: const Icon(Icons.download, color: Colors.white),
           label: Text(tr('دابەزاندن'), style: const TextStyle(color: Colors.white)),
           onPressed: () {

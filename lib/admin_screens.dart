@@ -13,6 +13,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart' show Firebase;
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 
 import 'admin_service.dart';
 import 'app_store.dart';
@@ -23,9 +24,9 @@ import 'main.dart';
 import 'manager_dashboard_screen.dart';
 import 'tr.dart';
 
-const Color _teal = Color(0xFF2C7A7B);
+const Color _teal = VC.teal;
 
-void _snack(BuildContext context, String t, [Color c = Colors.green]) =>
+void _snack(BuildContext context, String t, [Color c = VC.green]) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t), backgroundColor: c));
 
 bool _isFullName(String n) => AppStore.normalizeName(n).split(' ').where((w) => w.isNotEmpty).length >= 3;
@@ -70,8 +71,8 @@ class _AdminSectionScreenState extends State<AdminSectionScreen> {
               ),
               const SizedBox(height: 8),
               Text(tr('دوای پاشەکەوتکردن، بە ئادمینەکە بڵێ بە هەمان ناو، مۆبایل و کۆد لە ئەپەکەدا خۆی تۆمار بکات.'),
-                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
-              if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: Colors.red))),
+                  style: const TextStyle(fontSize: 12, color: VC.muted)),
+              if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: VC.red))),
             ]),
           ),
           actions: [
@@ -95,14 +96,14 @@ class _AdminSectionScreenState extends State<AdminSectionScreen> {
       await AdminService.addInvite(name.text, phone.text, code.text);
       if (mounted) _snack(context, tr('ئادمین زیاد کرا ✓ ئێستا با خۆی تۆمار بکات.'));
     } catch (e) {
-      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(backgroundColor: _teal, title: Text(tr('بەشی ئادمین')), centerTitle: true),
+      appBar: AppBar(title: Text(tr('بەشی ئادمین')), centerTitle: true),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: _teal,
         onPressed: _add,
@@ -126,7 +127,7 @@ class _AdminSectionScreenState extends State<AdminSectionScreen> {
               return Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
-                  child: Text(tr('هیچ ئادمینێک نییە. لە «زیادکردنی ئادمین» دەست پێ بکە.'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey)),
+                  child: Text(tr('هیچ ئادمینێک نییە. لە «زیادکردنی ئادمین» دەست پێ بکە.'), textAlign: TextAlign.center, style: const TextStyle(color: VC.muted)),
                 ),
               );
             }
@@ -145,19 +146,19 @@ class _AdminSectionScreenState extends State<AdminSectionScreen> {
     final Color color;
     if (u == null) {
       status = tr('⏳ چاوەڕێی تۆمارکردنی ئادمینەکە');
-      color = Colors.orange;
+      color = VC.orange;
     } else if (u.blocked) {
       status = tr('⛔ بلۆک کراوە');
-      color = Colors.red;
+      color = VC.red;
     } else if (u.status == 'pending') {
       status = tr('🆕 تۆماری کرد — دەسەڵاتەکانی دیاری بکە و ڕەزامەندی بدە');
-      color = Colors.blue;
+      color = VC.blue;
     } else if (u.status == 'approved') {
       status = tr('✅ چالاک');
-      color = Colors.green;
+      color = VC.green;
     } else {
       status = tr('ڕەتکراوە');
-      color = Colors.grey;
+      color = VC.muted;
     }
     return Card(
       child: ListTile(
@@ -167,13 +168,13 @@ class _AdminSectionScreenState extends State<AdminSectionScreen> {
         isThreeLine: true,
         trailing: u == null
             ? IconButton(
-                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                icon: const Icon(Icons.delete_outline, color: VC.red),
                 tooltip: tr('سڕینەوە'),
                 onPressed: () async {
                   try {
                     await AdminService.deleteInvite(phone, name);
                   } catch (e) {
-                    if (mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+                    if (mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
                   }
                 },
               )
@@ -206,7 +207,7 @@ class _AdminDetailScreenState extends State<AdminDetailScreen> {
       await f();
       if (mounted) _snack(context, ok);
     } catch (e) {
-      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -225,7 +226,7 @@ class _AdminDetailScreenState extends State<AdminDetailScreen> {
             decoration: InputDecoration(labelText: tr('کۆدی نوێ (٦ تا ١٢ ژمارە)'), border: const OutlineInputBorder()),
           ),
           const SizedBox(height: 8),
-          Text(tr('ئادمین دەستبەجێ دەردەچێت و دەبێت کۆدە نوێیەکە بنووسێت.'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          Text(tr('ئادمین دەستبەجێ دەردەچێت و دەبێت کۆدە نوێیەکە بنووسێت.'), style: const TextStyle(fontSize: 12, color: VC.muted)),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dc), child: Text(tr('پاشگەزبوونەوە'))),
@@ -240,14 +241,14 @@ class _AdminDetailScreenState extends State<AdminDetailScreen> {
     if (ok == true) {
       await _run(() => AdminService.changeCode(u, c.text), tr('کۆدی ئادمین پاشەکەوت کرا ✓'));
     } else if (ok == false && mounted) {
-      _snack(context, tr('کۆد دەبێت ٦ تا ١٢ ژمارە بێت'), Colors.orange);
+      _snack(context, tr('کۆد دەبێت ٦ تا ١٢ ژمارە بێت'), VC.orange);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(backgroundColor: _teal, title: Text(widget.user.name), centerTitle: true),
+      appBar: AppBar(title: Text(widget.user.name), centerTitle: true),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: _me,
         builder: (context, meSnap) {
@@ -260,7 +261,7 @@ class _AdminDetailScreenState extends State<AdminDetailScreen> {
               final selected = pending ? _pick : on;
               return ListView(padding: const EdgeInsets.all(12), children: [
                 Card(
-                  color: const Color(0xFFF7FAFC),
+                  color: VC.bg,
                   child: ListTile(
                     leading: const Icon(Icons.badge, color: _teal),
                     title: Text(u.name, style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -299,7 +300,7 @@ class _AdminDetailScreenState extends State<AdminDetailScreen> {
                 const SizedBox(height: 10),
                 if (pending) ...[
                   ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.green, padding: const EdgeInsets.all(14)),
+                    style: ElevatedButton.styleFrom(backgroundColor: VC.green, padding: const EdgeInsets.all(14)),
                     onPressed: _busy ? null : () => _run(() => AdminService.approveAdmin(u, _pick.toList()), tr('ئادمین پەسەند کرا ✓')),
                     icon: const Icon(Icons.verified, color: Colors.white),
                     label: Text(tr('ڕەزامەندی و چالاککردن'), style: const TextStyle(color: Colors.white)),
@@ -307,12 +308,12 @@ class _AdminDetailScreenState extends State<AdminDetailScreen> {
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: _busy ? null : () => _run(() => FirebaseService.rejectStaff(u.uid, u.name), tr('داواکارییەکەی {0} ڕەتکرایەوە ✕', [u.name])),
-                    icon: const Icon(Icons.close, color: Colors.red),
-                    label: Text(tr('ڕەتکردنەوە'), style: const TextStyle(color: Colors.red)),
+                    icon: const Icon(Icons.close, color: VC.red),
+                    label: Text(tr('ڕەتکردنەوە'), style: const TextStyle(color: VC.red)),
                   ),
                 ] else ...[
                   ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.red, padding: const EdgeInsets.all(14)),
+                    style: ElevatedButton.styleFrom(backgroundColor: VC.red, padding: const EdgeInsets.all(14)),
                     onPressed: _busy || on.isEmpty ? null : () => _run(() => AdminService.setPerms(u.uid, u.name, const []), tr('هەموو دەسەڵاتەکان ڕاگیران ⛔')),
                     icon: const Icon(Icons.block, color: Colors.white),
                     label: Text(tr('⛔ ڕاگرتنی هەموو دەسەڵاتەکان'), style: const TextStyle(color: Colors.white)),
@@ -347,7 +348,7 @@ Future<void> showAdminRegisterDialog(BuildContext context) async {
         title: Text(tr('تۆمارکردنی ئادمینی نوێ')),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(tr('هەمان ناوی سیانی، مۆبایل و کۆد بنووسە کە بەڕێوەبەر بۆی نووسیویت.'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            Text(tr('هەمان ناوی سیانی، مۆبایل و کۆد بنووسە کە بەڕێوەبەر بۆی نووسیویت.'), style: const TextStyle(fontSize: 12, color: VC.muted)),
             const SizedBox(height: 10),
             TextField(controller: name, decoration: InputDecoration(labelText: tr('ناوی سیانی'), border: const OutlineInputBorder())),
             const SizedBox(height: 10),
@@ -369,7 +370,7 @@ Future<void> showAdminRegisterDialog(BuildContext context) async {
               textDirection: TextDirection.ltr,
               decoration: InputDecoration(labelText: tr('کۆدی ئادمین'), border: const OutlineInputBorder()),
             ),
-            if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: Colors.red))),
+            if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: VC.red))),
           ]),
         ),
         actions: [
@@ -477,7 +478,7 @@ class _AdminGateState extends State<AdminGate> {
   }
 
   Widget _codeScreen(bool expired) => Scaffold(
-        appBar: AppBar(backgroundColor: _teal, title: Text(widget.account.name), centerTitle: true),
+        appBar: AppBar(title: Text(widget.account.name), centerTitle: true),
         body: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
@@ -510,7 +511,7 @@ class _AdminGateState extends State<AdminGate> {
                         : Text(tr('بەردەوامبوون'), style: const TextStyle(color: Colors.white)),
                   ),
                 ),
-                TextButton(onPressed: _logout, child: Text(tr('دەرچوون'), style: const TextStyle(color: Colors.red))),
+                TextButton(onPressed: _logout, child: Text(tr('دەرچوون'), style: const TextStyle(color: VC.red))),
               ]),
             ),
           ),
@@ -570,7 +571,7 @@ class _OnlineStaffScreenState extends State<OnlineStaffScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(backgroundColor: _teal, title: Text(tr('کێ لە خەتە')), centerTitle: true),
+      appBar: AppBar(title: Text(tr('کێ لە خەتە')), centerTitle: true),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _presence,
         builder: (context, pSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -593,12 +594,12 @@ class _OnlineStaffScreenState extends State<OnlineStaffScreen> {
             return ListView(padding: const EdgeInsets.all(12), children: [
               Text(tr('🟢 {0} لە خەتن · کۆی ستاف: {1}', [onlineCount, staff.length]), style: const TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
-              Text(tr('تەنها تۆ ئەمە دەبینیت. ئەپی ستاف هەر ٥ خولەک جارێک نوێ دەکرێتەوە.'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              Text(tr('تەنها تۆ ئەمە دەبینیت. ئەپی ستاف هەر ٥ خولەک جارێک نوێ دەکرێتەوە.'), style: const TextStyle(fontSize: 12, color: VC.muted)),
               const SizedBox(height: 8),
               for (final u in staff)
                 Card(
                   child: ListTile(
-                    leading: Icon(Icons.circle, size: 16, color: AdminService.isOnline(seen[u.uid]) ? Colors.green : Colors.grey.shade400),
+                    leading: Icon(Icons.circle, size: 16, color: AdminService.isOnline(seen[u.uid]) ? VC.green : VC.lineDark),
                     title: Text(u.name),
                     subtitle: Text('${Catalog.nameOf(Catalog.staffRoles, u.staffRole)} · '
                         '${AdminService.isOnline(seen[u.uid]) ? tr('لە خەتە') : '${tr('لە خەت نییە')} · ${AdminService.lastSeenText(seen[u.uid])}'}'),
@@ -643,7 +644,7 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
   }
 
   Future<void> _search() async {
-    if (!AppStore.isValidPhone(_phone.text)) return _snack(context, tr('ژمارەی مۆبایل هەڵەیە'), Colors.red);
+    if (!AppStore.isValidPhone(_phone.text)) return _snack(context, tr('ژمارەی مۆبایل هەڵەیە'), VC.red);
     setState(() => _busy = true);
     try {
       final p = AppStore.canonicalPhone(_phone.text);
@@ -655,15 +656,15 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
         if (_patient != null) _location.text = _patient!.address;
       });
     } catch (e) {
-      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
     }
     if (mounted) setState(() => _busy = false);
   }
 
   // ئەکاونتی نەخۆش لە ئەپێکی یاریدەدەری جیادا دروست دەکرێت، بۆ ئەوەی بەڕێوەبەر/ئادمین لە ئەکاونتی خۆی دەرنەچێت
   Future<void> _create() async {
-    if (!_isFullName(_name.text)) return _snack(context, tr('ناوی سیانی بنووسە'), Colors.red);
-    if (!AppStore.isValidPassword(_pass.text)) return _snack(context, AppLocalization.get('password_rules'), Colors.red);
+    if (!_isFullName(_name.text)) return _snack(context, tr('ناوی سیانی بنووسە'), VC.red);
+    if (!AppStore.isValidPassword(_pass.text)) return _snack(context, AppLocalization.get('password_rules'), VC.red);
     setState(() => _busy = true);
     final phone = AppStore.canonicalPhone(_phone.text);
     try {
@@ -706,15 +707,15 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
       });
       if (mounted) _snack(context, tr('نەخۆش تۆمار کرا ✓ مۆبایل و پاسۆردەکەی پێ بڵێ.'));
     } catch (e) {
-      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
     }
     if (mounted) setState(() => _busy = false);
   }
 
   Future<void> _sendRequest() async {
     final p = _patient!;
-    if (_services.isEmpty) return _snack(context, tr('لانیکەم یەک خزمەتگوزاری هەڵبژێرە'), Colors.red);
-    if (_location.text.trim().isEmpty) return _snack(context, tr('شوێن بنووسە'), Colors.red);
+    if (_services.isEmpty) return _snack(context, tr('لانیکەم یەک خزمەتگوزاری هەڵبژێرە'), VC.red);
+    if (_location.text.trim().isEmpty) return _snack(context, tr('شوێن بنووسە'), VC.red);
     setState(() => _busy = true);
     try {
       final items = Catalog.active(Catalog.treatments).where((i) => _services.contains(i.id)).toList();
@@ -732,7 +733,7 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
       _snack(context, tr('داواکارییەکە نێردرا ✓ لە «فایلی سەردانەکان» دەردەکەوێت.'));
       Navigator.pop(context);
     } catch (e) {
-      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -743,7 +744,7 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
   Widget build(BuildContext context) {
     final p = _patient;
     return Scaffold(
-      appBar: AppBar(backgroundColor: _teal, title: Text(tr('زیادکردنی نەخۆش')), centerTitle: true),
+      appBar: AppBar(title: Text(tr('زیادکردنی نەخۆش')), centerTitle: true),
       body: AbsorbPointer(
         absorbing: _busy,
         child: ListView(padding: const EdgeInsets.all(14), children: [
@@ -765,7 +766,7 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
           ]),
           if (p != null)
             Card(
-              color: const Color(0xFFE6FFFA),
+              color: VC.tealSoft,
               child: ListTile(
                 leading: const Icon(Icons.person, color: _teal),
                 title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -800,7 +801,7 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
                 FilterChip(
                   label: Text(i.name()),
                   selected: _services.contains(i.id),
-                  selectedColor: const Color(0xFFB2F5EA),
+                  selectedColor: VC.tealSoft,
                   onSelected: (v) => setState(() => v ? _services.add(i.id) : _services.remove(i.id)),
                 ),
             ]),
@@ -827,7 +828,7 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
             TextField(controller: _location, decoration: _dec(tr('شوێن'))),
             const SizedBox(height: 12),
             ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.green, padding: const EdgeInsets.all(14)),
+              style: ElevatedButton.styleFrom(backgroundColor: VC.green, padding: const EdgeInsets.all(14)),
               onPressed: _sendRequest,
               icon: const Icon(Icons.send, color: Colors.white),
               label: Text(tr('ناردنی داواکاری'), style: const TextStyle(color: Colors.white)),

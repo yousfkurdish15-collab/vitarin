@@ -13,6 +13,7 @@ import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'accounts_service.dart';
@@ -22,11 +23,11 @@ import 'lab_service.dart';
 import 'manager_delete.dart';
 import 'tr.dart';
 
-const Color _teal = Color(0xFF2C7A7B);
-const Color _green = Color(0xFF2F855A);
+const Color _teal = VC.teal;
+const Color _green = VC.green;
 const Color _purple = Color(0xFF6B46C1);
 
-void _snack(BuildContext context, String t, [Color c = Colors.green]) =>
+void _snack(BuildContext context, String t, [Color c = VC.green]) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t), backgroundColor: c));
 
 String _m(num v) => tr('{0} د', [v.round().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',')]);
@@ -42,7 +43,7 @@ String sampleStatusLabel(String s) => switch (s) {
       _ => s,
     };
 
-Color flagColor(String f) => f.isEmpty ? Colors.black87 : (f.length == 2 ? Colors.red.shade900 : Colors.red);
+Color flagColor(String f) => f.isEmpty ? Colors.black87 : (f.length == 2 ? VC.redDark : VC.red);
 String flagText(String f) => switch (f) { 'H' => '↑', 'L' => '↓', 'HH' => '⇈', 'LL' => '⇊', _ => '' };
 
 // ================================================================ پەرستار: نموونە لە شاشەی سەردان
@@ -69,7 +70,7 @@ class _LabSampleCardState extends State<LabSampleCard> {
       await f();
       if (mounted) _snack(context, ok);
     } catch (e) {
-      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -188,7 +189,7 @@ class _NurseSamplesBannerState extends State<NurseSamplesBanner> {
                     try {
                       await LabService.markDelivered(d.id, d.data(), widget.account.name);
                     } catch (e) {
-                      if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+                      if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
                     }
                   },
                   child: Text(tr('گەیاندم'), style: const TextStyle(color: Colors.white)),
@@ -275,7 +276,7 @@ class LabResultsView extends StatelessWidget {
       if (rows.isNotEmpty)
         Table(
           columnWidths: const {0: FlexColumnWidth(3), 1: FlexColumnWidth(2), 2: FlexColumnWidth(2.4)},
-          border: TableBorder(horizontalInside: BorderSide(color: Colors.grey.shade300)),
+          border: TableBorder(horizontalInside: BorderSide(color: VC.lineDark)),
           children: [
             TableRow(
               decoration: BoxDecoration(color: _teal.withValues(alpha: 0.08)),
@@ -294,7 +295,7 @@ class LabResultsView extends StatelessWidget {
                     style: TextStyle(color: flagColor((x['flag'] ?? '').toString()), fontWeight: (x['flag'] ?? '').toString().isNotEmpty ? FontWeight.bold : null),
                   ),
                 ),
-                Padding(padding: const EdgeInsets.all(6), child: Text('${x['range'] ?? ''}', style: const TextStyle(color: Colors.grey, fontSize: 13))),
+                Padding(padding: const EdgeInsets.all(6), child: Text('${x['range'] ?? ''}', style: const TextStyle(color: VC.muted, fontSize: 13))),
               ]),
           ],
         ),
@@ -303,19 +304,19 @@ class LabResultsView extends StatelessWidget {
       if (abnormal)
         Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Text(tr('⚠️ ئەنجامی سوور لە دەرەوەی ئاستی ئاساییە.'), style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+          child: Text(tr('⚠️ ئەنجامی سوور لە دەرەوەی ئاستی ئاساییە.'), style: const TextStyle(color: VC.red, fontWeight: FontWeight.bold)),
         ),
       if (abnormal && forPatient && !hasSpecialist)
         Container(
           margin: const EdgeInsets.only(top: 6),
           padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(8)),
-          child: Text(tr('🩺 تکایە بە زووترین کات سەردانی دکتۆری پسپۆڕ بکە.'), style: TextStyle(color: Colors.red.shade900, fontWeight: FontWeight.bold)),
+          decoration: BoxDecoration(color: VC.redSoft, borderRadius: BorderRadius.circular(8)),
+          child: Text(tr('🩺 تکایە بە زووترین کات سەردانی دکتۆری پسپۆڕ بکە.'), style: TextStyle(color: VC.redDark, fontWeight: FontWeight.bold)),
         ),
       if ((r['patientNote'] ?? '').toString().isNotEmpty)
         Padding(padding: const EdgeInsets.only(top: 6), child: Text('📝 ${r['patientNote']}', style: const TextStyle(fontWeight: FontWeight.w600))),
       if (!forPatient && (r['note'] ?? '').toString().isNotEmpty)
-        Padding(padding: const EdgeInsets.only(top: 4), child: Text(tr('تێبینی تاقیگە: {0}', [r['note']]), style: const TextStyle(color: Colors.grey))),
+        Padding(padding: const EdgeInsets.only(top: 4), child: Text(tr('تێبینی تاقیگە: {0}', [r['note']]), style: const TextStyle(color: VC.muted))),
       if (photo != null)
         Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -387,9 +388,9 @@ class _LabTrendTableState extends State<LabTrendTable> {
                       Container(
                         margin: const EdgeInsets.only(left: 6, top: 4, bottom: 8),
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(8)),
+                        decoration: BoxDecoration(border: Border.all(color: VC.lineDark), borderRadius: BorderRadius.circular(8)),
                         child: Column(children: [
-                          Text('${e.value[i].$1.year}/${e.value[i].$1.month}/${e.value[i].$1.day}', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                          Text('${e.value[i].$1.year}/${e.value[i].$1.month}/${e.value[i].$1.day}', style: const TextStyle(fontSize: 11, color: VC.muted)),
                           Text(
                             '${e.value[i].$2} ${i == 0 ? '' : _arrow(e.value[i - 1].$2, e.value[i].$2)}',
                             style: TextStyle(fontWeight: FontWeight.bold, color: flagColor(e.value[i].$3)),
@@ -437,7 +438,7 @@ class _ManagerLabCardState extends State<ManagerLabCard> {
       await f();
       if (mounted) _snack(context, ok);
     } catch (e) {
-      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -451,7 +452,7 @@ class _ManagerLabCardState extends State<ManagerLabCard> {
         if (s == null) return const SizedBox.shrink();
         final status = (s['status'] ?? '').toString();
         return Card(
-          color: s['critical'] == true && status == LabService.results ? Colors.red.shade50 : _purple.withValues(alpha: 0.05),
+          color: s['critical'] == true && status == LabService.results ? VC.redSoft : _purple.withValues(alpha: 0.05),
           child: Padding(
             padding: const EdgeInsets.all(10),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -468,9 +469,9 @@ class _ManagerLabCardState extends State<ManagerLabCard> {
                   if (s['resultsAt'] != null) tr('ئەنجام: {0}', [AppStore.formatTimestamp(s['resultsAt'])]),
                   if (((s['recollectCount'] as num?) ?? 0) > 0) tr('دووبارە وەرگیراوە: {0} جار', [s['recollectCount']]),
                 ].join('\n'),
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                style: const TextStyle(fontSize: 12, color: VC.muted),
               ),
-              if (s['critical'] == true) Text(tr('🚨 ئەنجامی مەترسیدار تێدایە'), style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+              if (s['critical'] == true) Text(tr('🚨 ئەنجامی مەترسیدار تێدایە'), style: const TextStyle(color: VC.red, fontWeight: FontWeight.bold)),
               if (status == LabService.results || status == LabService.done) ...[
                 const Divider(),
                 LabResultsView(r: s),
@@ -492,9 +493,9 @@ class _ManagerLabCardState extends State<ManagerLabCard> {
               ],
               if (status == LabService.rejected) ...[
                 const Divider(),
-                Text(tr('هۆکار: {0}', [s['rejectReason'] ?? '']), style: const TextStyle(color: Colors.red)),
+                Text(tr('هۆکار: {0}', [s['rejectReason'] ?? '']), style: const TextStyle(color: VC.red)),
                 if (s['nurseFault'] == true)
-                  Text(tr('تاقیگە دەڵێت: خەتای گەیاندنی پەرستار بووە ({0})', [s['takenByName'] ?? '']), style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                  Text(tr('تاقیگە دەڵێت: خەتای گەیاندنی پەرستار بووە ({0})', [s['takenByName'] ?? '']), style: const TextStyle(color: VC.red, fontWeight: FontWeight.bold)),
                 if (widget.canAct)
                   Wrap(spacing: 8, children: [
                     ElevatedButton.icon(
@@ -533,8 +534,8 @@ class _ManagerLabCardState extends State<ManagerLabCard> {
                                 if (ok != true || v == null || v <= 0) return;
                                 await _do(() => LabService.fineNurse(s, v, 'تێکچوونی نموونەی ${s['code'] ?? ''}'), tr('بڕین تۆمار کرا ✓'));
                               },
-                        icon: const Icon(Icons.remove_circle_outline, color: Colors.red),
-                        label: Text(tr('بڕینی پارە لە پەرستار'), style: const TextStyle(color: Colors.red)),
+                        icon: const Icon(Icons.remove_circle_outline, color: VC.red),
+                        label: Text(tr('بڕینی پارە لە پەرستار'), style: const TextStyle(color: VC.red)),
                       ),
                   ]),
               ],
@@ -612,7 +613,7 @@ class _LabSamplesTabState extends State<_LabSamplesTab> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(dc), child: Text(tr('پاشگەزبوونەوە'))),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+              style: ElevatedButton.styleFrom(backgroundColor: VC.red),
               onPressed: () => Navigator.pop(dc, reason.text.trim().isNotEmpty),
               child: Text(tr('ناردن'), style: const TextStyle(color: Colors.white)),
             ),
@@ -625,7 +626,7 @@ class _LabSamplesTabState extends State<_LabSamplesTab> {
       await LabService.reject(id, s, reason.text, fault, widget.account.name);
       if (mounted) _snack(context, tr('بەڕێوەبەر ئاگادار کرایەوە ✓'));
     } catch (e) {
-      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
     }
   }
 
@@ -638,7 +639,7 @@ class _LabSamplesTabState extends State<_LabSamplesTab> {
         if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: _purple));
         final docs = [...snap.data!.docs]
           ..sort((a, b) => ((a.data()['takenAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0).compareTo((b.data()['takenAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0));
-        if (docs.isEmpty) return Center(child: Text(tr('هیچ نموونەیەک نییە'), style: const TextStyle(color: Colors.grey)));
+        if (docs.isEmpty) return Center(child: Text(tr('هیچ نموونەیەک نییە'), style: const TextStyle(color: VC.muted)));
         return ListView(padding: const EdgeInsets.all(12), children: [
           for (final d in docs)
             Card(
@@ -665,7 +666,7 @@ class _LabSamplesTabState extends State<_LabSamplesTab> {
                           try {
                             await LabService.labReceived(d.id, d.data(), widget.account.name);
                           } catch (e) {
-                            if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+                            if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
                           }
                         },
                         icon: const Icon(Icons.inventory, color: Colors.white),
@@ -681,8 +682,8 @@ class _LabSamplesTabState extends State<_LabSamplesTab> {
                     if (d.data()['status'] == LabService.received || d.data()['status'] == LabService.delivered)
                       OutlinedButton.icon(
                         onPressed: () => _reject(d.id, d.data()),
-                        icon: const Icon(Icons.report, color: Colors.red),
-                        label: Text(tr('نموونە خراپە / دووبارە'), style: const TextStyle(color: Colors.red)),
+                        icon: const Icon(Icons.report, color: VC.red),
+                        label: Text(tr('نموونە خراپە / دووبارە'), style: const TextStyle(color: VC.red)),
                       ),
                   ]),
                 ]),
@@ -727,7 +728,7 @@ class _LabResultsEntryScreenState extends State<LabResultsEntryScreen> {
 
   Future<void> _submit() async {
     if (_v.any((c) => c.text.trim().isEmpty)) {
-      _snack(context, tr('تکایە ئەنجامی هەموو پشکنینەکان بنووسە'), Colors.orange);
+      _snack(context, tr('تکایە ئەنجامی هەموو پشکنینەکان بنووسە'), VC.orange);
       return;
     }
     final rows = [
@@ -750,7 +751,7 @@ class _LabResultsEntryScreenState extends State<LabResultsEntryScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _busy = false);
-        _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+        _snack(context, tr('هەڵە: {0}', [e]), VC.red);
       }
     }
   }
@@ -758,7 +759,7 @@ class _LabResultsEntryScreenState extends State<LabResultsEntryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('ئەنجامی {0}', [widget.s['code'] ?? ''])), backgroundColor: _purple, foregroundColor: Colors.white),
+      appBar: AppBar(title: Text(tr('ئەنجامی {0}', [widget.s['code'] ?? ''])), ),
       body: ListView(padding: const EdgeInsets.all(14), children: [
         for (var i = 0; i < _tests.length; i++)
           Padding(
@@ -788,7 +789,7 @@ class _LabResultsEntryScreenState extends State<LabResultsEntryScreen> {
               if (img == null) return;
               final b = await img.readAsBytes();
               if (b.length > 400 * 1024) {
-                if (context.mounted) _snack(context, tr('وێنەکە زۆر گەورەیە'), Colors.orange);
+                if (context.mounted) _snack(context, tr('وێنەکە زۆر گەورەیە'), VC.orange);
                 return;
               }
               setState(() => _photo = b);
@@ -867,7 +868,7 @@ class _LabRefsTabState extends State<_LabRefsTab> {
       await LabService.saveRef(id, data, (d['name'] ?? '').toString());
       if (mounted) _snack(context, tr('پاشەکەوت کرا ✓'));
     } catch (e) {
-      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
     }
   }
 
@@ -880,7 +881,7 @@ class _LabRefsTabState extends State<_LabRefsTab> {
         if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: _purple));
         final docs = snap.data!.docs.where((d) => d.data()['archived'] != true).toList();
         return ListView(padding: const EdgeInsets.all(12), children: [
-          Text(tr('بۆ هەر فەحسێک ئاستی ئاسایی و مەترسیدار بنووسە. کاتێک ئەنجام دەنووسیت، نائاسایی خۆکار سوور دەبێت.'), style: const TextStyle(color: Colors.grey)),
+          Text(tr('بۆ هەر فەحسێک ئاستی ئاسایی و مەترسیدار بنووسە. کاتێک ئەنجام دەنووسیت، نائاسایی خۆکار سوور دەبێت.'), style: const TextStyle(color: VC.muted)),
           for (final d in docs)
             Card(
               child: ListTile(
@@ -921,7 +922,7 @@ class _LabAccountScreenState extends State<LabAccountScreen> {
 
   Widget _split(num amount, num? pct, {double size = 15}) {
     if (pct == null) {
-      return Text(tr('ڕێژەی تاقیگە هێشتا دیاری نەکراوە'), style: const TextStyle(color: Colors.grey, fontSize: 12));
+      return Text(tr('ڕێژەی تاقیگە هێشتا دیاری نەکراوە'), style: const TextStyle(color: VC.muted, fontSize: 12));
     }
     final lab = (amount * pct / 100).round();
     Widget side(String t, num v, Color c) => Expanded(
@@ -955,7 +956,7 @@ class _LabAccountScreenState extends State<LabAccountScreen> {
                 child: Column(children: [
                   Text(tr('کۆی پارەی فەحسە ئەنجامدراوەکان (هێشتا نەدراوە)')),
                   Text(_m(total), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: _purple)),
-                  Text(tr('{0} نموونە', [list.length]), style: const TextStyle(color: Colors.grey)),
+                  Text(tr('{0} نموونە', [list.length]), style: const TextStyle(color: VC.muted)),
                   const SizedBox(height: 8),
                   _split(total, pct, size: 17),
                   if (widget.manager && list.isNotEmpty) ...[
@@ -993,7 +994,7 @@ class _LabAccountScreenState extends State<LabAccountScreen> {
                                 if (context.mounted) _snack(context, tr('نێردرا ✓ حیسابی تاقیگە سفر بووەوە.'));
                                 setState(() => _f = _load());
                               } catch (e) {
-                                if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+                                if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
                               }
                             },
                       icon: const Icon(Icons.send, color: Colors.white),
@@ -1011,7 +1012,7 @@ class _LabAccountScreenState extends State<LabAccountScreen> {
                     Row(children: [
                       Text('${x['code'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold, color: _purple)),
                       const Spacer(),
-                      Text(AppStore.formatTimestamp(x['resultsAt']), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      Text(AppStore.formatTimestamp(x['resultsAt']), style: const TextStyle(fontSize: 12, color: VC.muted)),
                     ]),
                     for (final t in ((x['tests'] as List?) ?? const []).whereType<Map>())
                       Row(children: [Expanded(child: Text('• ${t['name']}')), Text(_m((t['price'] as num?) ?? 0))]),
@@ -1046,6 +1047,6 @@ class _LabAccountScreenState extends State<LabAccountScreen> {
       },
     );
     if (widget.embedded) return body;
-    return Scaffold(appBar: AppBar(title: Text(tr('حسابی تاقیگە')), backgroundColor: _purple, foregroundColor: Colors.white), body: body);
+    return Scaffold(appBar: AppBar(title: Text(tr('حسابی تاقیگە')), ), body: body);
   }
 }

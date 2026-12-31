@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'app_store.dart';
@@ -13,7 +14,7 @@ import 'media_widgets.dart';
 import 'tr.dart';
 import 'manager_delete.dart';
 
-const _teal = Color(0xFF2C7A7B);
+const _teal = VC.teal;
 
 int _ms(dynamic t) => t is Timestamp ? t.millisecondsSinceEpoch : DateTime.now().millisecondsSinceEpoch;
 
@@ -37,10 +38,10 @@ class ContactManagerScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(backgroundColor: _teal, title: Text(tr('پەیوەندی بە بەڕێوەبەر')), centerTitle: true),
+      backgroundColor: VC.bg,
+      appBar: AppBar(title: Text(tr('پەیوەندی بە بەڕێوەبەر')), centerTitle: true),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        _option(context, Icons.rate_review, Colors.orange, tr('ڕەخنە و گلەیی'),
+        _option(context, Icons.rate_review, VC.orange, tr('ڕەخنە و گلەیی'),
             tr('ڕەخنەکەت بنووسە؛ بەڕێوەبەر دەیبینێت و وەڵامت دەداتەوە.'), ContactService.typeComplaint),
         _option(context, Icons.chat, _teal, tr('قسەکردن لەگەڵ بەڕێوەبەر'),
             tr('چاتی ڕاستەوخۆ: بەڕێوەبەر یەکسەر ئاگادار دەکرێتەوە.'), ContactService.typeChat),
@@ -66,8 +67,8 @@ class _PatientConversationsScreenState extends State<PatientConversationsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(backgroundColor: _teal, title: Text(_isChat ? tr('قسەکردن لەگەڵ بەڕێوەبەر') : tr('ڕەخنە و گلەیی')), centerTitle: true),
+      backgroundColor: VC.bg,
+      appBar: AppBar(title: Text(_isChat ? tr('قسەکردن لەگەڵ بەڕێوەبەر') : tr('ڕەخنە و گلەیی')), centerTitle: true),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _stream,
         builder: (context, snap) {
@@ -81,7 +82,7 @@ class _PatientConversationsScreenState extends State<PatientConversationsScreen>
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(backgroundColor: _isChat ? _teal : Colors.orange, minimumSize: const Size.fromHeight(50)),
+                  style: ElevatedButton.styleFrom(backgroundColor: _isChat ? _teal : VC.orange, minimumSize: const Size.fromHeight(50)),
                   icon: Icon(_isChat ? Icons.chat : Icons.edit, color: Colors.white),
                   label: Text(_isChat ? tr('دەستپێکردنی چات') : tr('نووسینی ڕەخنەی نوێ'), style: const TextStyle(color: Colors.white, fontSize: 16)),
                   onPressed: () => Navigator.push(
@@ -91,7 +92,7 @@ class _PatientConversationsScreenState extends State<PatientConversationsScreen>
                 ),
               ),
             if (docs.isEmpty)
-              Padding(padding: const EdgeInsets.all(30), child: Center(child: Text(tr('هێشتا هیچ نامەیەک نییە'), style: const TextStyle(color: Colors.grey)))),
+              Padding(padding: const EdgeInsets.all(30), child: Center(child: Text(tr('هێشتا هیچ نامەیەک نییە'), style: const TextStyle(color: VC.muted)))),
             for (final d in docs) _ConvTile(id: d.id, data: d.data(), account: widget.account, manager: false),
           ]);
         },
@@ -113,7 +114,7 @@ class _ConvTile extends StatelessWidget {
     final unread = manager ? data['unreadManager'] == true : data['unreadPatient'] == true;
     return Card(
       child: ListTile(
-        leading: Icon(data['type'] == ContactService.typeChat ? Icons.chat : Icons.rate_review, color: open ? _teal : Colors.grey),
+        leading: Icon(data['type'] == ContactService.typeChat ? Icons.chat : Icons.rate_review, color: open ? _teal : VC.muted),
         title: Text(manager ? '${data['patientName'] ?? ''} · ${data['patientPhone'] ?? ''}' : (data['lastText'] ?? '').toString(),
             maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: unread ? FontWeight.bold : FontWeight.normal)),
         subtitle: Text(
@@ -122,10 +123,10 @@ class _ConvTile extends StatelessWidget {
         ),
         isThreeLine: manager,
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (unread) const Badge(label: Text('!'), backgroundColor: Colors.red),
+          if (unread) const Badge(label: Text('!'), backgroundColor: VC.red),
           if (manager && ManagerSession.canDelete)
             IconButton(
-              icon: const Icon(Icons.delete_forever, color: Colors.red),
+              icon: const Icon(Icons.delete_forever, color: VC.red),
               tooltip: tr('سڕینەوە'),
               onPressed: () async {
                 final name = (data['patientName'] ?? '').toString();
@@ -133,7 +134,7 @@ class _ConvTile extends StatelessWidget {
                 try {
                   await ContactService.deleteConversation(id, name);
                 } catch (e) {
-                  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+                  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: VC.red));
                 }
               },
             ),
@@ -200,9 +201,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
         _image = null;
         _voice = null;
       });
-      if (!_isChat && !widget.manager && mounted) _snack(tr('ڕەخنەکەت نێردرا ✓ کاتێک بەڕێوەبەر وەڵامی دایەوە، لێرە دەیبینیت.'), Colors.green);
+      if (!_isChat && !widget.manager && mounted) _snack(tr('ڕەخنەکەت نێردرا ✓ کاتێک بەڕێوەبەر وەڵامی دایەوە، لێرە دەیبینیت.'), VC.green);
     } catch (e) {
-      if (mounted) _snack(tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(tr('هەڵە: {0}', [e]), VC.red);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -224,7 +225,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     try {
       await ContactService.closeConversation(_id!, conv);
     } catch (e) {
-      if (mounted) _snack(tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(tr('هەڵە: {0}', [e]), VC.red);
     }
   }
 
@@ -245,7 +246,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     try {
       await ContactService.editMessage(_id!, id, text);
     } catch (e) {
-      if (mounted) _snack(tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(tr('هەڵە: {0}', [e]), VC.red);
     }
   }
 
@@ -258,7 +259,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('پاشگەزبوونەوە'))),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(backgroundColor: VC.red),
             onPressed: () => Navigator.pop(d, true),
             child: Text(tr('سڕینەوە'), style: const TextStyle(color: Colors.white)),
           ),
@@ -269,7 +270,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     try {
       await ContactService.deleteMessage(_id!, id);
     } catch (e) {
-      if (mounted) _snack(tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(tr('هەڵە: {0}', [e]), VC.red);
     }
   }
 
@@ -292,7 +293,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(14), boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 2)]),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (!mine) Text(m['fromManager'] == true ? tr('بەڕێوەبەر') : tr('نەخۆش'), style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.bold)),
+          if (!mine) Text(m['fromManager'] == true ? tr('بەڕێوەبەر') : tr('نەخۆش'), style: const TextStyle(fontSize: 11, color: VC.muted, fontWeight: FontWeight.bold)),
           if (img != null)
             GestureDetector(
               onTap: () => showImageFull(context, img),
@@ -304,17 +305,17 @@ class _ConversationScreenState extends State<ConversationScreen> {
           Row(mainAxisSize: MainAxisSize.min, children: [
             Flexible(
               child: Text('${AppStore.formatTimestamp(m['createdAt'])}${m['editedAt'] != null ? ' · ${tr('ڕاستکراوەتەوە')}' : ''}',
-                  style: TextStyle(fontSize: 10, color: mine ? Colors.white70 : Colors.grey)),
+                  style: TextStyle(fontSize: 10, color: mine ? Colors.white70 : VC.muted)),
             ),
             if (canEdit || canDelete)
               PopupMenuButton<String>(
                 tooltip: tr('هەڵبژاردەکان'),
                 padding: EdgeInsets.zero,
-                icon: Icon(Icons.more_vert, size: 18, color: mine ? Colors.white : Colors.grey),
+                icon: Icon(Icons.more_vert, size: 18, color: mine ? Colors.white : VC.muted),
                 onSelected: (v) => v == 'edit' ? _editMessage(id, text) : _deleteMessage(id),
                 itemBuilder: (_) => [
                   if (canEdit) PopupMenuItem(value: 'edit', child: Row(children: [const Icon(Icons.edit, color: _teal), const SizedBox(width: 8), Text(tr('ڕاستکردنەوە'))])),
-                  if (canDelete) PopupMenuItem(value: 'delete', child: Row(children: [const Icon(Icons.delete, color: Colors.red), const SizedBox(width: 8), Text(tr('سڕینەوە'))])),
+                  if (canDelete) PopupMenuItem(value: 'delete', child: Row(children: [const Icon(Icons.delete, color: VC.red), const SizedBox(width: 8), Text(tr('سڕینەوە'))])),
                 ],
               ),
           ]),
@@ -334,12 +335,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
             Row(children: [
               if (_image != null) ...[
                 ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.memory(_image!, width: 50, height: 50, fit: BoxFit.cover)),
-                IconButton(icon: const Icon(Icons.close, color: Colors.red), onPressed: () => setState(() => _image = null)),
+                IconButton(icon: const Icon(Icons.close, color: VC.red), onPressed: () => setState(() => _image = null)),
               ],
               if (_voice != null) ...[
                 VoicePlayer(bytes: _voice!.bytes, mime: _voice!.mime),
                 Text('${_voice!.seconds}s'),
-                IconButton(icon: const Icon(Icons.close, color: Colors.red), onPressed: () => setState(() => _voice = null)),
+                IconButton(icon: const Icon(Icons.close, color: VC.red), onPressed: () => setState(() => _voice = null)),
               ],
             ]),
           Row(children: [
@@ -387,12 +388,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
     if (_id == null) {
       return Scaffold(
         backgroundColor: const Color(0xFFF1F5F5),
-        appBar: AppBar(backgroundColor: _teal, title: Text(title), centerTitle: true),
+        appBar: AppBar(title: Text(title), centerTitle: true),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(_isChat ? tr('نامەکەت بنووسە؛ بەڕێوەبەر یەکسەر ئاگادار دەکرێتەوە.') : tr('ڕەخنە یان گلەییەکەت بنووسە. دەتوانیت وێنە یان دەنگیش دابنێیت.'),
-                textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, fontSize: 15)),
+                textAlign: TextAlign.center, style: const TextStyle(color: VC.muted, fontSize: 15)),
           ),
         ),
         bottomNavigationBar: _composer(null),
@@ -408,15 +409,14 @@ class _ConversationScreenState extends State<ConversationScreen> {
         return Scaffold(
           backgroundColor: const Color(0xFFF1F5F5),
           appBar: AppBar(
-            backgroundColor: _teal,
             title: Text(widget.manager && conv != null ? '${conv['patientName'] ?? ''}' : title),
             centerTitle: true,
             actions: [
               if (widget.manager && open && conv != null)
                 TextButton.icon(
                   onPressed: () => _close(conv),
-                  icon: const Icon(Icons.lock, color: Colors.white),
-                  label: Text(tr('داخستن'), style: const TextStyle(color: Colors.white)),
+                  icon: const Icon(Icons.lock, color: VC.ink),
+                  label: Text(tr('داخستن'), style: const TextStyle(color: VC.ink)),
                 ),
             ],
           ),
@@ -424,7 +424,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
             if (widget.manager && conv != null)
               Container(
                 width: double.infinity,
-                color: Colors.teal.shade50,
+                color: VC.tealSoft,
                 padding: const EdgeInsets.all(8),
                 child: Text('📞 ${conv['patientPhone'] ?? ''}', textAlign: TextAlign.center),
               ),
@@ -449,14 +449,14 @@ class _ConversationScreenState extends State<ConversationScreen> {
             if (!open && conv != null)
               Container(
                 width: double.infinity,
-                color: Colors.grey.shade300,
+                color: VC.lineDark,
                 padding: const EdgeInsets.all(12),
                 child: Text(tr('🔒 ئەم گفتوگۆیە لەلایەن بەڕێوەبەرەوە داخرا.'), textAlign: TextAlign.center),
               ),
             if (open && !canWrite)
               Container(
                 width: double.infinity,
-                color: Colors.orange.shade50,
+                color: VC.orangeSoft,
                 padding: const EdgeInsets.all(12),
                 child: Text(tr('⏳ ڕەخنەکەت نێردرا. چاوەڕێی وەڵامی بەڕێوەبەر بە.'), textAlign: TextAlign.center),
               ),
@@ -481,15 +481,11 @@ class ManagerInboxScreen extends StatelessWidget {
       length: 2,
       initialIndex: initialTab,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F9FA),
+        backgroundColor: VC.bg,
         appBar: AppBar(
-          backgroundColor: _teal,
           title: Text(tr('نامەکانی نەخۆشەکان')),
           centerTitle: true,
           bottom: TabBar(
-            indicatorColor: Colors.white,
-            labelColor: Colors.white,
-            unselectedLabelColor: Colors.white70,
             tabs: [Tab(icon: const Icon(Icons.chat), text: tr('چات')), Tab(icon: const Icon(Icons.rate_review), text: tr('ڕەخنە و گلەیی'))],
           ),
         ),
@@ -530,7 +526,7 @@ class _ManagerConvListState extends State<_ManagerConvList> {
             ChoiceChip(label: Text(tr('داخراوە')), selected: _showClosed, onSelected: (_) => setState(() => _showClosed = true)),
           ]),
           const SizedBox(height: 8),
-          if (docs.isEmpty) Padding(padding: const EdgeInsets.all(30), child: Center(child: Text(tr('هیچ نامەیەک نییە'), style: const TextStyle(color: Colors.grey)))),
+          if (docs.isEmpty) Padding(padding: const EdgeInsets.all(30), child: Center(child: Text(tr('هیچ نامەیەک نییە'), style: const TextStyle(color: VC.muted)))),
           for (final d in docs) _ConvTile(id: d.id, data: d.data(), manager: true),
         ]);
       },

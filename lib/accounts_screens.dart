@@ -9,6 +9,7 @@ import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -20,12 +21,12 @@ import 'manager_delete.dart';
 import 'manager_edit.dart';
 import 'tr.dart';
 
-const Color _teal = Color(0xFF2C7A7B);
-const Color _green = Color(0xFF2F855A);
+const Color _teal = VC.teal;
+const Color _green = VC.green;
 
 String _m(num v) => tr('{0} د', [v.round().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',')]);
 
-void _snack(BuildContext context, String t, [Color c = Colors.green]) =>
+void _snack(BuildContext context, String t, [Color c = VC.green]) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t), backgroundColor: c));
 
 String _monthLabel(String key) {
@@ -161,7 +162,7 @@ Future<void> payShareDialog(BuildContext context, String uid, String name, num s
     await AccountsService.recordStaffPay(uid: uid, name: name, amount: v, forMonth: AccountsService.handoverMonth(), note: 'لە کاتی ڕادەستکردن');
     if (context.mounted) _snack(context, tr('تۆمار کرا لە خەرجییەکان ✓'));
   } catch (e) {
-    if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+    if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
   }
 }
 
@@ -202,7 +203,7 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
   Future<void> _handover(_MyData d) async {
     final amount = d.balance - d.pending;
     if (amount <= 0) {
-      _snack(context, d.pending > 0 ? tr('داواکارییەکەت چاوەڕێی وەرگرتنە') : tr('هیچ پارەیەک لات نییە'), Colors.orange);
+      _snack(context, d.pending > 0 ? tr('داواکارییەکەت چاوەڕێی وەرگرتنە') : tr('هیچ پارەیەک لات نییە'), VC.orange);
       return;
     }
     var list = await AccountsService.cashReceivers();
@@ -237,7 +238,7 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
       if (mounted) _snack(context, tr('نێردرا ✓ کاتێک وەریگرت، حسابەکەت سفر دەبێتەوە.'));
       _reload();
     } catch (e) {
-      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
     }
   }
 
@@ -246,8 +247,6 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(tr('حسابی من')),
-        backgroundColor: _teal,
-        foregroundColor: Colors.white,
         actions: [IconButton(icon: const Icon(Icons.refresh), onPressed: _reload)],
       ),
       body: FutureBuilder<_MyData>(
@@ -264,9 +263,9 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
               // سەری مانگ: بیرخستنەوەی ڕادەستکردن
               if (d.balance - d.pending > 0 && now.day <= 7)
                 Card(
-                  color: Colors.orange.shade50,
+                  color: VC.orangeSoft,
                   child: ListTile(
-                    leading: const Icon(Icons.notifications_active, color: Colors.orange),
+                    leading: const Icon(Icons.notifications_active, color: VC.orange),
                     title: Text(tr('سەری مانگە: تکایە هەموو پارەکەت ڕادەست بکە.')),
                   ),
                 ),
@@ -281,7 +280,7 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
                         _m(d.balance),
                         style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: _green),
                       ),
-                      if (d.pending > 0) Text(tr('⏳ چاوەڕێی وەرگرتن: {0}', [_m(d.pending)]), style: const TextStyle(color: Colors.orange)),
+                      if (d.pending > 0) Text(tr('⏳ چاوەڕێی وەرگرتن: {0}', [_m(d.pending)]), style: const TextStyle(color: VC.orange)),
                       const SizedBox(height: 8),
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(backgroundColor: _green, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12)),
@@ -307,7 +306,7 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
                       dense: true,
                       leading: Icon(
                         m['status'] == 'received' ? Icons.check_circle : Icons.hourglass_top,
-                        color: m['status'] == 'received' ? _green : Colors.orange,
+                        color: m['status'] == 'received' ? _green : VC.orange,
                       ),
                       title: Text('${_m((m['amount'] as num?) ?? 0)} → ${m['toUid'] == AccountsService.managerId ? tr('بەڕێوەبەر') : m['toName']}'),
                       subtitle: Text(AppStore.formatTimestamp(m['receivedAt'] ?? m['createdAt'])),
@@ -337,7 +336,7 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
       Text(
         tr('ژمارەی سەردانەکان'),
         textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 12, color: Colors.grey),
+        style: const TextStyle(fontSize: 12, color: VC.muted),
       ),
       const SizedBox(height: 8),
       Card(
@@ -349,17 +348,17 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
               Text(tr('حەقی ئەم مانگە ({0})', [_monthLabel(key)]), style: const TextStyle(fontWeight: FontWeight.bold)),
               const Divider(),
               _row(tr('کۆی واسڵەکانم'), _m(mo.income)),
-              if (mo.income - mo.base > 0) _row(tr('پارەی فەحس (بۆ تاقیگە، حیساب ناکرێت)'), _m(mo.income - mo.base), color: Colors.grey),
+              if (mo.income - mo.base > 0) _row(tr('پارەی فەحس (بۆ تاقیگە، حیساب ناکرێت)'), _m(mo.income - mo.base), color: VC.muted),
               _row(tr('ڕێژەی من'), '${d.percent}%'),
               _row(tr('حەق'), _m(earned)),
               if (bonus > 0) _row(tr('پاداشت'), '+${_m(bonus)}', color: _green),
-              if (ded > 0) _row(tr('بڕین'), '−${_m(ded)}', color: Colors.red),
+              if (ded > 0) _row(tr('بڕین'), '−${_m(ded)}', color: VC.red),
               const Divider(),
               _row(tr('کۆی خەمڵێنراو'), _m(earned + bonus - ded), bold: true),
               for (final a in adj)
                 Text(
                   '${((a['amount'] as num) >= 0) ? '🎁' : '➖'} ${_m((a['amount'] as num).abs())} — ${a['reason'] ?? ''}',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  style: const TextStyle(fontSize: 12, color: VC.muted),
                 ),
             ],
           ),
@@ -371,7 +370,7 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
         for (final p in d.payroll)
           Card(
             child: ExpansionTile(
-              leading: Icon(p['paid'] == true ? Icons.check_circle : Icons.receipt_long, color: p['paid'] == true ? _green : Colors.orange),
+              leading: Icon(p['paid'] == true ? Icons.check_circle : Icons.receipt_long, color: p['paid'] == true ? _green : VC.orange),
               title: Text('${_monthLabel((p['month'] ?? '').toString())} — ${_m((p['net'] as num?) ?? 0)}'),
               subtitle: Text(p['paid'] == true ? tr('پێدرا ✓') : tr('هێشتا نەدراوە')),
               childrenPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -447,16 +446,16 @@ class _CashRequestsListState extends State<CashRequestsList> {
         if (docs.isEmpty) {
           return Padding(
             padding: const EdgeInsets.all(8),
-            child: Text(tr('هیچ داواکارییەک نییە'), style: const TextStyle(color: Colors.grey)),
+            child: Text(tr('هیچ داواکارییەک نییە'), style: const TextStyle(color: VC.muted)),
           );
         }
         return Column(
           children: [
             for (final d in docs)
               Card(
-                color: Colors.orange.shade50,
+                color: VC.orangeSoft,
                 child: ListTile(
-                  leading: const Icon(Icons.payments, color: Colors.orange),
+                  leading: const Icon(Icons.payments, color: VC.orange),
                   title: Text('${d.data()['fromName'] ?? ''}: ${_m((d.data()['amount'] as num?) ?? 0)}'),
                   subtitle: Text(AppStore.formatTimestamp(d.data()['createdAt'])),
                   trailing: ElevatedButton(
@@ -475,7 +474,7 @@ class _CashRequestsListState extends State<CashRequestsList> {
                         }
                         widget.onChanged?.call();
                       } catch (e) {
-                        if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+                        if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
                       }
                     },
                     child: Text(tr('وەرگرتنی پارە'), style: const TextStyle(color: Colors.white)),
@@ -500,8 +499,6 @@ class AccountsScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: Text(tr('حسابات')),
-          backgroundColor: _teal,
-          foregroundColor: Colors.white,
           actions: [
             IconButton(
               tooltip: tr('حسابی تاقیگە'),
@@ -516,9 +513,6 @@ class AccountsScreen extends StatelessWidget {
           ],
           bottom: TabBar(
             isScrollable: true,
-            labelColor: Colors.white,
-            unselectedLabelColor: Colors.white70,
-            indicatorColor: Colors.white,
             tabs: [
               Tab(icon: const Icon(Icons.groups), text: tr('پارە لای کێیە')),
               Tab(icon: const Icon(Icons.payments), text: tr('ڕادەستکردن')),
@@ -599,7 +593,7 @@ class _HoldersTabState extends State<_HoldersTab> {
               Row(
                 children: [
                   _stat(tr('لای بەڕێوەبەر (کۆی وەرگیراو)'), _m(l.first['manager'] as num), _green),
-                  _stat(tr('هێشتا لای ستاف و ئادمین'), _m(outside), Colors.orange),
+                  _stat(tr('هێشتا لای ستاف و ئادمین'), _m(outside), VC.orange),
                 ],
               ),
               const SizedBox(height: 6),
@@ -607,8 +601,8 @@ class _HoldersTabState extends State<_HoldersTab> {
                 Card(
                   child: ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: p['kind'] == 'admin' ? Colors.indigo.shade50 : _teal.withValues(alpha: 0.1),
-                      child: Icon(p['kind'] == 'admin' ? Icons.shield : Icons.person, color: p['kind'] == 'admin' ? Colors.indigo : _teal),
+                      backgroundColor: p['kind'] == 'admin' ? VC.blueSoft : _teal.withValues(alpha: 0.1),
+                      child: Icon(p['kind'] == 'admin' ? Icons.shield : Icons.person, color: p['kind'] == 'admin' ? VC.blue : _teal),
                     ),
                     title: Text((p['user'] as UserAccount).name),
                     subtitle: Text(
@@ -619,7 +613,7 @@ class _HoldersTabState extends State<_HoldersTab> {
                     ),
                     trailing: Text(
                       _m(p['balance'] as num),
-                      style: TextStyle(fontWeight: FontWeight.bold, color: (p['balance'] as num) > 0 ? Colors.orange.shade800 : _green),
+                      style: TextStyle(fontWeight: FontWeight.bold, color: (p['balance'] as num) > 0 ? VC.orangeDark : _green),
                     ),
                     onTap: () async {
                       await Navigator.push(
@@ -672,7 +666,7 @@ class _HandoverTabState extends State<_HandoverTab> {
             if (l.isEmpty)
               return Padding(
                 padding: const EdgeInsets.all(8),
-                child: Text(tr('هیچ شتێک نییە'), style: const TextStyle(color: Colors.grey)),
+                child: Text(tr('هیچ شتێک نییە'), style: const TextStyle(color: VC.muted)),
               );
             return Column(
               children: [
@@ -681,7 +675,7 @@ class _HandoverTabState extends State<_HandoverTab> {
                     dense: true,
                     leading: Icon(
                       m['toUid'] == AccountsService.managerId ? Icons.account_balance : Icons.shield,
-                      color: m['toUid'] == AccountsService.managerId ? _green : Colors.indigo,
+                      color: m['toUid'] == AccountsService.managerId ? _green : VC.blue,
                     ),
                     title: Text('${m['fromName'] ?? ''} → ${m['toUid'] == AccountsService.managerId ? tr('بەڕێوەبەر') : tr('ئادمین: {0}', [m['toName']])}'),
                     subtitle: Text(tr('وەرگیرا لەلایەن {0} · {1}', [m['receivedByName'] ?? '', AppStore.formatTimestamp(m['receivedAt'])])),
@@ -800,14 +794,14 @@ class _ExpensesTabState extends State<_ExpensesTab> {
     if (ok != true) return;
     final v = num.tryParse(AppStore.normalizeDigits(amount.text.trim()));
     if (v == null || v <= 0) {
-      if (mounted) _snack(context, tr('تکایە بڕێکی دروست بنووسە'), Colors.orange);
+      if (mounted) _snack(context, tr('تکایە بڕێکی دروست بنووسە'), VC.orange);
       return;
     }
     try {
       await AccountsService.addExpense(amount: v, category: cat, note: note.text, date: date, photo: photo);
       if (mounted) _snack(context, tr('پاشەکەوت کرا ✓'));
     } catch (e) {
-      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
     }
   }
 
@@ -835,12 +829,12 @@ class _ExpensesTabState extends State<_ExpensesTab> {
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 80),
                   children: [
-                    Row(children: [_stat(tr('کۆی خەرجی ئەم مانگە'), _m(total), Colors.red)]),
+                    Row(children: [_stat(tr('کۆی خەرجی ئەم مانگە'), _m(total), VC.red)]),
                     if (docs.isEmpty)
                       Padding(
                         padding: const EdgeInsets.all(20),
                         child: Center(
-                          child: Text(tr('هیچ خەرجییەک نییە'), style: const TextStyle(color: Colors.grey)),
+                          child: Text(tr('هیچ خەرجییەک نییە'), style: const TextStyle(color: VC.muted)),
                         ),
                       ),
                     for (final d in docs)
@@ -854,7 +848,7 @@ class _ExpensesTabState extends State<_ExpensesTab> {
                                   ),
                                   child: Image.memory((d.data()['photo'] as Blob).bytes, width: 44, height: 44, fit: BoxFit.cover),
                                 )
-                              : const Icon(Icons.shopping_cart, color: Colors.red),
+                              : const Icon(Icons.shopping_cart, color: VC.red),
                           title: Text('${tr((d.data()['category'] ?? '').toString())} — ${_m((d.data()['amount'] as num?) ?? 0)}'),
                           subtitle: Text(
                             '${AppStore.formatTimestamp(d.data()['date'])}${(d.data()['note'] ?? '').toString().isNotEmpty ? '\n${d.data()['note']}' : ''}',
@@ -867,13 +861,13 @@ class _ExpensesTabState extends State<_ExpensesTab> {
                             ),
                           ),
                           trailing: IconButton(
-                            icon: const Icon(Icons.delete_outline, color: Colors.red),
+                            icon: const Icon(Icons.delete_outline, color: VC.red),
                             onPressed: () async {
                               if (!await _confirm(context, tr('سڕینەوەی خەرجی'), tr('ئەم خەرجییە بسڕدرێتەوە؟'))) return;
                               try {
                                 await AccountsService.deleteExpense(d.id, d.data());
                               } catch (e) {
-                                if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+                                if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
                               }
                             },
                           ),
@@ -948,7 +942,7 @@ class _ReportsTabState extends State<_ReportsTab> {
       if (mounted) _snack(context, tr('مانگەکە داخرا ✓'));
       _reload();
     } catch (e) {
-      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
     }
   }
 
@@ -1013,9 +1007,9 @@ class _ReportsTabState extends State<_ReportsTab> {
               return ListView(
                 padding: const EdgeInsets.all(12),
                 children: [
-                  Row(children: [_stat(tr('داهات'), _m(n('income')), _teal), _stat(tr('حەقی ستاف'), _m(n('staffPay')), Colors.indigo)]),
+                  Row(children: [_stat(tr('داهات'), _m(n('income')), _teal), _stat(tr('حەقی ستاف'), _m(n('staffPay')), VC.blue)]),
                   Row(
-                    children: [_stat(tr('خەرجی'), _m(n('expenses')), Colors.red), _stat(tr('قازانج'), _m(n('profit')), n('profit') >= 0 ? _green : Colors.red)],
+                    children: [_stat(tr('خەرجی'), _m(n('expenses')), VC.red), _stat(tr('قازانج'), _m(n('profit')), n('profit') >= 0 ? _green : VC.red)],
                   ),
                   Card(
                     child: Padding(
@@ -1024,7 +1018,7 @@ class _ReportsTabState extends State<_ReportsTab> {
                         children: [
                           _row(tr('ژمارەی سەردان (واسڵ)'), '${n('visits').toInt()}'),
                           _row(tr('داشکاندن'), _m(n('discounts'))),
-                          if (!_yearMode) _row(tr('دۆخ'), closed ? tr('🔒 داخراوە') : tr('کراوە'), color: closed ? _green : Colors.orange),
+                          if (!_yearMode) _row(tr('دۆخ'), closed ? tr('🔒 داخراوە') : tr('کراوە'), color: closed ? _green : VC.orange),
                         ],
                       ),
                     ),
@@ -1155,7 +1149,7 @@ class _PayrollListState extends State<_PayrollList> {
                               await AccountsService.markPaid(p);
                               setState(() => _f = AccountsService.payrollMonth(widget.month));
                             } catch (e) {
-                              if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+                              if (context.mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
                             }
                           },
                           child: Text(tr('پێدرا'), style: const TextStyle(color: Colors.white)),
@@ -1183,7 +1177,7 @@ class _PercentsScreenState extends State<_PercentsScreen> {
   Widget build(BuildContext context) {
     final roles = {Catalog.roleNurse: tr('پەرستار'), 'role_resident': tr('دکتۆری نیشتەجێی خولاوە'), Catalog.roleLab: tr('تاقیگە')};
     return Scaffold(
-      appBar: AppBar(title: Text(tr('ڕێژەی حەقی ستاف')), backgroundColor: _teal, foregroundColor: Colors.white),
+      appBar: AppBar(title: Text(tr('ڕێژەی حەقی ستاف')), ),
       body: FutureBuilder<Map<String, num>>(
         future: _f,
         builder: (context, snap) {
@@ -1196,7 +1190,7 @@ class _PercentsScreenState extends State<_PercentsScreen> {
                 tr(
                   'ڕێژەی سەدی لە کۆی واسڵی هەر سەردانێک (دوای داشکاندن). دەتوانیت بۆ هەر ستافێک بە جیا لە حسابەکەیدا بیگۆڕیت. ئادمین و دکتۆری پسپۆڕ ناژمێردرێن.',
                 ),
-                style: const TextStyle(color: Colors.grey),
+                style: const TextStyle(color: VC.muted),
               ),
               const SizedBox(height: 8),
               FutureBuilder<Map<String, dynamic>>(
@@ -1237,7 +1231,7 @@ class _PercentsScreenState extends State<_PercentsScreen> {
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text(tr('بۆ هەر پلەیەک: تا چەند کیلۆمەتر و نرخەکەی.'), style: const TextStyle(color: Colors.grey)),
+                                    Text(tr('بۆ هەر پلەیەک: تا چەند کیلۆمەتر و نرخەکەی.'), style: const TextStyle(color: VC.muted)),
                                     const SizedBox(height: 10),
                                     for (final c in ctl)
                                       Padding(
@@ -1300,7 +1294,7 @@ class _PercentsScreenState extends State<_PercentsScreen> {
                 future: AccountsService.sampleFee(),
                 builder: (context, fee) => Card(
                   child: ListTile(
-                    leading: const Icon(Icons.bloodtype, color: Colors.red),
+                    leading: const Icon(Icons.bloodtype, color: VC.red),
                     title: Text(tr('نرخی سەحب (وەرگرتنی نموونە)')),
                     subtitle: Text(tr('لە هەر فایلێکی فەحسدا خۆکار دەچێتە واسڵ؛ پارەی فەحس بۆ پەرستار حیساب ناکرێت.')),
                     trailing: Text(
@@ -1376,7 +1370,7 @@ class _SplitCard extends StatelessWidget {
         child: Row(
           children: [
             side(tr('٪{0} بۆ {1}', [percent, who]), staff, _teal),
-            Container(width: 1, height: 44, color: Colors.grey.shade300),
+            Container(width: 1, height: 44, color: VC.lineDark),
             side(tr('٪{0} بۆ ئەپەکە', [100 - percent]), app, _green),
           ],
         ),
@@ -1425,7 +1419,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
       if (mounted) _snack(context, ok);
       _reload();
     } catch (e) {
-      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), Colors.red);
+      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
     }
   }
 
@@ -1452,7 +1446,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
               decoration: InputDecoration(labelText: tr('هۆکار (بۆ نموونە: خێزانی ستاف)'), border: const OutlineInputBorder()),
             ),
             const SizedBox(height: 6),
-            Text(tr('تێبینی: خۆت بە جیا ستافەکە ئاگادار بکەرەوە چەند لە نەخۆش وەربگرێت.'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            Text(tr('تێبینی: خۆت بە جیا ستافەکە ئاگادار بکەرەوە چەند لە نەخۆش وەربگرێت.'), style: const TextStyle(fontSize: 12, color: VC.muted)),
           ],
         ),
         actions: [
@@ -1505,7 +1499,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.user.name), backgroundColor: _teal, foregroundColor: Colors.white),
+      appBar: AppBar(title: Text(widget.user.name), ),
       body: FutureBuilder<_MyData>(
         future: _f,
         builder: (context, snap) {
@@ -1526,7 +1520,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
                         _m(d.balance),
                         style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: _green),
                       ),
-                      if (d.pending > 0) Text(tr('⏳ داواکاری ڕادەستکردن: {0}', [_m(d.pending)]), style: const TextStyle(color: Colors.orange)),
+                      if (d.pending > 0) Text(tr('⏳ داواکاری ڕادەستکردن: {0}', [_m(d.pending)]), style: const TextStyle(color: VC.orange)),
                       const SizedBox(height: 8),
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(backgroundColor: _green, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12)),
@@ -1605,11 +1599,11 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
             children: [
               _row(tr('سەردان'), '${mo.visits}'),
               _row(tr('کۆی واسڵەکان'), _m(mo.income)),
-              if (mo.income - mo.base > 0) _row(tr('پارەی فەحس (بۆ تاقیگە، حیساب ناکرێت)'), _m(mo.income - mo.base), color: Colors.grey),
-              if (mo.discounts > 0) _row(tr('داشکاندن'), _m(mo.discounts), color: Colors.red),
+              if (mo.income - mo.base > 0) _row(tr('پارەی فەحس (بۆ تاقیگە، حیساب ناکرێت)'), _m(mo.income - mo.base), color: VC.muted),
+              if (mo.discounts > 0) _row(tr('داشکاندن'), _m(mo.discounts), color: VC.red),
               _row(tr('حەق ({0}%)', [d.percent]), _m(earned)),
               _row(tr('پاداشت'), '+${_m(bonus)}', color: _green),
-              _row(tr('بڕین'), '−${_m(ded)}', color: Colors.red),
+              _row(tr('بڕین'), '−${_m(ded)}', color: VC.red),
               const Divider(),
               _row(tr('کۆی دەستکەوت'), _m(earned + bonus - ded), bold: true),
             ],
@@ -1626,7 +1620,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
           ),
           OutlinedButton.icon(
             onPressed: () => _adjust(false),
-            icon: const Icon(Icons.remove_circle_outline, color: Colors.red),
+            icon: const Icon(Icons.remove_circle_outline, color: VC.red),
             label: Text(tr('بڕین')),
           ),
         ],
@@ -1641,7 +1635,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
             children: [
               ManagerEditButton(ref: AccountsService.adjustments.doc(a['id'].toString()), what: 'پاداشت / بڕین', onDone: _reload),
               IconButton(
-                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                icon: const Icon(Icons.delete_outline, color: VC.red),
                 onPressed: () => _run(() => AccountsService.deleteAdjustment(a), tr('سڕایەوە ✓')),
               ),
             ],
@@ -1652,7 +1646,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
       if (pays.isEmpty)
         Padding(
           padding: const EdgeInsets.all(8),
-          child: Text(tr('هیچ واسڵێک نییە'), style: const TextStyle(color: Colors.grey)),
+          child: Text(tr('هیچ واسڵێک نییە'), style: const TextStyle(color: VC.muted)),
         ),
       for (final p in pays)
         Card(
@@ -1674,7 +1668,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
                   children: [
                     IconButton(
                       tooltip: tr('داشکاندن'),
-                      icon: const Icon(Icons.local_offer, color: Colors.orange),
+                      icon: const Icon(Icons.local_offer, color: VC.orange),
                       onPressed: () => _discount(p),
                     ),
                     ManagerDeleteButton(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'tr.dart';
 import 'login_screen.dart'; // بۆ دیالۆگی بەڕێوەبەر و پەیامەکانی Firebase
 import 'app_store.dart';
@@ -39,43 +40,43 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
         _phoneController.text.trim().isEmpty ||
         _passwordController.text.isEmpty ||
         chosenRole == null) {
-      _snack(t['fillAll']!, Colors.orange);
+      _snack(t['fillAll']!, VC.orange);
       return;
     }
 
     // ٢. ناوی سیانی (لانیکەم ٣ بەش)
     if (_nameController.text.trim().split(RegExp(r'\s+')).length < 3) {
-      _snack(t['nameError']!, Colors.red);
+      _snack(t['nameError']!, VC.red);
       return;
     }
 
     // ٣. پاسۆرد
     if (!AppStore.isValidPassword(_passwordController.text)) {
-      _snack(t['passError']!, Colors.red);
+      _snack(t['passError']!, VC.red);
       return;
     }
 
     // ٤. ژمارەی مۆبایل
     if (!AppStore.isValidPhone(_phoneController.text)) {
-      _snack(t['phoneError']!, Colors.red);
+      _snack(t['phoneError']!, VC.red);
       return;
     }
 
     // ٤.٠ ئیمەیڵ (ئارەزوومەندانە)
     final email = _emailController.text.trim();
     if (email.isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-      _snack(AppLocalization.get('email_invalid'), Colors.red);
+      _snack(AppLocalization.get('email_invalid'), VC.red);
       return;
     }
 
     // ٤.١ تەمەن و شوێن (بۆ پێداچوونەوەی ئادمین: ناو، شوێن، تەمەن، مۆبایل)
     final age = AppStore.parseAge(_ageController.text);
     if (age == null || age < 18) {
-      _snack(t['ageError']!, Colors.red);
+      _snack(t['ageError']!, VC.red);
       return;
     }
     if (_addressController.text.trim().isEmpty) {
-      _snack(t['fillAll']!, Colors.orange);
+      _snack(t['fillAll']!, VC.orange);
       return;
     }
 
@@ -95,7 +96,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
     if (!mounted) return;
     if (pre != null) {
       setState(() => _isSubmitting = false);
-      _snack(authMessage(pre), Colors.red);
+      _snack(authMessage(pre), VC.red);
       return;
     }
     // پشتڕاستکردنەوەی ژمارە بە کۆدی SMS
@@ -107,18 +108,18 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
     final outcome = await FirebaseService.registerStaff(draft, _passwordController.text);
     if (!mounted) return;
     setState(() => _isSubmitting = false);
-    if (outcome.result == AuthResult.ok && draft.email.isNotEmpty) _snack(AppLocalization.get('email_verify_sent'), Colors.green);
+    if (outcome.result == AuthResult.ok && draft.email.isNotEmpty) _snack(AppLocalization.get('email_verify_sent'), VC.green);
 
     if (outcome.result != AuthResult.ok) {
       // ژمارەی تۆمارکراو: یان داواکاری پێشتر نێردراوە یان ئەکاونتی نەخۆشی پێوەیە
-      _snack(outcome.result == AuthResult.phoneExists ? '${t['duplicateError']!}\n${authMessage(outcome)}' : authMessage(outcome), Colors.red);
+      _snack(outcome.result == AuthResult.phoneExists ? '${t['duplicateError']!}\n${authMessage(outcome)}' : authMessage(outcome), VC.red);
       return;
     }
 
     // ڕاستەوخۆ دەچێتە شاشەی چاوەڕوانی و لە ژوورەوە دەمێنێتەوە تا بەڕێوەبەر پەسەندی دەکات
     final uid = FirebaseService.currentUid;
     if (uid == null) {
-      _snack(t['reqDesc']!, Colors.green);
+      _snack(t['reqDesc']!, VC.green);
       Navigator.of(context).pop();
       return;
     }
@@ -208,9 +209,8 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
     final t = localizedTexts[langKey] ?? localizedTexts['ku']!;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: VC.bg,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF2C7A7B),
         title: Text(t['appBarTitle']!, textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
         centerTitle: true,
       ),
@@ -231,7 +231,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
                 return DropdownButtonFormField<String>(
                   value: value,
                   decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.badge_outlined, color: Color(0xFF2C7A7B)),
+                    prefixIcon: const Icon(Icons.badge_outlined, color: VC.teal),
                     labelText: t['roleLabel'],
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                   ),
@@ -244,7 +244,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
             TextField(
               controller: _nameController,
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.person_outline, color: Color(0xFF2C7A7B)),
+                prefixIcon: const Icon(Icons.person_outline, color: VC.teal),
                 labelText: t['nameLabel'],
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -254,7 +254,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
               controller: _passwordController,
               obscureText: true,
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF2C7A7B)),
+                prefixIcon: const Icon(Icons.lock_outline, color: VC.teal),
                 labelText: t['passLabel'],
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -264,7 +264,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
               controller: _phoneController,
               keyboardType: TextInputType.phone,
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.phone_outlined, color: Color(0xFF2C7A7B)),
+                prefixIcon: const Icon(Icons.phone_outlined, color: VC.teal),
                 labelText: t['phoneLabel'],
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -275,7 +275,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
               keyboardType: TextInputType.emailAddress,
               textDirection: TextDirection.ltr,
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.email_outlined, color: Color(0xFF2C7A7B)),
+                prefixIcon: const Icon(Icons.email_outlined, color: VC.teal),
                 labelText: AppLocalization.get('email_optional'),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -289,8 +289,8 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
                 if (d != null) setState(() => _ageController.text = d);
               },
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.cake_outlined, color: Color(0xFF2C7A7B)),
-                suffixIcon: const Icon(Icons.calendar_month, color: Color(0xFF2C7A7B)),
+                prefixIcon: const Icon(Icons.cake_outlined, color: VC.teal),
+                suffixIcon: const Icon(Icons.calendar_month, color: VC.teal),
                 labelText: tr('ڕۆژی لەدایکبوون'),
                 helperText: AppStore.parseAge(_ageController.text) == null ? null : tr('تەمەن: {0} ساڵ', [AppStore.parseAge(_ageController.text)]),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -300,7 +300,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
             TextField(
               controller: _addressController,
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.location_on_outlined, color: Color(0xFF2C7A7B)),
+                prefixIcon: const Icon(Icons.location_on_outlined, color: VC.teal),
                 labelText: t['addressLabel'],
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -314,7 +314,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
               child: ElevatedButton(
                 onPressed: _isSubmitting ? null : () => _submit(t),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2C7A7B),
+                  backgroundColor: VC.teal,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 child: _isSubmitting

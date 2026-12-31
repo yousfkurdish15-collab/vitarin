@@ -6,6 +6,7 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'main.dart';
 import 'language_button.dart';
 import 'app_store.dart';
@@ -28,7 +29,7 @@ import 'manager_delete.dart';
 import 'resident_service.dart';
 import 'resident_screens.dart';
 
-const Color _teal = Color(0xFF2C7A7B);
+const Color _teal = VC.teal;
 
 class StaffDashboardScreen extends StatefulWidget {
   final UserAccount account;
@@ -60,7 +61,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           if (docs.isEmpty) return const SizedBox.shrink();
           return Container(
             width: double.infinity,
-            color: Colors.red.shade50,
+            color: VC.redSoft,
             padding: const EdgeInsets.all(8),
             child: Column(
               children: [
@@ -68,11 +69,11 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                   Card(
                     color: Colors.white,
                     child: ListTile(
-                      leading: const Icon(Icons.warning_amber, color: Colors.red),
+                      leading: const Icon(Icons.warning_amber, color: VC.red),
                       title: Text(tr('فایلی {0} بە خۆکار داخرا', [d.data()['patientName'] ?? ''])),
                       subtitle: Text(tr('{0} خولەک دوای واسڵ دانەخرا. تکایە هۆکارەکەی بنووسە (پێویستە).', [FirebaseService.closeMinutes])),
                       trailing: ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                        style: ElevatedButton.styleFrom(backgroundColor: VC.red),
                         onPressed: () => _lateReasonDialog(d.id, (d.data()['patientName'] ?? '').toString()),
                         child: Text(tr('نووسین'), style: TextStyle(color: Colors.white)),
                       ),
@@ -133,7 +134,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('پاشگەزبوونەوە'))),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(backgroundColor: VC.red),
             onPressed: () async {
               Navigator.pop(dialogContext);
               await FirebaseService.signOut();
@@ -167,7 +168,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               child: Text(
                 lab ? tr('هیچ نموونەیەکی تاقیگە چاوەڕێی تۆ نییە.') : tr('ئێستا هیچ سەردانێکت بۆ نەنێردراوە.\nکاتێک بەڕێوەبەر نەخۆشێکت بۆ دەنێرێت، لێرە دەردەکەوێت.'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.grey, fontSize: 15),
+                style: const TextStyle(color: VC.muted, fontSize: 15),
               ),
             ),
           );
@@ -192,7 +193,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                   MaterialPageRoute(builder: (_) => CaseDetailScreen(caseId: d.id, viewer: CaseViewer.staff, staffAccount: widget.account)),
                 ),
                 leading: CircleAvatar(
-                  backgroundColor: const Color(0xFFE6FFFA),
+                  backgroundColor: VC.tealSoft,
                   child: Icon(lab ? Icons.science : Icons.home_work_outlined, color: _teal),
                 ),
                 title: Text('${c['patientName']}', style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -251,10 +252,15 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           key: ValueKey(tabs.length),
           length: tabs.length,
           child: Scaffold(
-            backgroundColor: const Color(0xFFF8F9FA),
+            backgroundColor: VC.bg,
             appBar: AppBar(
-              backgroundColor: _teal,
-              title: Text('${widget.account.name} · $roleName', style: const TextStyle(fontSize: 16)),
+              title: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(tr('سڵاو، {0} 👋', [widget.account.name]), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  Text(roleName, style: const TextStyle(fontSize: 12, color: VC.muted, fontWeight: FontWeight.w600)),
+                ],
+              ),
               centerTitle: true,
               actions: [
                 NotificationBell(
@@ -262,31 +268,29 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                   viewer: CaseViewer.staff,
                   staffAccount: widget.account,
                 ),
-                StaffDutyButton(account: widget.account),
-                if (widget.account.staffRole != CareService.roleSpecialist && !_isLabRole)
-                  IconButton(
-                    icon: const Icon(Icons.account_balance_wallet),
-                    tooltip: tr('حسابی من'),
-                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MyAccountScreen(account: widget.account))),
-                  ),
-                IconButton(
-                  icon: const Icon(Icons.account_circle),
-                  tooltip: tr('پڕۆفایلی من'),
-                  onPressed: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => StaffProfileScreen(account: widget.account, roleName: roleName))),
-                ),
-                const LanguageButton(),
-                IconButton(icon: const Icon(Icons.logout), tooltip: tr('دەرچوون'), onPressed: _logout),
               ],
-              bottom: tabs.length > 1
-                  ? TabBar(
-                      isScrollable: tabs.length > 3,
-                      indicatorColor: Colors.white,
-                      labelColor: Colors.white,
-                      unselectedLabelColor: Colors.white70,
-                      tabs: tabs,
-                    )
-                  : null,
+              bottom: HeaderBottom(
+                lead: StaffDutyButton(account: widget.account),
+                icons: [
+                  if (widget.account.staffRole != CareService.roleSpecialist && !_isLabRole)
+                    IconButton(
+                      icon: const Icon(Icons.account_balance_wallet),
+                      tooltip: tr('حسابی من'),
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MyAccountScreen(account: widget.account))),
+                    ),
+                  IconButton(
+                    icon: const Icon(Icons.account_circle),
+                    tooltip: tr('پڕۆفایلی من'),
+                    onPressed: () => Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => StaffProfileScreen(account: widget.account, roleName: roleName))),
+                  ),
+                  Labeled(tr('زمان'), const LanguageButton()),
+                  IconButton(icon: const Icon(Icons.logout), tooltip: tr('دەرچوون'), onPressed: _logout),
+                ],
+                tabs: tabs.length > 1
+                    ? TabBar(isScrollable: tabs.length > 3, tabs: tabs)
+                    : const PreferredSize(preferredSize: Size.zero, child: SizedBox()),
+              ),
             ),
             body: Column(
               children: [

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'main.dart';
 import 'catalog.dart'; // لیستی گۆڕاوی نەخۆشییەکان
 import 'app_store.dart';
@@ -82,17 +83,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: VC.bg,
       appBar: AppBar(
         title: Text(
           AppLocalization.get('profile_title'),
-          style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 18),
+          style: const TextStyle(color: VC.ink, fontWeight: FontWeight.bold, fontSize: 18),
           textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
         ),
         centerTitle: true,
-        backgroundColor: Colors.white,
-        elevation: 0.5,
-        iconTheme: const IconThemeData(color: Colors.black),
       ),
       body: ListView(
         padding: const EdgeInsets.all(20.0),
@@ -104,8 +102,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Center(
               child: CircleAvatar(
                 radius: 55,
-                backgroundColor: const Color(0xFF2C7A7B).withValues(alpha: 0.1),
-                child: const Icon(Icons.person, size: 65, color: Color(0xFF2C7A7B)),
+                backgroundColor: VC.teal.withValues(alpha: 0.1),
+                child: const Icon(Icons.person, size: 65, color: VC.teal),
               ),
             ),
           const SizedBox(height: 15),
@@ -114,7 +112,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Center(
             child: Text(
               widget.name.isNotEmpty ? widget.name : AppLocalization.get('name'),
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF2C7A7B)),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: VC.teal),
               textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
             ),
           ),
@@ -152,7 +150,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
+                  color: VC.ink.withValues(alpha: 0.04),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
                 ),
@@ -162,8 +160,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 // ناوی سیانی
                 ListTile(
-                  leading: const Icon(Icons.badge_outlined, color: Color(0xFF2C7A7B)),
-                  title: Text(AppLocalization.get('name'), style: const TextStyle(color: Colors.grey, fontSize: 14), textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
+                  leading: const Icon(Icons.badge_outlined, color: VC.teal),
+                  title: Text(AppLocalization.get('name'), style: const TextStyle(color: VC.muted, fontSize: 14), textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
                   subtitle: Text(
                     widget.name.isNotEmpty ? widget.name : AppLocalization.get('not_recorded'),
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
@@ -174,8 +172,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                 // ژمارە مۆبایل
                 ListTile(
-                  leading: const Icon(Icons.phone_outlined, color: Color(0xFF2C7A7B)),
-                  title: Text(AppLocalization.get('phone_label'), style: const TextStyle(color: Colors.grey, fontSize: 14), textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
+                  leading: const Icon(Icons.phone_outlined, color: VC.teal),
+                  title: Text(AppLocalization.get('phone_label'), style: const TextStyle(color: VC.muted, fontSize: 14), textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
                   subtitle: Text(
                     widget.phone.isNotEmpty ? widget.phone : AppLocalization.get('not_recorded'),
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
@@ -186,8 +184,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                 // تەمەن
                 ListTile(
-                  leading: const Icon(Icons.cake_outlined, color: Color(0xFF2C7A7B)),
-                  title: Text(AppLocalization.get('age'), style: const TextStyle(color: Colors.grey, fontSize: 14), textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
+                  leading: const Icon(Icons.cake_outlined, color: VC.teal),
+                  title: Text(AppLocalization.get('age'), style: const TextStyle(color: VC.muted, fontSize: 14), textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
                   subtitle: Text(
                     widget.age.isNotEmpty ? widget.age : AppLocalization.get('not_recorded'),
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
@@ -198,8 +196,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                 // ڕەگەز
                 ListTile(
-                  leading: const Icon(Icons.wc, color: Color(0xFF2C7A7B)),
-                  title: Text(AppLocalization.get('gender'), style: const TextStyle(color: Colors.grey, fontSize: 14), textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
+                  leading: const Icon(Icons.wc, color: VC.teal),
+                  title: Text(AppLocalization.get('gender'), style: const TextStyle(color: VC.muted, fontSize: 14), textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
                   subtitle: Text(
                     localizedGender,
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
@@ -210,11 +208,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                 // گرووپی خوێن
                 ListTile(
-                  leading: const Icon(Icons.bloodtype_outlined, color: Colors.redAccent),
-                  title: Text(AppLocalization.get('blood_group'), style: const TextStyle(color: Colors.grey, fontSize: 14), textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
+                  leading: const Icon(Icons.bloodtype_outlined, color: VC.red),
+                  title: Text(AppLocalization.get('blood_group'), style: const TextStyle(color: VC.muted, fontSize: 14), textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
                   subtitle: Text(
                     widget.bloodGroup.isNotEmpty ? widget.bloodGroup : AppLocalization.get('not_recorded'),
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.redAccent),
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: VC.red),
                     textDirection: TextDirection.ltr,
                   ),
                 ),
@@ -222,8 +220,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                 // ناونیشان / شار
                 ListTile(
-                  leading: const Icon(Icons.location_on_outlined, color: Color(0xFF2C7A7B)),
-                  title: Text(AppLocalization.get('district'), style: const TextStyle(color: Colors.grey, fontSize: 14), textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
+                  leading: const Icon(Icons.location_on_outlined, color: VC.teal),
+                  title: Text(AppLocalization.get('district'), style: const TextStyle(color: VC.muted, fontSize: 14), textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
                   subtitle: Text(
                     localizedCity,
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
@@ -238,7 +236,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           // بەشی نەخۆشییە درێژخایەنەکان (ئێستا بە تەواوی بەپێی زمان دەگۆڕێن بۆ کوردی، عەرەبی، ئینگلیزی)
           Text(
             AppLocalization.get('chronic_diseases'),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF2C7A7B)),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: VC.teal),
             textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
           ),
           const SizedBox(height: 10),
@@ -250,7 +248,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
+                  color: VC.ink.withValues(alpha: 0.04),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
                 ),
@@ -260,11 +258,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ? Row(
                     textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
                     children: [
-                      const Icon(Icons.check_circle_outline, color: Colors.green),
+                      const Icon(Icons.check_circle_outline, color: VC.green),
                       const SizedBox(width: 10),
                       Text(
                         AppLocalization.get('no_chronic'),
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.green),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: VC.green),
                         textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
                       ),
                     ],
@@ -275,14 +273,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     children: widget.chronicDiseases.map((disease) {
                       String diseaseKey = _mapDiseaseToKey(disease);
                       return Chip(
-                        avatar: const Icon(Icons.medical_services_outlined, size: 16, color: Color(0xFF2C7A7B)),
+                        avatar: const Icon(Icons.medical_services_outlined, size: 16, color: VC.teal),
                         label: Text(
                           // ناو لە لیستی گۆڕاوی نەخۆشییەکان (ئەگەر بەڕێوەبەر ناوەکەی گۆڕی، لێرەش دەگۆڕێت)
                           Catalog.nameOf(Catalog.diseases, diseaseKey),
                           textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
                         ),
-                        backgroundColor: const Color(0xFFE6FFFA),
-                        labelStyle: const TextStyle(color: Color(0xFF2C7A7B), fontWeight: FontWeight.bold),
+                        backgroundColor: VC.tealSoft,
+                        labelStyle: const TextStyle(color: VC.teal, fontWeight: FontWeight.bold),
                       );
                     }).toList(),
                   ),
@@ -293,7 +291,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             AllergyBanner(widget.account!.allergies),
             OutlinedButton.icon(
               onPressed: _editAllergies,
-              icon: const Icon(Icons.warning_amber, color: Colors.red),
+              icon: const Icon(Icons.warning_amber, color: VC.red),
               label: Text(hasAllergies(widget.account!.allergies) ? tr('دەستکاری هەستیاری') : tr('زیادکردنی هەستیاری')),
             ),
           ],
@@ -313,7 +311,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(tr('پاشگەزبوونەوە'))),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),
+            style: ElevatedButton.styleFrom(backgroundColor: VC.teal),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(tr('پاشەکەوت'), style: const TextStyle(color: Colors.white)),
           ),
@@ -326,9 +324,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final clean = cleanAllergies(draft);
       await FirebaseService.users.doc(acc.uid).update({'allergies': clean});
       setState(() => acc.allergies = clean);
-      messenger.showSnackBar(SnackBar(content: Text(tr('پاشەکەوت کرا ✓')), backgroundColor: Colors.green));
+      messenger.showSnackBar(SnackBar(content: Text(tr('پاشەکەوت کرا ✓')), backgroundColor: VC.green));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+      messenger.showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: VC.red));
     }
   }
 }

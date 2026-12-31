@@ -1,6 +1,7 @@
 // confirm_delete.dart
 // سەتڵ (تەنها بۆ بەڕێوەبەر): دوو هەڵبژاردە — «بۆ ئەرشیف» هەڵیدەگرێت، «سڕینەوە» بە تەواوی دەیسڕێتەوە.
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'tr.dart';
 
 enum TrashChoice { archive, delete }
@@ -28,10 +29,10 @@ Future<TrashChoice?> askTrash(BuildContext context, {required String title, requ
           mainAxisSize: MainAxisSize.min,
           children: [
             if (canArchive) ...[
-              option(c, TrashChoice.archive, Icons.archive, const Color(0xFF2C7A7B), tr('بۆ ئەرشیف'), tr('هەڵدەگیرێت و هیچی ناسڕێتەوە. دەتوانیت دواتر بیگەڕێنیتەوە.')),
+              option(c, TrashChoice.archive, Icons.archive, VC.teal, tr('بۆ ئەرشیف'), tr('هەڵدەگیرێت و هیچی ناسڕێتەوە. دەتوانیت دواتر بیگەڕێنیتەوە.')),
               const SizedBox(height: 8),
             ],
-            option(c, TrashChoice.delete, Icons.delete_forever, Colors.red, tr('سڕینەوە'), '$deleteInfo\n${tr('⚠️ ئەم کارە گەڕانەوەی نییە.')}'),
+            option(c, TrashChoice.delete, Icons.delete_forever, VC.red, tr('سڕینەوە'), '$deleteInfo\n${tr('⚠️ ئەم کارە گەڕانەوەی نییە.')}'),
           ],
         ),
       ),

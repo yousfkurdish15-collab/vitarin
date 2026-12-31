@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 // پێشتر: import 'package:vitarin_app/main.dart' — تێکەڵکردنی package: و ڕێگای ناوخۆیی
 // دوو کۆپی جیاواز لە AppLocalization دروست دەکات و گۆڕینی زمان تێکدەدات.
 import 'main.dart';
@@ -70,12 +71,22 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
       textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         body: IndexedStack(index: _currentIndex, children: screens),
-        bottomNavigationBar: BottomNavigationBar(
+        // شریتی خوارەوەی بەلەمی (وەک ڤێرتێکس): سپی، گۆشە خڕ، سێبەری نەرم
+        bottomNavigationBar: SafeArea(
+          minimum: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+          child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(28),
+            boxShadow: const [BoxShadow(color: Color(0x2410242B), blurRadius: 24, offset: Offset(0, 8))],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: BottomNavigationBar(
           currentIndex: _currentIndex,
-          selectedItemColor: const Color(0xFF2C7A7B),
-          unselectedItemColor: Colors.grey,
+          selectedItemColor: VC.teal,
+          unselectedItemColor: VC.muted,
           backgroundColor: Colors.white,
-          elevation: 8,
+          elevation: 0,
           type: BottomNavigationBarType.fixed,
           // شەش تاب: نووسینی بچووکتر بۆ ئەوەی لە مۆبایلی بچووکدا جێی ببێتەوە
           selectedFontSize: 11,
@@ -103,6 +114,8 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
               label: AppLocalization.get('profile_title'),
             ),
           ],
+        ),
+        ),
         ),
       ),
     );

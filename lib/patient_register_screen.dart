@@ -1,6 +1,7 @@
 import 'patient_extras.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'tr.dart';
 import 'package:image_picker/image_picker.dart';
 import 'location_helper.dart';
@@ -153,7 +154,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
 
   void _showError(String text) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text), backgroundColor: Colors.red),
+      SnackBar(content: Text(text), backgroundColor: VC.red),
     );
   }
 
@@ -170,7 +171,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
       _addressController.text = manual.isEmpty ? coords : '$manual | $coords';
     });
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(AppLocalization.get('gps_got')), backgroundColor: Colors.green),
+      SnackBar(content: Text(AppLocalization.get('gps_got')), backgroundColor: VC.green),
     );
   }
 
@@ -250,7 +251,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
     }
     if (draft.email.isNotEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalization.get('email_verify_sent')), backgroundColor: Colors.green, duration: const Duration(seconds: 6)),
+        SnackBar(content: Text(AppLocalization.get('email_verify_sent')), backgroundColor: VC.green, duration: const Duration(seconds: 6)),
       );
     }
 
@@ -264,11 +265,10 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: VC.bg,
       appBar: AppBar(
-        title: Text(getLocalizedText('title'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        title: Text(getLocalizedText('title'), style: const TextStyle(color: VC.ink, fontWeight: FontWeight.bold)),
         centerTitle: true,
-        backgroundColor: const Color(0xFF2C7A7B),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20.0),
@@ -279,7 +279,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
             children: [
               Text(
                 getLocalizedText('section1'),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2C7A7B)),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: VC.teal),
               ),
               const SizedBox(height: 12),
 
@@ -291,12 +291,12 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
                     children: [
                       CircleAvatar(
                         radius: 42,
-                        backgroundColor: const Color(0xFFE6FFFA),
+                        backgroundColor: VC.tealSoft,
                         backgroundImage: _photo != null ? MemoryImage(_photo!) : null,
-                        child: _photo == null ? const Icon(Icons.add_a_photo_outlined, color: Color(0xFF2C7A7B), size: 30) : null,
+                        child: _photo == null ? const Icon(Icons.add_a_photo_outlined, color: VC.teal, size: 30) : null,
                       ),
                       const SizedBox(height: 6),
-                      Text(AppLocalization.get('profile_photo_optional'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      Text(AppLocalization.get('profile_photo_optional'), style: const TextStyle(fontSize: 12, color: VC.muted)),
                     ],
                   ),
                 ),
@@ -307,7 +307,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
               TextFormField(
                 controller: _nameController,
                 decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.person_outline, color: Color(0xFF2C7A7B)),
+                  prefixIcon: const Icon(Icons.person_outline, color: VC.teal),
                   labelText: getLocalizedText('name_label'),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                 ),
@@ -329,7 +329,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
                 controller: _passwordController,
                 obscureText: true,
                 decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF2C7A7B)),
+                  prefixIcon: const Icon(Icons.lock_outline, color: VC.teal),
                   labelText: getLocalizedText('pass_label'),
                   hintText: getLocalizedText('pass_hint'),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -351,7 +351,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
                 decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.phone_outlined, color: Color(0xFF2C7A7B)),
+                  prefixIcon: const Icon(Icons.phone_outlined, color: VC.teal),
                   labelText: getLocalizedText('phone_label'),
                   hintText: '0770xxxxxxx',
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -379,8 +379,8 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
                   if (d != null) setState(() => _ageController.text = d);
                 },
                 decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.cake_outlined, color: Color(0xFF2C7A7B)),
-                  suffixIcon: const Icon(Icons.calendar_month, color: Color(0xFF2C7A7B)),
+                  prefixIcon: const Icon(Icons.cake_outlined, color: VC.teal),
+                  suffixIcon: const Icon(Icons.calendar_month, color: VC.teal),
                   labelText: tr('ڕۆژی لەدایکبوون'),
                   helperText: AppStore.parseAge(_ageController.text) == null ? null : tr('تەمەن: {0} ساڵ', [AppStore.parseAge(_ageController.text)]),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -408,7 +408,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
                 keyboardType: TextInputType.emailAddress,
                 textDirection: TextDirection.ltr,
                 decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.email_outlined, color: Color(0xFF2C7A7B)),
+                  prefixIcon: const Icon(Icons.email_outlined, color: VC.teal),
                   labelText: AppLocalization.get('email_optional'),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                 ),
@@ -425,7 +425,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
               DropdownButtonFormField<String>(
                 value: _selectedGender,
                 decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.wc, color: Color(0xFF2C7A7B)),
+                  prefixIcon: const Icon(Icons.wc, color: VC.teal),
                   labelText: getLocalizedText('gender_label'),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                 ),
@@ -445,7 +445,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
               DropdownButtonFormField<String>(
                 value: _selectedBloodGroup,
                 decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.bloodtype_outlined, color: Color(0xFF2C7A7B)),
+                  prefixIcon: const Icon(Icons.bloodtype_outlined, color: VC.teal),
                   labelText: getLocalizedText('blood_label'),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                 ),
@@ -462,7 +462,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
 
               Text(
                 getLocalizedText('section2'),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2C7A7B)),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: VC.teal),
               ),
               const SizedBox(height: 12),
 
@@ -470,11 +470,11 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
               TextFormField(
                 controller: _addressController,
                 decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.location_on_outlined, color: Color(0xFF2C7A7B)),
+                  prefixIcon: const Icon(Icons.location_on_outlined, color: VC.teal),
                   suffixIcon: IconButton(
                     icon: _isLocating
                         ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.my_location, color: Color(0xFF2C7A7B)),
+                        : const Icon(Icons.my_location, color: VC.teal),
                     onPressed: _isLocating ? null : _fillGpsLocation,
                     tooltip: getLocalizedText('gps_tooltip'),
                   ),
@@ -492,12 +492,12 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
 
               Text(
                 getLocalizedText('section3'),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2C7A7B)),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: VC.teal),
               ),
               const SizedBox(height: 5),
               Text(
                 getLocalizedText('disease_subtitle'),
-                style: const TextStyle(fontSize: 13, color: Colors.grey),
+                style: const TextStyle(fontSize: 13, color: VC.muted),
               ),
               const SizedBox(height: 4),
               Row(
@@ -506,7 +506,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
                     child: RadioListTile<bool>(
                       value: true,
                       groupValue: _hasChronic,
-                      activeColor: const Color(0xFF2C7A7B),
+                      activeColor: VC.teal,
                       contentPadding: EdgeInsets.zero,
                       title: Text(AppLocalization.get('yes')),
                       onChanged: (v) => setState(() => _hasChronic = v),
@@ -516,7 +516,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
                     child: RadioListTile<bool>(
                       value: false,
                       groupValue: _hasChronic,
-                      activeColor: const Color(0xFF2C7A7B),
+                      activeColor: VC.teal,
                       contentPadding: EdgeInsets.zero,
                       title: Text(AppLocalization.get('no')),
                       onChanged: (v) => setState(() => _hasChronic = v),
@@ -532,7 +532,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.grey.shade300),
+                  border: Border.all(color: VC.lineDark),
                 ),
                 child: ValueListenableBuilder<int>(
                   valueListenable: Catalog.version,
@@ -541,7 +541,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
                     physics: const NeverScrollableScrollPhysics(),
                     children: Catalog.active(Catalog.diseases).map((item) {
                       return CheckboxListTile(
-                        activeColor: const Color(0xFF2C7A7B),
+                        activeColor: VC.teal,
                         title: Text(item.name(widget.currentLanguage), style: const TextStyle(fontSize: 14)),
                         value: _selectedDiseases.contains(item.id),
                         onChanged: (bool? value) {
@@ -562,7 +562,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
               TextField(
                 controller: _otherDiseaseController,
                 decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.edit_note, color: Color(0xFF2C7A7B)),
+                  prefixIcon: const Icon(Icons.edit_note, color: VC.teal),
                   labelText: AppLocalization.get('other_disease_note'),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                 ),
@@ -579,7 +579,7 @@ class _PatientRegisterScreenState extends State<PatientRegisterScreen> {
                 height: 50,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2C7A7B),
+                    backgroundColor: VC.teal,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   onPressed: _isSubmitting ? null : _submitRegistration,

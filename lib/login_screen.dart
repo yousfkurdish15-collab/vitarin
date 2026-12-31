@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 
 import 'patient_dashboard_screen.dart';
 import 'manager_dashboard_screen.dart';
@@ -72,7 +73,7 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _showMessage(String text, {Color color = Colors.red}) {
+  void _showMessage(String text, {Color color = VC.red}) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), backgroundColor: color));
   }
 
@@ -81,7 +82,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final password = _passwordController.text;
 
     if (phone.isEmpty || password.isEmpty) {
-      _showMessage(AppLocalization.get('fill_required'), color: Colors.orange);
+      _showMessage(AppLocalization.get('fill_required'), color: VC.orange);
       return;
     }
 
@@ -108,14 +109,14 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
     final isStaffInfo = outcome.result == AuthResult.staffPending;
-    _showMessage(authMessage(outcome), color: isStaffInfo ? Colors.blueGrey : Colors.red);
+    _showMessage(authMessage(outcome), color: isStaffInfo ? VC.slate : VC.red);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(backgroundColor: const Color(0xFF2C7A7B), title: Text(AppLocalization.get('login_title')), centerTitle: true),
+      backgroundColor: VC.bg,
+      appBar: AppBar(title: Text(AppLocalization.get('login_title')), centerTitle: true),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20.0),
         child: Column(
@@ -127,7 +128,7 @@ class _LoginScreenState extends State<LoginScreen> {
               keyboardType: TextInputType.emailAddress,
               textDirection: TextDirection.ltr,
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.person_outline, color: Color(0xFF2C7A7B)),
+                prefixIcon: const Icon(Icons.person_outline, color: VC.teal),
                 labelText: AppLocalization.get('phone_or_email'),
                 hintText: '0770xxxxxxx / name@gmail.com',
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -138,7 +139,7 @@ class _LoginScreenState extends State<LoginScreen> {
               controller: _passwordController,
               obscureText: true,
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF2C7A7B)),
+                prefixIcon: const Icon(Icons.lock_outline, color: VC.teal),
                 labelText: AppLocalization.get('password'),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -150,7 +151,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: ElevatedButton(
                 onPressed: _loading ? null : _login,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2C7A7B),
+                  backgroundColor: VC.teal,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 child: _loading
@@ -164,7 +165,7 @@ class _LoginScreenState extends State<LoginScreen> {
             if (FirebaseService.smsVerificationEnabled)
               TextButton(
                 onPressed: _loading ? null : () => showForgotPasswordDialog(context),
-                child: Text(AppLocalization.get('forgot_password'), style: const TextStyle(color: Color(0xFF2C7A7B))),
+                child: Text(AppLocalization.get('forgot_password'), style: const TextStyle(color: VC.teal)),
               ),
             const SizedBox(height: 8),
             Row(
@@ -172,14 +173,14 @@ class _LoginScreenState extends State<LoginScreen> {
               children: [
                 TextButton.icon(
                   onPressed: () => showManagerLoginDialog(context),
-                  icon: const Icon(Icons.admin_panel_settings_outlined, color: Color(0xFF2C7A7B)),
-                  label: Text(AppLocalization.get('manager'), style: const TextStyle(color: Color(0xFF2C7A7B))),
+                  icon: const Icon(Icons.admin_panel_settings_outlined, color: VC.teal),
+                  label: Text(AppLocalization.get('manager'), style: const TextStyle(color: VC.teal)),
                 ),
                 const SizedBox(width: 8),
                 TextButton.icon(
                   onPressed: () => showAdminLoginDialog(context),
-                  icon: const Icon(Icons.verified_user_outlined, color: Color(0xFF2C7A7B)),
-                  label: Text(AppLocalization.get('admin_login_btn'), style: const TextStyle(color: Color(0xFF2C7A7B))),
+                  icon: const Icon(Icons.verified_user_outlined, color: VC.teal),
+                  label: Text(AppLocalization.get('admin_login_btn'), style: const TextStyle(color: VC.teal)),
                 ),
               ],
             ),
@@ -264,14 +265,14 @@ class _ManagerLoginDialogState extends State<_ManagerLoginDialog> {
               decoration: InputDecoration(labelText: AppLocalization.get('password'), border: const OutlineInputBorder()),
               onSubmitted: (_) => _loading ? null : _submit(),
             ),
-            if (_error != null) ...[const SizedBox(height: 10), Text(_error!, style: const TextStyle(color: Colors.red))],
+            if (_error != null) ...[const SizedBox(height: 10), Text(_error!, style: const TextStyle(color: VC.red))],
           ],
         ),
       ),
       actions: [
         TextButton(onPressed: _loading ? null : () => Navigator.pop(context, false), child: Text(AppLocalization.get('cancel'))),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),
+          style: ElevatedButton.styleFrom(backgroundColor: VC.teal),
           onPressed: _loading ? null : _submit,
           child: _loading
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
@@ -367,7 +368,7 @@ class _AdminLoginDialogState extends State<_AdminLoginDialog> {
               decoration: InputDecoration(labelText: AppLocalization.get('admin_code_label'), border: const OutlineInputBorder()),
               onSubmitted: (_) => _loading ? null : _submit(),
             ),
-            if (_error != null) ...[const SizedBox(height: 10), Text(_error!, style: const TextStyle(color: Colors.red))],
+            if (_error != null) ...[const SizedBox(height: 10), Text(_error!, style: const TextStyle(color: VC.red))],
           ],
         ),
       ),
@@ -385,7 +386,7 @@ class _AdminLoginDialogState extends State<_AdminLoginDialog> {
         ),
         TextButton(onPressed: _loading ? null : () => Navigator.pop(context), child: Text(AppLocalization.get('cancel'))),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),
+          style: ElevatedButton.styleFrom(backgroundColor: VC.teal),
           onPressed: _loading ? null : _submit,
           child: _loading
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
@@ -432,7 +433,7 @@ Future<void> showForgotPasswordDialog(BuildContext context) async {
         TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(AppLocalization.get('cancel'))),
         ElevatedButton(
           onPressed: () => Navigator.pop(dialogContext, true),
-          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),
+          style: ElevatedButton.styleFrom(backgroundColor: VC.teal),
           child: Text(AppLocalization.get('send_code'), style: const TextStyle(color: Colors.white)),
         ),
       ],
@@ -445,18 +446,18 @@ Future<void> showForgotPasswordDialog(BuildContext context) async {
   if (go != true || !context.mounted) return;
 
   if (!AppStore.isValidPhone(phoneText)) {
-    snack(AppLocalization.get('phoneError'), Colors.red);
+    snack(AppLocalization.get('phoneError'), VC.red);
     return;
   }
   if (!AppStore.isValidPassword(newPass)) {
-    snack(AppLocalization.get('password_rules'), Colors.red);
+    snack(AppLocalization.get('password_rules'), VC.red);
     return;
   }
   if (!await verifyPhoneWithSms(context, phoneText)) return;
   final outcome = await FirebaseService.resetPasswordAfterSms(newPass);
   if (outcome.result == AuthResult.ok) {
-    snack(AppLocalization.get('password_changed'), Colors.green);
+    snack(AppLocalization.get('password_changed'), VC.green);
   } else {
-    snack(authMessage(outcome), Colors.red);
+    snack(authMessage(outcome), VC.red);
   }
 }

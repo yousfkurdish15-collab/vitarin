@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:record/record.dart';
 
@@ -29,14 +30,14 @@ Future<Uint8List?> pickSmallImage(BuildContext context, {ImageSource source = Im
     final bytes = await x.readAsBytes();
     if (bytes.length > maxMediaBytes) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('وێنەکە زۆر گەورەیە')), backgroundColor: Colors.red));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('وێنەکە زۆر گەورەیە')), backgroundColor: VC.red));
       }
       return null;
     }
     return bytes;
   } catch (e) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: VC.red));
     }
     return null;
   }
@@ -46,7 +47,7 @@ Future<Uint8List?> pickSmallImage(BuildContext context, {ImageSource source = Im
 class VoiceRecordButton extends StatefulWidget {
   final void Function(VoiceClip clip) onRecorded;
   final Color color;
-  const VoiceRecordButton({super.key, required this.onRecorded, this.color = const Color(0xFF2C7A7B)});
+  const VoiceRecordButton({super.key, required this.onRecorded, this.color = VC.teal});
 
   @override
   State<VoiceRecordButton> createState() => _VoiceRecordButtonState();
@@ -61,7 +62,7 @@ class _VoiceRecordButtonState extends State<VoiceRecordButton> {
 
   void _snack(String t) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t), backgroundColor: Colors.red));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t), backgroundColor: VC.red));
   }
 
   Future<void> _start() async {
@@ -121,8 +122,8 @@ class _VoiceRecordButtonState extends State<VoiceRecordButton> {
     if (_recording) {
       return TextButton.icon(
         onPressed: _stop,
-        icon: const Icon(Icons.stop_circle, color: Colors.red, size: 28),
-        label: Text('${tr('ڕاگرتن')} $_seconds/$maxVoiceSeconds', style: const TextStyle(color: Colors.red)),
+        icon: const Icon(Icons.stop_circle, color: VC.red, size: 28),
+        label: Text('${tr('ڕاگرتن')} $_seconds/$maxVoiceSeconds', style: const TextStyle(color: VC.red)),
       );
     }
     return IconButton(
@@ -138,7 +139,7 @@ class VoicePlayer extends StatefulWidget {
   final Uint8List bytes;
   final String mime;
   final Color color;
-  const VoicePlayer({super.key, required this.bytes, required this.mime, this.color = const Color(0xFF2C7A7B)});
+  const VoicePlayer({super.key, required this.bytes, required this.mime, this.color = VC.teal});
 
   @override
   State<VoicePlayer> createState() => _VoicePlayerState();
@@ -175,7 +176,7 @@ class _VoicePlayerState extends State<VoicePlayer> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: VC.red));
       }
     }
   }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'main.dart'; // بۆ سیستمی زمانەکان
 import 'app_store.dart';
 import 'firebase_service.dart';
@@ -25,7 +26,7 @@ class TreatmentScreen extends StatefulWidget {
 }
 
 class _TreatmentScreenState extends State<TreatmentScreen> {
-  static const Color _teal = Color(0xFF2C7A7B);
+  static const Color _teal = VC.teal;
   String _kind = 'treatment'; // treatment | lab
   final Set<String> _selected = {}; // ناسنامەی چارەسەر
   final Set<String> _selectedTests = {}; // ناوی فەحس
@@ -161,24 +162,24 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
     final items = Catalog.active(Catalog.treatments).where((t) => _selected.contains(t.id)).toList();
     final isLab = _kind == 'lab';
     if (!isLab && items.isEmpty) {
-      _snack(AppLocalization.get('select_service_error'), Colors.orange);
+      _snack(AppLocalization.get('select_service_error'), VC.orange);
       return;
     }
     if (isLab && _selectedTests.isEmpty) {
-      _snack(AppLocalization.get('select_test_error'), Colors.orange);
+      _snack(AppLocalization.get('select_test_error'), VC.orange);
       return;
     }
     if (_date == null || _hour == null) {
-      _snack(AppLocalization.get('select_date_time_error'), Colors.orange);
+      _snack(AppLocalization.get('select_date_time_error'), VC.orange);
       return;
     }
     if (_relation != 'self') {
       if (AppStore.normalizeName(_memberName.text).split(' ').length < 3) {
-        _snack(tr('تکایە ناوی سیانی نەخۆشەکە بنووسە'), Colors.orange);
+        _snack(tr('تکایە ناوی سیانی نەخۆشەکە بنووسە'), VC.orange);
         return;
       }
       if (AppStore.parseAge(_memberAge.text) == null) {
-        _snack(tr('تکایە تەمەنی نەخۆشەکە بنووسە'), Colors.orange);
+        _snack(tr('تکایە تەمەنی نەخۆشەکە بنووسە'), VC.orange);
         return;
       }
     }
@@ -221,7 +222,7 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(gps.isEmpty ? tr('هێشتا GPS دیاری نەکراوە') : 'GPS: $gps',
-                    textDirection: TextDirection.ltr, style: TextStyle(color: gps.isEmpty ? Colors.orange : _teal, fontWeight: FontWeight.bold)),
+                    textDirection: TextDirection.ltr, style: TextStyle(color: gps.isEmpty ? VC.orange : _teal, fontWeight: FontWeight.bold)),
                 OutlinedButton.icon(
                   onPressed: () async {
                     final p = await getCurrentPositionOrShowError(context);
@@ -312,9 +313,9 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
         _date = null;
         _hour = null;
       });
-      _snack(isLab ? AppLocalization.get('lab_request_sent_desc') : AppLocalization.get('request_success_msg'), Colors.green);
+      _snack(isLab ? AppLocalization.get('lab_request_sent_desc') : AppLocalization.get('request_success_msg'), VC.green);
     } catch (e) {
-      if (mounted) _snack('${AppLocalization.get('generic_error')}\n$e', Colors.red);
+      if (mounted) _snack('${AppLocalization.get('generic_error')}\n$e', VC.red);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -337,7 +338,7 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
                 ChoiceChip(
                   label: Text(relationLabel(r)),
                   selected: _relation == r,
-                  selectedColor: const Color(0xFFB2F5EA),
+                  selectedColor: VC.tealSoft,
                   onSelected: (_) => _selectRelation(r),
                 ),
             ]),
@@ -377,7 +378,7 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
                   FilterChip(
                     label: Text(d.name(AppLocalization.currentLang)),
                     selected: _memberDiseases.contains(d.id),
-                    selectedColor: const Color(0xFFB2F5EA),
+                    selectedColor: VC.tealSoft,
                     onSelected: (v) => setState(() => v ? _memberDiseases.add(d.id) : _memberDiseases.remove(d.id)),
                   ),
               ]),
@@ -389,7 +390,7 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
               const SizedBox(height: 8),
               AllergyEditor(key: ValueKey('al$_formGen'), value: _memberAllergies),
               const SizedBox(height: 4),
-              Text(tr('شوێنی ئەم نەخۆشە لە کاتی ناردندا دیاری دەکەیت.'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              Text(tr('شوێنی ئەم نەخۆشە لە کاتی ناردندا دیاری دەکەیت.'), style: const TextStyle(fontSize: 12, color: VC.muted)),
             ],
           ],
         ),
@@ -462,7 +463,7 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
             if (d.data()['archived'] != true) (d.data()['name'] ?? '').toString(): d.id,
         };
         final tests = _testIdsByName.keys.where((n) => n.isNotEmpty).toList();
-        if (tests.isEmpty) return Center(child: Text(AppLocalization.get('no_tests'), style: const TextStyle(color: Colors.grey)));
+        if (tests.isEmpty) return Center(child: Text(AppLocalization.get('no_tests'), style: const TextStyle(color: VC.muted)));
         return Column(children: [
           for (final name in tests)
             Card(
@@ -481,14 +482,45 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
     );
   }
 
+  // کارتی بەخێرهاتن (وەک ڤێرتێکس): ڕەنگی سەوزی تێکەڵاو + لۆگۆ
+  Widget _hero() => Container(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(26),
+          gradient: const LinearGradient(begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd, colors: [Color(0xFF2C7A7B), Color(0xFF3FA796)]),
+          boxShadow: const [BoxShadow(color: Color(0x402C7A7B), blurRadius: 18, offset: Offset(0, 8))],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr('سڵاو، {0} 👋', [acc.name.split(' ').first]), style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  Text(tr('چ خزمەتگوزارییەکت پێویستە؟ ستافی ڤیتارین دێتە ماڵەکەت.'), style: const TextStyle(color: Color(0xE6FFFFFF), fontSize: 13, height: 1.5)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Container(
+              width: 64,
+              height: 64,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+              child: Image.asset('assets/images/logo_leaves.png', fit: BoxFit.contain),
+            ),
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final lang = AppLocalization.currentLang;
     final count = _kind == 'lab' ? _selectedTests.length : _selected.length;
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: VC.bg,
       appBar: AppBar(
-        backgroundColor: _teal,
         title: Text(tr('داواکاری خزمەتگوزاری')),
         centerTitle: true,
       ),
@@ -500,8 +532,11 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
               final treatments = Catalog.active(Catalog.treatments);
               _selected.removeWhere((id) => !treatments.any((t) => t.id == id));
               return ListView(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
                 children: [
+                  const SizedBox(height: 6),
+                  _hero(),
+                  const SizedBox(height: 14),
                   EmergencyBigButton(account: acc),
                   const SizedBox(height: 14),
                   _forWhom(),
@@ -517,14 +552,25 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
                   ),
                   const SizedBox(height: 10),
                   if (_kind == 'treatment') ...[
-                    Text(AppLocalization.get('choose_services_hint'), style: const TextStyle(color: Colors.grey)),
+                    Text(AppLocalization.get('choose_services_hint'), style: const TextStyle(color: VC.muted)),
                     const SizedBox(height: 8),
                     if (treatments.isEmpty) Center(child: Text(AppLocalization.get('no_treatments'))),
                     for (final t in treatments)
                       Card(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        margin: const EdgeInsets.only(bottom: 10),
+                        color: _selected.contains(t.id) ? VC.tealSoft : Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                          side: BorderSide(color: _selected.contains(t.id) ? VC.teal : Colors.transparent, width: 1.5),
+                        ),
                         child: CheckboxListTile(
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                          secondary: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(color: _selected.contains(t.id) ? Colors.white : VC.tealSoft, borderRadius: BorderRadius.circular(12)),
+                            child: const Icon(Icons.vaccines_outlined, color: _teal, size: 22),
+                          ),
                           activeColor: _teal,
                           value: _selected.contains(t.id),
                           title: Text(t.name(lang), style: const TextStyle(fontWeight: FontWeight.bold, color: _teal)),

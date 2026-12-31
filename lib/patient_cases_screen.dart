@@ -4,6 +4,7 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'main.dart';
 import 'app_store.dart';
 import 'case_detail_screen.dart';
@@ -37,7 +38,7 @@ class _PatientCasesScreenState extends State<PatientCasesScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(dc, false), child: Text(tr('نەخێر'))),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(backgroundColor: VC.red),
             onPressed: () => Navigator.pop(dc, true),
             child: Text(tr('بەڵێ، هەڵیبوەشێنەوە'), style: const TextStyle(color: Colors.white)),
           ),
@@ -47,10 +48,10 @@ class _PatientCasesScreenState extends State<PatientCasesScreen> {
     if (ok != true) return;
     try {
       await FirebaseService.cancelMyRequest(id, (c['patientName'] ?? '').toString());
-      if (mounted) _snack(tr('داواکارییەکە هەڵوەشێنرایەوە'), Colors.green);
+      if (mounted) _snack(tr('داواکارییەکە هەڵوەشێنرایەوە'), VC.green);
     } catch (e) {
       // ئەگەر لەم کاتەدا بەڕێوەبەر ستافی ناردبێت، یاساکان ڕێگە نادەن
-      if (mounted) _snack(tr('ناتوانرێت: بەڕێوەبەر پێشتر ستافی ناردووە.'), Colors.red);
+      if (mounted) _snack(tr('ناتوانرێت: بەڕێوەبەر پێشتر ستافی ناردووە.'), VC.red);
     }
   }
 
@@ -81,18 +82,17 @@ class _PatientCasesScreenState extends State<PatientCasesScreen> {
     if (h == null) return;
     try {
       await FirebaseService.changeMyRequestTime(id, (c['patientName'] ?? '').toString(), d, h);
-      if (mounted) _snack(tr('کاتەکە گۆڕدرا ✓'), Colors.green);
+      if (mounted) _snack(tr('کاتەکە گۆڕدرا ✓'), VC.green);
     } catch (e) {
-      if (mounted) _snack(tr('ناتوانرێت: بەڕێوەبەر پێشتر ستافی ناردووە.'), Colors.red);
+      if (mounted) _snack(tr('ناتوانرێت: بەڕێوەبەر پێشتر ستافی ناردووە.'), VC.red);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: VC.bg,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF2C7A7B),
         title: Text(AppLocalization.get('my_visits')),
         centerTitle: true,
         actions: [
@@ -110,7 +110,7 @@ class _PatientCasesScreenState extends State<PatientCasesScreen> {
             return Center(child: Text('${AppLocalization.get('generic_error')}\n${snapshot.error}', textAlign: TextAlign.center));
           }
           if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator(color: Color(0xFF2C7A7B)));
+            return const Center(child: CircularProgressIndicator(color: VC.teal));
           }
           // نوێترین لە سەرەوە (ڕیزکردن لێرە، بۆ ئەوەی index ـی تایبەت پێویست نەبێت)
           final docs = [...snapshot.data!.docs]
@@ -126,7 +126,7 @@ class _PatientCasesScreenState extends State<PatientCasesScreen> {
             return ListView(children: [TodayMedicinesCard(patientUid: widget.account.uid), const SizedBox(height: 40), Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(AppLocalization.get('no_cases'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, fontSize: 15)),
+                child: Text(AppLocalization.get('no_cases'), textAlign: TextAlign.center, style: const TextStyle(color: VC.muted, fontSize: 15)),
               ),
             )]);
           }
@@ -137,7 +137,7 @@ class _PatientCasesScreenState extends State<PatientCasesScreen> {
               TodayMedicinesCard(patientUid: widget.account.uid),
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Text(AppLocalization.get('retention_note'), style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                child: Text(AppLocalization.get('retention_note'), style: const TextStyle(color: VC.muted, fontSize: 12)),
               ),
               for (final d in docs)
                 Builder(builder: (context) {
@@ -160,7 +160,7 @@ class _PatientCasesScreenState extends State<PatientCasesScreen> {
                       ),
                       leading: Icon(
                         c['type'] == 'lab' ? Icons.science : Icons.medical_services,
-                        color: const Color(0xFF2C7A7B),
+                        color: VC.teal,
                       ),
                       title: Text((c['service'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
                       subtitle: Text(
@@ -181,12 +181,12 @@ class _PatientCasesScreenState extends State<PatientCasesScreen> {
                         width: double.infinity,
                         margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
                         padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(color: const Color(0xFFE6FFFA), borderRadius: BorderRadius.circular(10)),
+                        decoration: BoxDecoration(color: VC.tealSoft, borderRadius: BorderRadius.circular(10)),
                         child: Text(
                           c['readyNow'] == false && c['readyAt'] is Timestamp
                               ? tr('👩‍⚕️ {0} قبوڵی کرد · کاتی گەیشتن: {1}', [_staffLabel(c), AppStore.formatTimestamp(c['readyAt'])])
                               : tr('👩‍⚕️ {0} قبوڵی کرد و لە ڕێگایە بۆ لات', [_staffLabel(c)]),
-                          style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2C7A7B)),
+                          style: const TextStyle(fontWeight: FontWeight.bold, color: VC.teal),
                         ),
                       ),
                     // پێش ناردنی ستاف: هەڵوەشاندنەوە یان گۆڕینی کات
@@ -202,8 +202,8 @@ class _PatientCasesScreenState extends State<PatientCasesScreen> {
                           const Spacer(),
                           TextButton.icon(
                             onPressed: () => _cancel(d.id, c),
-                            icon: const Icon(Icons.cancel_outlined, size: 18, color: Colors.red),
-                            label: Text(tr('هەڵوەشاندنەوە'), style: const TextStyle(color: Colors.red)),
+                            icon: const Icon(Icons.cancel_outlined, size: 18, color: VC.red),
+                            label: Text(tr('هەڵوەشاندنەوە'), style: const TextStyle(color: VC.red)),
                           ),
                         ]),
                       ),

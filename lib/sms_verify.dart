@@ -2,6 +2,7 @@
 // ناردنی کۆدی SMS و پەنجەرەی نووسینی کۆدەکە (بۆ خۆتۆمارکردن و لەبیرچوونی پاسۆرد)
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'app_store.dart';
 import 'firebase_service.dart';
 import 'main.dart';
@@ -27,10 +28,10 @@ Future<bool> verifyPhoneWithSms(BuildContext context, String phone) async {
   try {
     confirmation = await FirebaseService.sendSmsCode(phone);
   } on FirebaseAuthException catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text(_smsError(e)), backgroundColor: Colors.red));
+    messenger.showSnackBar(SnackBar(content: Text(_smsError(e)), backgroundColor: VC.red));
     return false;
   } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text('${AppLocalization.get('sms_send_failed')}\n$e'), backgroundColor: Colors.red));
+    messenger.showSnackBar(SnackBar(content: Text('${AppLocalization.get('sms_send_failed')}\n$e'), backgroundColor: VC.red));
     return false;
   }
   if (!context.mounted) return false;
@@ -119,7 +120,7 @@ class _SmsCodeDialogState extends State<_SmsCodeDialog> {
         ),
         ElevatedButton(
           onPressed: _busy ? null : _confirm,
-          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),
+          style: ElevatedButton.styleFrom(backgroundColor: VC.teal),
           child: _busy
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
               : Text(AppLocalization.get('sms_confirm'), style: const TextStyle(color: Colors.white)),

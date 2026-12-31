@@ -5,6 +5,7 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'manager_delete.dart';
 import 'main.dart';
 import 'app_store.dart';
@@ -66,9 +67,8 @@ class NotificationsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: VC.bg,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF2C7A7B),
         title: Text(AppLocalization.get('notifications_title')),
         centerTitle: true,
       ),
@@ -76,10 +76,10 @@ class NotificationsScreen extends StatelessWidget {
         create: create,
         builder: (context, snap) {
           if (snap.hasError) return Center(child: Text('${AppLocalization.get('generic_error')}\n${snap.error}', textAlign: TextAlign.center));
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: Color(0xFF2C7A7B)));
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: VC.teal));
           final docs = _sorted(snap.data!);
           if (docs.isEmpty) {
-            return Center(child: Text(AppLocalization.get('no_notifications'), style: const TextStyle(color: Colors.grey)));
+            return Center(child: Text(AppLocalization.get('no_notifications'), style: const TextStyle(color: VC.muted)));
           }
           return ListView.builder(
             padding: const EdgeInsets.all(10),
@@ -90,9 +90,9 @@ class NotificationsScreen extends StatelessWidget {
               final read = n['read'] == true;
               final caseId = (n['caseId'] ?? '').toString();
               return Card(
-                color: read ? null : const Color(0xFFE6FFFA),
+                color: read ? null : VC.tealSoft,
                 child: ListTile(
-                  leading: Icon(read ? Icons.notifications_none : Icons.notifications_active, color: const Color(0xFF2C7A7B)),
+                  leading: Icon(read ? Icons.notifications_none : Icons.notifications_active, color: VC.teal),
                   // ناونیشان دەکرێت کلیلی وەرگێڕان بێت (بۆ ئاگادارکردنەوەی نەخۆش بە زمانی خۆی)
                   title: Text(AppLocalization.get((n['title'] ?? '').toString()), style: TextStyle(fontWeight: read ? FontWeight.normal : FontWeight.bold)),
                   subtitle: Text('${n['body'] ?? ''}\n${AppStore.formatTimestamp(n['createdAt'])}'),

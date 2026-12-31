@@ -5,6 +5,7 @@
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'main.dart';
 import 'app_store.dart';
 import 'catalog.dart';
@@ -13,7 +14,7 @@ import 'firebase_service.dart';
 import 'live_query.dart';
 import 'tr.dart';
 
-const Color _teal = Color(0xFF2C7A7B);
+const Color _teal = VC.teal;
 
 int _byCreatedDesc(QueryDocumentSnapshot<Map<String, dynamic>> a, QueryDocumentSnapshot<Map<String, dynamic>> b) {
   final ta = a.data()['createdAt'];
@@ -46,15 +47,11 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F9FA),
+        backgroundColor: VC.bg,
         appBar: AppBar(
-          backgroundColor: _teal,
           title: Text(p.name),
           centerTitle: true,
           bottom: TabBar(
-            indicatorColor: Colors.white,
-            labelColor: Colors.white,
-            unselectedLabelColor: Colors.white70,
             tabs: [
               Tab(text: tr('فایلی سەردانەکان')),
               Tab(text: tr('فایلە کەسییەکان')),
@@ -72,9 +69,9 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
                   children: [
                     if (p.deleted)
                       Text(tr('⚠️ نەخۆش ئەکاونتەکەی سڕیوەتەوە — فایلەکانی وەک ئەرشیف هەڵگیراون'),
-                          style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
+                          style: TextStyle(color: VC.orange, fontWeight: FontWeight.bold)),
                     if (p.blocked)
-                      Text(tr('⛔ ئەم نەخۆشە بلۆک کراوە'), style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                      Text(tr('⛔ ئەم نەخۆشە بلۆک کراوە'), style: TextStyle(color: VC.red, fontWeight: FontWeight.bold)),
                     _info(tr('مۆبایل'), p.phone),
                     _info(tr('تەمەن'), p.age),
                     _info(tr('ڕەگەز'), AppLocalization.get(p.gender)),
@@ -96,7 +93,7 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
                       if (snap.hasError) return Center(child: Text(tr('هەڵە: {0}', [snap.error])));
                       if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: _teal));
                       final docs = [...snap.data!.docs]..sort(_byCreatedDesc);
-                      if (docs.isEmpty) return Center(child: Text(tr('هیچ فایلێکی سەردان نییە'), style: TextStyle(color: Colors.grey)));
+                      if (docs.isEmpty) return Center(child: Text(tr('هیچ فایلێکی سەردان نییە'), style: TextStyle(color: VC.muted)));
                       return ListView(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         children: [
@@ -126,7 +123,7 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
                       if (snap.hasError) return Center(child: Text(tr('هەڵە: {0}', [snap.error])));
                       if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: _teal));
                       final docs = [...snap.data!.docs]..sort(_byCreatedDesc);
-                      if (docs.isEmpty) return Center(child: Text(tr('هیچ فایلێک نییە'), style: TextStyle(color: Colors.grey)));
+                      if (docs.isEmpty) return Center(child: Text(tr('هیچ فایلێک نییە'), style: TextStyle(color: VC.muted)));
                       return ListView(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         children: [
@@ -142,9 +139,9 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(AppStore.formatTimestamp(f['createdAt']), style: const TextStyle(color: Colors.grey)),
+                                      Text(AppStore.formatTimestamp(f['createdAt']), style: const TextStyle(color: VC.muted)),
                                       if (f['hiddenByPatient'] == true)
-                                        Text(tr('نەخۆش لە لیستی خۆی لایبردووە'), style: TextStyle(color: Colors.orange, fontSize: 12)),
+                                        Text(tr('نەخۆش لە لیستی خۆی لایبردووە'), style: TextStyle(color: VC.orange, fontSize: 12)),
                                       const SizedBox(height: 6),
                                       Text(note.isEmpty ? '📷' : note),
                                       if (bytes != null) ...[

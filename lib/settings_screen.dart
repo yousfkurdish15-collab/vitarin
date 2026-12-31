@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 import 'main.dart';
 import 'app_store.dart';
 import 'location_helper.dart';
@@ -163,7 +164,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await FirebaseService.updateProfile(a);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(getLocalizedText('success')), backgroundColor: Colors.green),
+        SnackBar(content: Text(getLocalizedText('success')), backgroundColor: VC.green),
       );
     } catch (e) {
       a
@@ -184,7 +185,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       });
       widget.onUpdated(currentLanguage);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${AppLocalization.get('generic_error')}\n$e'), backgroundColor: Colors.red),
+        SnackBar(content: Text('${AppLocalization.get('generic_error')}\n$e'), backgroundColor: VC.red),
       );
     }
   }
@@ -238,7 +239,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (!withNewPassword) ...[
-                    Text(AppLocalization.get('delete_keeps_records'), style: const TextStyle(color: Colors.orange)),
+                    Text(AppLocalization.get('delete_keeps_records'), style: const TextStyle(color: VC.orange)),
                     const SizedBox(height: 8),
                     Text(AppLocalization.get('confirm_with_password')),
                     const SizedBox(height: 10),
@@ -264,7 +265,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                   if (error != null) ...[
                     const SizedBox(height: 8),
-                    Text(error!, style: const TextStyle(color: Colors.red)),
+                    Text(error!, style: const TextStyle(color: VC.red)),
                   ],
                 ],
               ),
@@ -272,7 +273,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             actions: [
               TextButton(
                 onPressed: busy ? null : () => Navigator.pop(dialogContext),
-                child: Text(getLocalizedText('cancel'), style: const TextStyle(color: Colors.grey)),
+                child: Text(getLocalizedText('cancel'), style: const TextStyle(color: VC.muted)),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(backgroundColor: color),
@@ -292,7 +293,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // پەیامی هەڵە پیشان دەدات و false دەگەڕێنێتەوە بۆ ئەوەی دیالۆگ داناخرێت
   bool _rejectEdit(String key) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(getLocalizedText(key)), backgroundColor: Colors.red),
+      SnackBar(content: Text(getLocalizedText(key)), backgroundColor: VC.red),
     );
     return false;
   }
@@ -313,10 +314,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(getLocalizedText('cancel'), style: const TextStyle(color: Colors.grey)),
+            child: Text(getLocalizedText('cancel'), style: const TextStyle(color: VC.muted)),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),
+            style: ElevatedButton.styleFrom(backgroundColor: VC.teal),
             onPressed: () {
               final value = controller.text.trim();
               if (value.isEmpty) return; // ڕێگری لە بەتاڵکردنی ناو/ژمارە/پاسۆرد
@@ -347,7 +348,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             itemBuilder: (context, index) {
               String displayGender = genders[index] == 'male' ? getLocalizedText('male') : getLocalizedText('female');
               return ListTile(
-                title: Text(displayGender, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2C7A7B))),
+                title: Text(displayGender, style: const TextStyle(fontWeight: FontWeight.bold, color: VC.teal)),
                 onTap: () {
                   setState(() {
                     gender = genders[index];
@@ -376,7 +377,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             itemCount: bloodGroups.length,
             itemBuilder: (context, index) {
               return ListTile(
-                title: Text(bloodGroups[index], style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2C7A7B))),
+                title: Text(bloodGroups[index], style: const TextStyle(fontWeight: FontWeight.bold, color: VC.teal)),
                 onTap: () {
                   setState(() {
                     bloodGroup = bloodGroups[index];
@@ -425,9 +426,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       return ChoiceChip(
                         label: Text(Catalog.nameOf(Catalog.diseases, key)),
                         selected: isSelected,
-                        selectedColor: const Color(0xFF2C7A7B).withValues(alpha: 0.2),
+                        selectedColor: VC.teal.withValues(alpha: 0.2),
                         labelStyle: TextStyle(
-                          color: isSelected ? const Color(0xFF2C7A7B) : Colors.black87,
+                          color: isSelected ? VC.teal : Colors.black87,
                           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                         ),
                         onSelected: (selected) {
@@ -458,7 +459,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       const SizedBox(width: 8),
                       ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),
+                        style: ElevatedButton.styleFrom(backgroundColor: VC.teal),
                         onPressed: () {
                           if (customController.text.isNotEmpty) {
                             dialogSetState(() {
@@ -478,7 +479,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           actions: [
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C7A7B)),
+              style: ElevatedButton.styleFrom(backgroundColor: VC.teal),
               onPressed: () {
                 Navigator.pop(context);
                 _saveChanges();
@@ -538,7 +539,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(getLocalizedText('cancel'), style: const TextStyle(color: Colors.grey)),
+            child: Text(getLocalizedText('cancel'), style: const TextStyle(color: VC.muted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: buttonColor),
@@ -561,16 +562,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
         : (gender == 'male' ? getLocalizedText('male') : gender);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: VC.bg,
       appBar: AppBar(
         title: Text(
           getLocalizedText('settings_title'),
-          style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 18),
+          style: const TextStyle(color: VC.ink, fontWeight: FontWeight.bold, fontSize: 18),
         ),
         centerTitle: true,
-        backgroundColor: Colors.white,
-        elevation: 0.5,
-        iconTheme: const IconThemeData(color: Colors.black),
       ),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
@@ -579,16 +577,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 2))],
+              boxShadow: [BoxShadow(color: VC.ink.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 2))],
             ),
             child: Column(
               children: [
                 // ناو
                 ListTile(
-                  leading: const Icon(Icons.person_outline, color: Color(0xFF2C7A7B)),
+                  leading: const Icon(Icons.person_outline, color: VC.teal),
                   title: Text(getLocalizedText('edit_name')),
-                  subtitle: Text(name, style: const TextStyle(color: Colors.grey)),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+                  subtitle: Text(name, style: const TextStyle(color: VC.muted)),
+                  trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: VC.muted),
                   onTap: () => _showEditDialog(getLocalizedText('edit_name'), name, (val) {
                     // هەمان یاسای تۆمارکردن: لانیکەم ٣ بەش
                     if (val.split(RegExp(r'\s+')).length < 3) return _rejectEdit('invalid_name');
@@ -599,11 +597,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 // ژمارە مۆبایل
                 ListTile(
-                  leading: const Icon(Icons.phone_outlined, color: Color(0xFF2C7A7B)),
+                  leading: const Icon(Icons.phone_outlined, color: VC.teal),
                   title: Text(getLocalizedText('edit_phone')),
-                  subtitle: Text(phone, style: const TextStyle(color: Colors.grey)),
+                  subtitle: Text(phone, style: const TextStyle(color: VC.muted)),
                   // ژمارە ناسنامەی چوونەژوورەوەیە لە Firebase، بۆیە ناگۆڕدرێت
-                  trailing: const Icon(Icons.lock_outline, size: 18, color: Colors.grey),
+                  trailing: const Icon(Icons.lock_outline, size: 18, color: VC.muted),
                   onTap: () => ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text(AppLocalization.get('phone_locked'))),
                   ),
@@ -611,10 +609,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 // تەمەن
                 ListTile(
-                  leading: const Icon(Icons.cake_outlined, color: Color(0xFF2C7A7B)),
+                  leading: const Icon(Icons.cake_outlined, color: VC.teal),
                   title: Text(getLocalizedText('edit_age')),
-                  subtitle: Text(age, style: const TextStyle(color: Colors.grey)),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+                  subtitle: Text(age, style: const TextStyle(color: VC.muted)),
+                  trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: VC.muted),
                   onTap: () => _showEditDialog(getLocalizedText('edit_age'), age, (val) {
                     final n = AppStore.parseAge(val);
                     if (n == null) return _rejectEdit('invalid_age');
@@ -625,48 +623,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 // رەگەز (ئێستا بەپێی زمان دەگۆڕێت)
                 ListTile(
-                  leading: const Icon(Icons.wc, color: Color(0xFF2C7A7B)),
+                  leading: const Icon(Icons.wc, color: VC.teal),
                   title: Text(getLocalizedText('edit_gender')),
-                  subtitle: Text(displayGender, style: const TextStyle(color: Colors.grey)),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+                  subtitle: Text(displayGender, style: const TextStyle(color: VC.muted)),
+                  trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: VC.muted),
                   onTap: _showGenderDialog,
                 ),
                 const Divider(height: 1),
                 // گرووپی خوێن
                 ListTile(
-                  leading: const Icon(Icons.bloodtype_outlined, color: Color(0xFF2C7A7B)),
+                  leading: const Icon(Icons.bloodtype_outlined, color: VC.teal),
                   title: Text(getLocalizedText('edit_blood')),
-                  subtitle: Text(bloodGroup, style: const TextStyle(color: Colors.grey)),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+                  subtitle: Text(bloodGroup, style: const TextStyle(color: VC.muted)),
+                  trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: VC.muted),
                   onTap: _showBloodGroupDialog,
                 ),
                 const Divider(height: 1),
                 // پاسۆرد
                 ListTile(
-                  leading: const Icon(Icons.lock_outline, color: Color(0xFF2C7A7B)),
+                  leading: const Icon(Icons.lock_outline, color: VC.teal),
                   title: Text(getLocalizedText('edit_password')),
-                  subtitle: const Text('••••••••', style: TextStyle(color: Colors.grey)),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+                  subtitle: const Text('••••••••', style: TextStyle(color: VC.muted)),
+                  trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: VC.muted),
                   // پاسۆردی ئێستا پێویستە، پاشان پاسۆردە نوێیەکە لە Firebase دەگۆڕدرێت
                   onTap: () => _showPasswordActionDialog(
                     title: getLocalizedText('edit_password'),
                     withNewPassword: true,
-                    color: const Color(0xFF2C7A7B),
+                    color: VC.teal,
                     onSubmit: FirebaseService.changePassword,
                     onSuccess: () => ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(AppLocalization.get('password_changed_success')), backgroundColor: Colors.green),
+                      SnackBar(content: Text(AppLocalization.get('password_changed_success')), backgroundColor: VC.green),
                     ),
                   ),
                 ),
                 const Divider(height: 1),
                 // لۆکەیشن GPS
                 ListTile(
-                  leading: const Icon(Icons.location_on_outlined, color: Color(0xFF2C7A7B)),
+                  leading: const Icon(Icons.location_on_outlined, color: VC.teal),
                   title: Text(getLocalizedText('edit_location')),
-                  subtitle: Text(address, style: const TextStyle(color: Colors.grey)),
+                  subtitle: Text(address, style: const TextStyle(color: VC.muted)),
                   // دوگمەی GPS ـی ڕاستەقینە (پێشتر تەنها نووسینی دەستی هەبوو)
                   trailing: IconButton(
-                    icon: const Icon(Icons.my_location, color: Color(0xFF2C7A7B)),
+                    icon: const Icon(Icons.my_location, color: VC.teal),
                     onPressed: () async {
                       final position = await getCurrentPositionOrShowError(context);
                       if (position == null || !mounted) return;
@@ -684,19 +682,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 // نەخۆشییە درێژخایەنەکان (ئێستا دەقەکەی بەپێی زمان دەگۆڕێت)
                 ListTile(
-                  leading: const Icon(Icons.medical_services_outlined, color: Color(0xFF2C7A7B)),
+                  leading: const Icon(Icons.medical_services_outlined, color: VC.teal),
                   title: Text(getLocalizedText('edit_diseases')),
-                  subtitle: Text('${diseases.length} ${getLocalizedText('diseases_count')}', style: const TextStyle(color: Colors.grey)),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+                  subtitle: Text('${diseases.length} ${getLocalizedText('diseases_count')}', style: const TextStyle(color: VC.muted)),
+                  trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: VC.muted),
                   onTap: _showDiseasesDialog,
                 ),
                 const Divider(height: 1),
                 // زمان
                 ListTile(
-                  leading: const Icon(Icons.language, color: Color(0xFF2C7A7B)),
+                  leading: const Icon(Icons.language, color: VC.teal),
                   title: Text(getLocalizedText('edit_language')),
-                  subtitle: Text(currentLanguage == 'ku' ? 'کوردی' : (currentLanguage == 'ar' ? 'العربية' : 'English'), style: const TextStyle(color: Colors.grey)),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+                  subtitle: Text(currentLanguage == 'ku' ? 'کوردی' : (currentLanguage == 'ar' ? 'العربية' : 'English'), style: const TextStyle(color: VC.muted)),
+                  trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: VC.muted),
                   onTap: _showLanguageDialog,
                 ),
               ],
@@ -708,13 +706,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 2))],
+              boxShadow: [BoxShadow(color: VC.ink.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 2))],
             ),
             child: ListTile(
-              leading: const Icon(Icons.support_agent, color: Color(0xFF2C7A7B)),
+              leading: const Icon(Icons.support_agent, color: VC.teal),
               title: Text(tr('پەیوەندی بە بەڕێوەبەر'), style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text(tr('ڕەخنە و گلەیی، یان قسەکردنی ڕاستەوخۆ'), style: const TextStyle(color: Colors.grey)),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+              subtitle: Text(tr('ڕەخنە و گلەیی، یان قسەکردنی ڕاستەوخۆ'), style: const TextStyle(color: VC.muted)),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: VC.muted),
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ContactManagerScreen(account: widget.account))),
             ),
           ),
@@ -723,33 +721,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 2))],
+              boxShadow: [BoxShadow(color: VC.ink.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 2))],
             ),
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.logout, color: Colors.orangeAccent),
-                  title: Text(getLocalizedText('logout'), style: const TextStyle(color: Colors.orangeAccent, fontWeight: FontWeight.bold)),
+                  leading: const Icon(Icons.logout, color: VC.orange),
+                  title: Text(getLocalizedText('logout'), style: const TextStyle(color: VC.orange, fontWeight: FontWeight.bold)),
                   onTap: () => _showConfirmDialog(
                     'دەرچوون / Logout', 
                     'ئایا دڵنیایت لە دەرچوون؟', 
-                    Colors.orangeAccent, 
+                    VC.orange, 
                     _goHome,
                   ),
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.delete_forever, color: Colors.red),
-                  title: Text(getLocalizedText('delete_account'), style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                  leading: const Icon(Icons.delete_forever, color: VC.red),
+                  title: Text(getLocalizedText('delete_account'), style: const TextStyle(color: VC.red, fontWeight: FontWeight.bold)),
                   // بە پاسۆرد: ئەکاونت، فایل و داواکارییەکان لە Firebase دەسڕێنەوە
                   onTap: () => _showPasswordActionDialog(
                     title: getLocalizedText('delete_account'),
                     withNewPassword: false,
-                    color: Colors.red,
+                    color: VC.red,
                     onSubmit: (current, _) => FirebaseService.deleteOwnAccount(current),
                     onSuccess: () {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(AppLocalization.get('account_deleted')), backgroundColor: Colors.red),
+                        SnackBar(content: Text(AppLocalization.get('account_deleted')), backgroundColor: VC.red),
                       );
                       _goHome();
                     },

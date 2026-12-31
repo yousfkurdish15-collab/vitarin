@@ -4,6 +4,7 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'ui_theme.dart';
 
 import 'admin_service.dart';
 import 'firebase_service.dart';
@@ -25,7 +26,7 @@ Future<bool> confirmManagerDelete(BuildContext context, String label) async =>
         actions: [
           TextButton(onPressed: () => Navigator.pop(dc, false), child: Text(tr('پاشگەزبوونەوە'))),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(backgroundColor: VC.red),
             onPressed: () => Navigator.pop(dc, true),
             child: Text(tr('سڕینەوە'), style: const TextStyle(color: Colors.white)),
           ),
@@ -40,12 +41,12 @@ Future<bool> managerDelete(BuildContext context, DocumentReference ref, {require
     await ref.delete();
     if (log) await FirebaseService.audit('سڕینەوەی $what', label, targetId: ref.id);
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('سڕایەوە ✓')), backgroundColor: Colors.green));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('سڕایەوە ✓')), backgroundColor: VC.green));
     }
     return true;
   } catch (e) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: Colors.red));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هەڵە: {0}', [e])), backgroundColor: VC.red));
     }
     return false;
   }
@@ -64,7 +65,7 @@ class ManagerDeleteButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!ManagerSession.canDelete) return const SizedBox.shrink();
     final del = IconButton(
-      icon: const Icon(Icons.delete_forever, color: Colors.red),
+      icon: const Icon(Icons.delete_forever, color: VC.red),
       tooltip: tr('سڕینەوە'),
       onPressed: () async {
         if (await managerDelete(context, ref, what: what, label: label, log: log)) onDone?.call();
