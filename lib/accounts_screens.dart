@@ -4,6 +4,7 @@
 //   AccountsScreen      — بەڕێوەبەر: ستاف · ڕادەستکردن · خەرجی · ڕاپۆرت
 //   StaffAccountScreen  — بەڕێوەبەر: حسابی کەسێک (وەرگرتنی پارە، ڕێژە، داشکاندن، پاداشت/بڕین، مووچە)
 
+import 'vip_service.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -191,6 +192,9 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
       d.balance = AccountsService.staffBalance(d.pays, d.outMoves);
       d.percent = await AccountsService.percentOf(uid, widget.account.staffRole);
       d.adjust = await AccountsService.adjustmentsOf(uid);
+      try {
+        d.vipWork = await VipService.workOfStaff(uid);
+      } catch (_) {}
       d.payroll = await AccountsService.payrollOf(uid)
         ..sort((a, b) => (b['month'] ?? '').toString().compareTo((a['month'] ?? '').toString()));
     }
@@ -330,7 +334,10 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
     final adj = d.adjust.where((a) => a['month'] == key).toList();
     final bonus = adj.where((a) => ((a['amount'] as num?) ?? 0) > 0).fold<num>(0, (s, a) => s + (a['amount'] as num));
     final ded = adj.where((a) => ((a['amount'] as num?) ?? 0) < 0).fold<num>(0, (s, a) => s - (a['amount'] as num));
-    final earned = (mo.base * d.percent / 100).round();
+    final vipW = d.vipWork.where((w) => w['month'] == key).toList();
+    final vipShare = vipW.fold<num>(0, (a, w) => a + ((w['nurseShare'] as num?) ?? 0));
+    final vipHours = vipW.fold<num>(0, (a, w) => a + ((w['hours'] as num?) ?? 0));
+    final earned = (mo.base * d.percent / 100).round() + vipShare;
     return [
       Row(children: [_stat(tr('ئەمڕۆ'), '$today', _teal), _stat(tr('ئەم هەفتەیە'), '$week', _teal), _stat(tr('ئەم مانگە'), '${mo.visits}', _teal)]),
       Text(
@@ -348,8 +355,10 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
               Text(tr('حەقی ئەم مانگە ({0})', [_monthLabel(key)]), style: const TextStyle(fontWeight: FontWeight.bold)),
               const Divider(),
               _row(tr('کۆی واسڵەکانم'), _m(mo.income)),
-              if (mo.income - mo.base > 0) _row(tr('پارەی فەحس (بۆ تاقیگە، حیساب ناکرێت)'), _m(mo.income - mo.base), color: VC.muted),
+              if (mo.income - mo.base - mo.vip > 0) _row(tr('پارەی فەحس (بۆ تاقیگە، حیساب ناکرێت)'), _m(mo.income - mo.base - mo.vip), color: VC.muted),
+              if (mo.vip > 0) _row(tr('پارەی VIP کە وەرمگرتووە'), _m(mo.vip), color: VC.muted),
               _row(tr('ڕێژەی من'), '${d.percent}%'),
+              if (vipHours > 0) _row(tr('⭐ VIP: {0} کاتژمێری من', [vipHours]), '+${_m(vipShare)}', color: const Color(0xFFB8860B)),
               _row(tr('حەق'), _m(earned)),
               if (bonus > 0) _row(tr('پاداشت'), '+${_m(bonus)}', color: _green),
               if (ded > 0) _row(tr('بڕین'), '−${_m(ded)}', color: VC.red),
@@ -413,6 +422,7 @@ class _MyData {
   List<Map<String, dynamic>> inMoves = [];
   List<Map<String, dynamic>> adjust = [];
   List<Map<String, dynamic>> payroll = [];
+  List<Map<String, dynamic>> vipWork = [];
   num balance = 0;
   num pending = 0;
   num percent = 0;

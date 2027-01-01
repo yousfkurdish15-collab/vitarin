@@ -7,6 +7,8 @@
 //              دوای قبوڵکردن و تا داخستنی سەردان پیشان دەدرێت. دوای داخستن فایلەکە لای دادەخرێت.
 //   تاقیگە:    تۆمارکردنی ئەنجامی پشکنینەکان.
 
+import 'vip_service.dart';
+import 'vip_screens.dart';
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -809,6 +811,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: _teal));
 
           final c = snapshot.data!.data()!;
+          if (VipService.isVip(c)) return VipCaseView(caseId: widget.caseId, c: c, viewer: widget.viewer, staffAccount: widget.staffAccount);
           final status = (c['status'] ?? CaseStatus.newCase).toString();
           final visitCount = (c['visitCount'] as num?)?.toInt() ?? 0;
           final fu = asStringMap(c['followUp']);

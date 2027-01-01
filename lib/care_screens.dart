@@ -1,5 +1,7 @@
 // care_screens.dart — ڕووکاری فایلی چاودێری چالاک (پلان، دکتۆری پسپۆڕ، چارەسەر، فەحس، خشتەی ڕۆژانە)
 
+import 'vip_service.dart';
+import 'vip_screens.dart';
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -1013,6 +1015,7 @@ class ActiveCareScheduleScreen extends StatelessWidget {
             children: [
               Text(tr('ئەو کاتانەی ئەمڕۆ و سبەی هێشتا ستافیان بۆ نەنێردراوە. لێی بدە و بینێرە بۆ ستافی خەفەر.'), style: const TextStyle(color: VC.muted)),
               const SizedBox(height: 8),
+              const VipPendingList(),
               if (rows.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(tr('هەموو کاتەکان نێردراون ✓'), textAlign: TextAlign.center)),
               for (final r in rows)
                 Card(
@@ -1049,10 +1052,16 @@ class ActiveCareButton extends StatelessWidget {
         for (final d in snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) {
           count += CareService.pendingSlots(d.data()).length;
         }
-        return IconButton(
-          tooltip: tr('خشتەی فایلە چالاکەکان'),
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ActiveCareScheduleScreen())),
-          icon: Badge(isLabelVisible: count > 0, label: Text('$count'), child: const Icon(Icons.event_available)),
+        return LiveQuery(
+          create: VipService.streamOpenVipCases,
+          builder: (context, vs) {
+            final total = count + vipPendingCount(vs.data?.docs ?? const []);
+            return IconButton(
+              tooltip: tr('خشتەی فایلە چالاکەکان'),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ActiveCareScheduleScreen())),
+              icon: Badge(isLabelVisible: total > 0, label: Text('$total'), child: const Icon(Icons.event_available)),
+            );
+          },
         );
       },
     );

@@ -37,8 +37,9 @@ class AdminPerm {
   static const lab = 'canLab';
   static const addPatient = 'canAddPatient';
   static const cash = 'canCash';
+  static const vip = 'canVip';
 
-  static const caseKeys = [dispatch, schedule, activeCare, doctorRequests, doctorLinks, lab];
+  static const caseKeys = [dispatch, schedule, activeCare, doctorRequests, doctorLinks, lab, vip];
 
   // کلیل ← (ناو، ڕوونکردنەوە)
   static List<(String, String, String)> get all => [
@@ -51,6 +52,7 @@ class AdminPerm {
         (doctorRequests, tr('داواکارییەکانی دکتۆر'), tr('چارەسەر، ڕەچەتە، فەحس و پوختەی کۆتایی')),
         (doctorLinks, tr('پەیوەستکردنی دکتۆر بە نەخۆش'), tr('ڕەزامەندی لەسەر «زیادکردنی نەخۆش»ی دکتۆر')),
         (lab, tr('تاقیگە'), tr('ناردنی نموونە بۆ تاقیگە و ڕەزامەندی لەسەر ئەنجام')),
+        (vip, tr('پەرستاری چاودێری VIP ⭐'), tr('داواکارییەکانی VIP، پەیوەندی بە نەخۆش، ڕەزامەندی لەسەر پلان و ناردنی شەفت (نرخ نابینێت)')),
         (addPatient, tr('زیادکردنی نەخۆش'), tr('تۆمارکردنی نەخۆش (بۆ نموونە بە تەلەفۆن) و ناردنی داواکاری بۆی')),
         (cash, tr('وەرگرتنی پارە لە ستاف'), tr('ستاف دەتوانێت پارەکەی ڕادەستی ئەم ئادمینە بکات؛ ئادمین دواتر ڕادەستی بەڕێوەبەری دەکات')),
       ];

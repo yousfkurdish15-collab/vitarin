@@ -79,12 +79,12 @@ service cloud.firestore {
     }
     // ئادمینێک کە کار لەسەر فایلی سەردان دەکات (ناردن، فایلی چالاک، دکتۆر، تاقیگە)
     function caseAdmin() {
-      return adminAny(['canDispatch', 'canSchedule', 'canActiveCare', 'canDoctorRequests', 'canDoctorLinks', 'canLab']);
+      return adminAny(['canDispatch', 'canSchedule', 'canActiveCare', 'canDoctorRequests', 'canDoctorLinks', 'canLab', 'canVip']);
     }
     // ئادمینێک کە پێویستی بە لیستی ستاف هەیە
     function staffAdmin() {
       return adminAny(['canDispatch', 'canSchedule', 'canActiveCare', 'canDoctorRequests', 'canDoctorLinks', 'canLab',
-                       'canOnDuty', 'canEmergency']);
+                       'canOnDuty', 'canEmergency', 'canVip']);
     }
 
     // باند بە ژمارە و ئیمەیڵ (نەک بە ناو)
@@ -264,6 +264,12 @@ service cloud.firestore {
       function isLabStaff() {
         return isActiveStaff() && resource.data.get('labStaffUid', '') == request.auth.uid;
       }
+      // پەرستاری شەفتی VIP: ٢ کاتژمێر پێش شەفت تا ڕۆیشتن (vipAccess.{uid} = کاتی کردنەوە)
+      function isVipStaff() {
+        return isActiveStaff()
+          && resource.data.get('vipAccess', {}).get(request.auth.uid, null) is timestamp
+          && request.time >= resource.data.vipAccess[request.auth.uid];
+      }
 
       // ستاف تەنها کاتێک دەیبینێت کە بۆی نێردراوە؛ دوای داخستن لای ئەو دادەخرێت
       allow read: if isManager()
@@ -271,6 +277,7 @@ service cloud.firestore {
         || isAssigned()
         || isLabStaff()
         || isCareDoctor()
+        || isVipStaff()
         || caseAdmin()
         || historyAllowed(resource.data.patientUid);
 
@@ -318,7 +325,20 @@ service cloud.firestore {
             && request.resource.data.residentRequest.status == 'requested'
             && request.resource.data.residentRequest.byUid == request.auth.uid)
         // ستافی سەردان: نیشانەی پێوانەی مەترسیدار
-        || (isAssigned() && changedOnly(['lastAlertAt', 'lastAlertText']))
+        || ((isAssigned() || isVipStaff()) && changedOnly(['lastAlertAt', 'lastAlertText']))
+        // پەرستاری VIP: پلان (وەک داواکاری)، گەیشتم/ڕۆیشتم (تەنها کلیلی خۆی)، داخستنی فایلی ١ ڕۆژ
+        || (isVipStaff()
+            && resource.data.type == 'vip'
+            && changedOnly(['vipPlan', 'vipNow', 'vipAccess', 'status', 'vipClosedAt', 'updatedAt'])
+            && (request.resource.data.get('vipPlan', null) == resource.data.get('vipPlan', null)
+                || (request.resource.data.vipPlan.status == 'requested'
+                    && request.resource.data.vipPlan.byUid == request.auth.uid
+                    && resource.data.get('vipPlan', {}).get('status', '') != 'approved'))
+            && request.resource.data.get('vipNow', {}).diff(resource.data.get('vipNow', {})).affectedKeys().hasOnly([request.auth.uid])
+            && request.resource.data.get('vipAccess', {}).diff(resource.data.get('vipAccess', {})).affectedKeys().hasOnly([request.auth.uid])
+            && !(request.auth.uid in request.resource.data.get('vipAccess', {})
+                 && request.resource.data.vipAccess[request.auth.uid] != resource.data.vipAccess[request.auth.uid])
+            && request.resource.data.status in [resource.data.status, 'closed'])
         // ستافی سەردان: قبوڵکردن ← نەخۆش دەبینێت «لە ڕێگایە»
         || (isAssigned()
             && request.resource.data.acceptedVisitId == resource.data.currentVisitId
@@ -400,8 +420,21 @@ service cloud.firestore {
         return isActiveStaff() && parentCase().get('careDoctorAccessUid', '') == request.auth.uid;
       }
       function isCaseStaffNow() {
-        return isActiveStaff() && parentCase().assignedStaffUid == request.auth.uid
-          && request.time >= parentCase().get('staffViewFrom', request.time);
+        return (isActiveStaff() && parentCase().assignedStaffUid == request.auth.uid
+          && request.time >= parentCase().get('staffViewFrom', request.time))
+          || vipStaffNow();
+      }
+      function vipStaffNow() {
+        return isActiveStaff()
+          && parentCase().get('vipAccess', {}).get(request.auth.uid, null) is timestamp
+          && request.time >= parentCase().vipAccess[request.auth.uid];
+      }
+      // تێبینی و ڕاپۆرتی شەفتەکانی VIP (پەرستاری دواتر دەیانبینێت؛ نەخۆش نا)
+      match /vipNotes/{nid} {
+        allow read: if isManager() || caseAdmin() || vipStaffNow();
+        allow create: if (isManager() || caseAdmin() || vipStaffNow()) && request.resource.data.byUid == request.auth.uid;
+        allow update: if isManager();
+        allow delete: if isManager();
       }
       function canSeeCare() {
         return isManager() || caseAdmin() || isCaseDoctor() || isCaseStaffNow()
@@ -487,6 +520,52 @@ service cloud.firestore {
     }
 
     // ================================================================ پارەدان
+    // ================================================================ پەرستاری چاودێری VIP
+    function vipCase(caseId) {
+      return get(/databases/$(database)/documents/cases/$(caseId)).data;
+    }
+    function vipStaffOf(caseId) {
+      return isActiveStaff()
+        && vipCase(caseId).get('vipAccess', {}).get(request.auth.uid, null) is timestamp
+        && request.time >= vipCase(caseId).vipAccess[request.auth.uid];
+    }
+    // شەفتەکان: بەڕێوەبەر/ئادمین دەینێرن؛ پەرستار تەنها شەفتی خۆی دەبینێت و وەڵام/گەیشتم/ڕۆیشتم دەگۆڕێت
+    match /vipShifts/{sid} {
+      allow read: if isManager() || caseAdmin() || (isActiveStaff() && resource.data.staffUid == request.auth.uid);
+      allow create: if isManager() || caseAdmin();
+      allow update: if isManager() || caseAdmin()
+        || (isActiveStaff()
+            && resource.data.staffUid == request.auth.uid
+            && resource.data.status in ['sent', 'accepted', 'arrived']
+            && request.resource.data.status in ['accepted', 'rejected', 'arrived', 'left']
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                 'status', 'respondedAt', 'arrivedAt', 'countFrom', 'arriveLat', 'arriveLng', 'arriveGps',
+                 'leftAt', 'countTo', 'hours', 'leaveLat', 'leaveLng', 'leaveGps', 'report']));
+      allow delete: if isManager();
+    }
+    // نرخ و حسابی فایلی VIP: تەنها بەڕێوەبەر نرخ دادەنێت؛ پەرستاری شەفت تەنها کاتژمێر و پارەی وەرگیراو زیاد دەکات
+    match /vipBilling/{caseId} {
+      allow read: if isManager() || vipStaffOf(caseId);
+      allow create, update: if isManager()
+        || (vipStaffOf(caseId)
+            && request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys()
+                 .hasOnly(['charged', 'chargedHours', 'received', 'receivedHours', 'updatedAt'])
+            && request.resource.data.get('charged', 0) >= (resource == null ? 0 : resource.data.get('charged', 0))
+            && request.resource.data.get('received', 0) >= (resource == null ? 0 : resource.data.get('received', 0)));
+      allow delete: if isManager();
+    }
+    // کاتژمێرەکانی هەر پەرستارێک (بۆ حەقەکەی)؛ یەکجار دروست دەکرێت
+    match /vipWork/{wid} {
+      allow read: if isManager() || (isActiveStaff() && resource.data.staffUid == request.auth.uid);
+      allow create: if isManager()
+        || (vipStaffOf(request.resource.data.caseId)
+            && request.resource.data.staffUid == request.auth.uid
+            && request.resource.data.hours is number
+            && request.resource.data.hours >= 0
+            && request.resource.data.hours <= 48);
+      allow update, delete: if isManager();
+    }
+
     match /payments/{id} {
       // ستاف تەنها واسڵەکانی خۆی (بۆ «حسابی من»)
       allow read: if isManager() || (isActiveStaff() && resource.data.staffUid == request.auth.uid);

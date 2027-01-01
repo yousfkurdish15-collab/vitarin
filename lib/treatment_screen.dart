@@ -14,6 +14,8 @@ import 'request_time.dart';
 import 'contact_screens.dart';
 import 'notifications_screen.dart';
 import 'case_detail_screen.dart' show CaseViewer;
+import 'vip_screens.dart';
+import 'vip_service.dart';
 
 // داواکاری خزمەتگوزاری (2026-12-28):
 // ١. بۆ کێیە؟ (خۆم، دایکم، باوکم ...) — بۆ کەسێکی تر: ناوی سیانی، تەمەن، شوێنی خۆی
@@ -31,7 +33,8 @@ class TreatmentScreen extends StatefulWidget {
 
 class _TreatmentScreenState extends State<TreatmentScreen> {
   static const Color _teal = VC.teal;
-  String _kind = 'treatment'; // treatment | lab
+  String _kind = 'treatment'; // treatment | lab | vip
+  final VipDraft _vip = VipDraft();
   final Set<String> _selected = {}; // ناسنامەی چارەسەر
   final Set<String> _selectedTests = {}; // ناوی فەحس
   Map<String, String> _testIdsByName = {};
@@ -70,6 +73,7 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
     _memberName.dispose();
     _memberAge.dispose();
     _memberOtherDisease.dispose();
+    _vip.note.dispose();
     super.dispose();
   }
 
@@ -152,7 +156,14 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
     final lang = AppLocalization.currentLang;
     final items = Catalog.active(Catalog.treatments).where((t) => _selected.contains(t.id)).toList();
     final isLab = _kind == 'lab';
-    if (!isLab && items.isEmpty) {
+    final isVip = _kind == 'vip';
+    if (isVip) {
+      final err = _vip.error();
+      if (err != null) {
+        _snack(err, VC.orange);
+        return;
+      }
+    } else if (!isLab && items.isEmpty) {
       _snack(AppLocalization.get('select_service_error'), VC.orange);
       return;
     }
@@ -196,15 +207,23 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
                 Text(tr('بۆ: {0}', [_relation == 'self' ? acc.name : '${AppStore.normalizeName(_memberName.text)} (${relationLabel(_relation)})']),
                     style: const TextStyle(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 6),
-                if (isLab)
+                if (isVip) ...[
+                  Text(tr('⭐ پەرستاری چاودێری VIP'), style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB8860B))),
+                  Text(vipRequestSummary(_vip.toMap())),
+                  if (_vip.note.text.trim().isNotEmpty) Text('📝 ${_vip.note.text.trim()}'),
+                  const SizedBox(height: 6),
+                  Text(tr('بەڕێوەبەر پەیوەندیتان پێوە دەکات بۆ ڕێککەوتن.'), style: const TextStyle(color: VC.muted, fontSize: 12.5)),
+                ] else if (isLab)
                   for (final t in _selectedTests) Text('🧪 $t')
                 else
                   for (final t in items) Text('• ${t.name(lang)}'),
-                const Divider(height: 22),
-                RequestTimePicker(day: pickDay, hour: pickHour, onChanged: (d, h) => setD(() {
-                      pickDay = d;
-                      pickHour = h;
-                    })),
+                if (!isVip) ...[
+                  const Divider(height: 22),
+                  RequestTimePicker(day: pickDay, hour: pickHour, onChanged: (d, h) => setD(() {
+                        pickDay = d;
+                        pickHour = h;
+                      })),
+                ],
                 const Divider(height: 22),
                 Text(tr('📍 شوێنی نەخۆش'), style: const TextStyle(fontWeight: FontWeight.bold, color: _teal)),
                 const SizedBox(height: 6),
@@ -239,7 +258,7 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: _teal),
               onPressed: () {
-                if (!isValidRequestTime(pickDay, pickHour)) {
+                if (!isVip && !isValidRequestTime(pickDay, pickHour)) {
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalization.get('select_date_time_error'))));
                   return;
                 }
@@ -256,8 +275,10 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    _date = pickDay;
-    _hour = pickHour;
+    if (!isVip) {
+      _date = pickDay;
+      _hour = pickHour;
+    }
     final finalLocation = '${addressCtrl.text.trim()}${gps.isNotEmpty ? '\nGPS: $gps' : ''}'.trim();
 
     setState(() => _busy = true);
@@ -279,13 +300,14 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
       }
       await FirebaseService.createCase(
         patient: acc,
-        type: isLab ? 'lab' : 'treatment',
-        services: isLab ? _selectedTests.toList() : items.map((t) => t.nameKu).toList(),
-        serviceIds: isLab ? const [] : items.map((t) => t.id).toList(),
+        type: isVip ? VipService.type : (isLab ? 'lab' : 'treatment'),
+        services: isVip ? [VipService.serviceName] : (isLab ? _selectedTests.toList() : items.map((t) => t.nameKu).toList()),
+        serviceIds: isLab || isVip ? const [] : items.map((t) => t.id).toList(),
+        vipRequest: isVip ? _vip.toMap() : null,
         labTestIds: isLab ? _selectedTests.map((n) => _testIdsByName[n] ?? '').where((id) => id.isNotEmpty).toList() : const [],
         location: finalLocation,
-        requestedDate: _date,
-        requestedHour: _hour,
+        requestedDate: isVip ? VipService.ts(_vip.toMap()['startDay']) : _date,
+        requestedHour: isVip ? _vip.startHour : _hour,
         forMember: forMember,
       );
       // پاشەکەوتکردنی ئەندام / شوێن بۆ جاری داهاتوو
@@ -307,12 +329,13 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
       }
       if (!mounted) return;
       setState(() {
+        if (isVip) _vip.reset();
         _selected.clear();
         _selectedTests.clear();
         _date = null;
         _hour = null;
       });
-      _snack(isLab ? AppLocalization.get('lab_request_sent_desc') : AppLocalization.get('request_success_msg'), VC.green);
+      _snack(isVip ? tr('داواکاری VIP نێردرا ✓ بەڕێوەبەر بەم زووانە پەیوەندیتان پێوە دەکات.') : isLab ? AppLocalization.get('lab_request_sent_desc') : AppLocalization.get('request_success_msg'), VC.green);
     } catch (e) {
       if (mounted) _snack('${AppLocalization.get('generic_error')}\n$e', VC.red);
     } finally {
@@ -541,6 +564,36 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
         ],
       );
 
+  // کارتی پانی VIP (لە ژێر چوار کارتەکە)
+  Widget _vipTile() {
+    const gold = Color(0xFFB8860B);
+    final on = _kind == 'vip';
+    return GestureDetector(
+      onTap: () => setState(() => _kind = on ? 'treatment' : 'vip'),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: on ? const [Color(0xFFB8860B), Color(0xFFD4A62A)] : const [Color(0xFFFBF3DC), Color(0xFFFFF9EA)]),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: gold, width: on ? 0 : 1.2),
+          boxShadow: const [BoxShadow(color: Color(0x1410242B), blurRadius: 12, offset: Offset(0, 5))],
+        ),
+        child: Row(children: [
+          Icon(Icons.workspace_premium, size: 34, color: on ? Colors.white : gold),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr('پەرستاری چاودێری VIP'), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: on ? Colors.white : gold)),
+              Text(tr('پەرستار لە ماڵەکەتان دەمێنێتەوە · ١٢ یان ٢٤ کاتژمێر'), style: TextStyle(fontSize: 12, color: on ? Colors.white : VC.slate)),
+            ]),
+          ),
+          Icon(on ? Icons.check_circle : Icons.chevron_left, color: on ? Colors.white : gold),
+        ]),
+      ),
+    );
+  }
+
   static const _svcColors = [VC.navy, VC.blue, VC.teal, VC.red, VC.purple, VC.green];
   static const _svcIcons = [Icons.vaccines, Icons.home_rounded, Icons.healing, Icons.favorite, Icons.medication, Icons.monitor_heart];
 
@@ -595,7 +648,7 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
   @override
   Widget build(BuildContext context) {
     final lang = AppLocalization.currentLang;
-    final count = _kind == 'lab' ? _selectedTests.length : _selected.length;
+    final count = _kind == 'lab' ? _selectedTests.length : _kind == 'vip' ? 0 : _selected.length;
     return Scaffold(
       backgroundColor: VC.bg,
       appBar: VAppBar(
@@ -621,12 +674,16 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
                   _hero(),
                   const SizedBox(height: 14),
                   _kindTiles(),
+                  const SizedBox(height: 12),
+                  _vipTile(),
                   const SizedBox(height: 14),
                   _forWhom(),
                   _repeatSection(),
                   const SizedBox(height: 8),
                   const SizedBox(height: 10),
-                  if (_kind == 'treatment') ...[
+                  if (_kind == 'vip')
+                    VipRequestFields(draft: _vip, onChanged: () => setState(() {}))
+                  else if (_kind == 'treatment') ...[
                     const SizedBox(height: 8),
                     Row(children: [Text(tr('خزمەتگوزارییەکان'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: VC.ink)), const SizedBox(width: 8), sIcon(Icons.grid_view_rounded, VC.navy, 24)]),
                     const SizedBox(height: 10),

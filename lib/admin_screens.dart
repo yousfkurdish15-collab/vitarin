@@ -7,6 +7,8 @@
 //   OnlineStaffScreen    — بەڕێوەبەر: کێ لە خەتە
 //   AddPatientScreen     — زیادکردنی نەخۆش (بە تەلەفۆن) + ناردنی داواکاری بۆی
 
+import 'vip_screens.dart';
+import 'vip_service.dart';
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -738,6 +740,55 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  // داواکاری VIP (پەرستاری چاودێری) بۆ نەخۆش، دوای پەیوەندی تەلەفۆنی
+  Future<void> _sendVip() async {
+    final p = _patient!;
+    if (_location.text.trim().isEmpty) return _snack(context, tr('شوێن بنووسە'), VC.red);
+    final draft = VipDraft();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dc) => StatefulBuilder(
+        builder: (context, setD) => AlertDialog(
+          contentPadding: const EdgeInsets.all(8),
+          content: SizedBox(width: double.maxFinite, child: SingleChildScrollView(child: VipRequestFields(draft: draft, onChanged: () => setD(() {})))),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dc, false), child: Text(tr('پاشگەزبوونەوە'))),
+            ElevatedButton(
+              onPressed: () {
+                final err = draft.error();
+                if (err != null) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+                  return;
+                }
+                Navigator.pop(dc, true);
+              },
+              child: Text(tr('ناردن')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await FirebaseService.createCase(
+        patient: p,
+        type: VipService.type,
+        services: const [VipService.serviceName],
+        location: _location.text.trim(),
+        requestedDate: VipService.ts(draft.toMap()['startDay']),
+        requestedHour: draft.startHour,
+        vipRequest: draft.toMap(),
+      );
+      if (!mounted) return;
+      _snack(context, tr('داواکارییەکە نێردرا ✓ لە «فایلی سەردانەکان» دەردەکەوێت.'));
+      Navigator.pop(context);
+    } catch (e) {
+      if (mounted) _snack(context, tr('هەڵە: {0}', [e]), VC.red);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
   InputDecoration _dec(String l) => InputDecoration(labelText: l, border: const OutlineInputBorder());
 
   @override
@@ -832,6 +883,13 @@ class _AddPatientScreenState extends State<AddPatientScreen> {
               onPressed: _sendRequest,
               icon: const Icon(Icons.send, color: Colors.white),
               label: Text(tr('ناردنی داواکاری'), style: const TextStyle(color: Colors.white)),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFB8860B), padding: const EdgeInsets.all(14)),
+              onPressed: _sendVip,
+              icon: const Icon(Icons.workspace_premium),
+              label: Text(tr('داواکاری پەرستاری چاودێری VIP')),
             ),
           ],
           if (_busy) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator(color: _teal))),

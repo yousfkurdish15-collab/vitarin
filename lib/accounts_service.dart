@@ -41,9 +41,15 @@ num paymentLab(Map<String, dynamic> p) => ((p['items'] as List?) ?? const [])
     .where((i) => i['source'] == 'lab')
     .fold<num>(0, (s, i) => s + ((i['amount'] as num?) ?? 0));
 
-// بنەمای حەقی ستاف: واسڵ بێ پارەی فەحس، دوای داشکاندن
+// پارەی چاودێری VIP لە واسڵەکەدا (حەقی پەرستار بەپێی کاتژمێرەکانی خۆیەتی، لە vipWork)
+num paymentVip(Map<String, dynamic> p) => ((p['items'] as List?) ?? const [])
+    .whereType<Map>()
+    .where((i) => i['source'] == 'vip')
+    .fold<num>(0, (s, i) => s + ((i['amount'] as num?) ?? 0));
+
+// بنەمای حەقی ستاف: واسڵ بێ پارەی فەحس و VIP، دوای داشکاندن
 num paymentBase(Map<String, dynamic> p) {
-  final b = paymentNet(p) - paymentLab(p);
+  final b = paymentNet(p) - paymentLab(p) - paymentVip(p);
   return b < 0 ? 0 : b;
 }
 DateTime? tsDate(dynamic t) => t is Timestamp ? t.toDate() : null;
@@ -53,6 +59,7 @@ class StaffMonth {
   num income = 0; // کۆی واسڵەکان دوای داشکاندن
   num base = 0; // بێ پارەی فەحس (بنەمای حەق)
   num discounts = 0;
+  num vip = 0; // پارەی VIP کە وەریگرتووە (بۆ ئەپەکە و پەرستارەکانی شەفت)
 }
 
 class AccountsService {
@@ -205,6 +212,7 @@ class AccountsService {
       s.visits++;
       s.income += paymentNet(p);
       s.base += paymentBase(p);
+      s.vip += paymentVip(p);
       s.discounts += (p['discount'] as num?) ?? 0;
     }
     return s;
@@ -459,6 +467,13 @@ class AccountsService {
     final staff = await payStaff();
     final percents = await rolePercents();
     final own = {for (final d in (await staffPay.get()).docs) d.id: (d.data()['percent'] as num?)};
+    // حەقی VIP: بەپێی کاتژمێرەکانی هەر پەرستارێک لەم مانگەدا
+    final vipShare = <String, num>{}, vipHours = <String, num>{};
+    for (final w in (await _db.collection('vipWork').where('month', isEqualTo: key).get()).docs.map((d) => d.data())) {
+      final uid = (w['staffUid'] ?? '').toString();
+      vipShare[uid] = (vipShare[uid] ?? 0) + ((w['nurseShare'] as num?) ?? 0);
+      vipHours[uid] = (vipHours[uid] ?? 0) + ((w['hours'] as num?) ?? 0);
+    }
 
     num income = 0, discounts = 0, staffPayTotal = 0;
     final byStaff = <String, Map<String, dynamic>>{};
@@ -482,7 +497,8 @@ class AccountsService {
     for (final u in staff) {
       final s = byStaff.putIfAbsent(u.uid, () => {'name': u.name, 'visits': 0, 'income': 0, 'base': 0});
       final pct = own[u.uid] ?? percents[u.staffRole] ?? 0;
-      final earned = ((s['base'] as num) * pct / 100).round();
+      final vipEarned = vipShare[u.uid] ?? 0;
+      final earned = ((s['base'] as num) * pct / 100).round() + vipEarned;
       num bonus = 0, deduction = 0;
       for (final a in adj.where((a) => a['uid'] == u.uid)) {
         final v = (a['amount'] as num?) ?? 0;
@@ -493,9 +509,9 @@ class AccountsService {
         }
       }
       final net = earned + bonus - deduction;
-      s.addAll({'percent': pct, 'earned': earned, 'bonus': bonus, 'deduction': deduction, 'net': net, 'role': u.staffRole});
+      s.addAll({'percent': pct, 'earned': earned, 'bonus': bonus, 'deduction': deduction, 'net': net, 'role': u.staffRole, 'vipEarned': vipEarned, 'vipHours': vipHours[u.uid] ?? 0});
       staffPayTotal += net;
-      if (close && (s['visits'] as int) + bonus + deduction > 0) {
+      if (close && (s['visits'] as int) + bonus + deduction + vipEarned > 0) {
         batch.set(payroll.doc('${key}_${u.uid}'), {
           'uid': u.uid,
           'name': u.name,
@@ -504,6 +520,8 @@ class AccountsService {
           'income': s['income'],
           'percent': pct,
           'earned': earned,
+          'vipEarned': vipEarned,
+          'vipHours': vipHours[u.uid] ?? 0,
           'bonus': bonus,
           'deduction': deduction,
           'net': net,

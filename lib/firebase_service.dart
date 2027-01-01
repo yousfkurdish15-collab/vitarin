@@ -972,6 +972,7 @@ class FirebaseService {
     DateTime? requestedDate,
     int? requestedHour,
     Map<String, dynamic>? forMember, // داواکاری بۆ ئەندامێکی خێزان: {id, relation, name, age}
+    Map<String, dynamic>? vipRequest, // پەرستاری چاودێری VIP: {startDay, days, hours?, startHour?, note}
   }) async {
     final self = forMember == null;
     final subjectName = self ? patient.name : (forMember['name'] ?? '').toString();
@@ -990,7 +991,8 @@ class FirebaseService {
       if (!self && forMember['allergies'] is Map) 'allergies': forMember['allergies'],
       'address': self ? patient.address : '',
       'type': type,
-      'service': '${type == 'lab' ? '🧪' : '💉'} ${services.join('، ')}',
+      'service': '${type == 'lab' ? '🧪' : type == 'vip' ? '⭐' : '💉'} ${services.join('، ')}',
+      if (vipRequest != null) 'vipRequest': vipRequest,
       'services': services,
       'serviceIds': serviceIds,
       if (type == 'lab') 'labTests': services,

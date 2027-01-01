@@ -4,6 +4,7 @@
 //   تاقیگە:         ئەو نموونانەی بۆ تاقیکردنەوە نێردراون (بۆ ستافی تاقیگە)
 //   ئادمین:         پێداچوونەوەی سنووردار و ئەرشیف، تەنها ئەگەر بەڕێوەبەر ڕێگەی دابێت
 
+import 'vip_screens.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'ui_theme.dart';
@@ -297,6 +298,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                 EmergencyBanner(create: () => ContactService.streamStaffEmergencies(widget.account.uid), staff: widget.account),
                 _lateNotesBanner(),
                 if (!_isLabRole) NurseSamplesBanner(account: widget.account),
+                if (!_isLabRole) VipShiftsBanner(account: widget.account),
                 Expanded(child: tabs.length > 1 ? TabBarView(children: views) : views.first),
               ],
             ),

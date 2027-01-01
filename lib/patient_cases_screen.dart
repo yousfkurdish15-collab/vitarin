@@ -140,15 +140,15 @@ class _PatientCasesScreenState extends State<PatientCasesScreen> {
                         MaterialPageRoute(builder: (_) => CaseDetailScreen(caseId: d.id, viewer: CaseViewer.patient)),
                       ),
                       leading: Icon(
-                        c['type'] == 'lab' ? Icons.science : Icons.medical_services,
-                        color: VC.teal,
+                        c['type'] == 'lab' ? Icons.science : c['type'] == 'vip' ? Icons.workspace_premium : Icons.medical_services,
+                        color: c['type'] == 'vip' ? const Color(0xFFB8860B) : VC.teal,
                       ),
                       title: Text((c['service'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
                       subtitle: Text(
                         '${forOther ? '${tr('بۆ: {0}', ['${c['patientName'] ?? ''} (${relationLabel((c['relation'] ?? '').toString())})'])}\n' : ''}'
                         '${c['cancelledByPatient'] == true ? '${tr('❌ هەڵتوەشاندەوە')}\n' : ''}'
                         '${AppStore.formatTimestamp(c['createdAt'])}'
-                        '${c['requestedDate'] != null && editable ? '\n${tr('کاتی داواکراو: {0} · {1}:00', [AppStore.formatDay(c['requestedDate']), (c['requestedHour'] ?? '').toString().padLeft(2, '0')])}' : ''}'
+                        '${c['requestedDate'] != null && editable && c['type'] != 'vip' ? '\n${tr('کاتی داواکراو: {0} · {1}:00', [AppStore.formatDay(c['requestedDate']), (c['requestedHour'] ?? '').toString().padLeft(2, '0')])}' : ''}'
                         '${visitCount > 0 ? '\n${AppLocalization.get('visits_label')}: $visitCount' : ''}'
                         '${fu != null ? '\n${followUpText(fu, visitCount)}' : ''}'
                         '${c['type'] == 'lab' && (c['labStatus'] ?? '').toString().isNotEmpty ? '\n${labStatusLabel(c['labStatus'].toString())}' : ''}',
@@ -175,7 +175,7 @@ class _PatientCasesScreenState extends State<PatientCasesScreen> {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
                         child: Row(children: [
-                          TextButton.icon(
+                          if (c['type'] != 'vip') TextButton.icon(
                             onPressed: () => _changeTime(d.id, c),
                             icon: const Icon(Icons.schedule, size: 18),
                             label: Text(tr('گۆڕینی کات')),
